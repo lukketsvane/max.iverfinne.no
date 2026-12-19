@@ -52,6 +52,21 @@ test('thorn casting, leech draining and real ram charges use registered native p
   });
 });
 
+test('Play joining warmup retries only missing atlases once and shares the retry', async () => {
+  for (const recover of [true, false]) {
+    let attempts = 0;
+    await withArt(async ({ art, requests }) => {
+      const warmup = art.warmup();
+      const plays = Promise.all([art.ready(), art.ready()]);
+      assert.deepEqual((await warmup).failed, ['rammer']);
+      if (recover) await plays;
+      else await assert.rejects(plays, /rammer.*Try Play again/);
+      assert.equal(attempts, 2);
+      assert.equal(requests.length, new Set(requests).size + 1);
+    }, { request: path => path.endsWith('/rammer/atlas.json') && (++attempts === 1 || !recover) ? { ok: false } : null });
+  }
+});
+
 test('readiness shares delayed decode, rejects a real failed pack and retries only failed atlases', async () => {
   let fail = true, release;
   await withArt(async ({ art, requests }) => {

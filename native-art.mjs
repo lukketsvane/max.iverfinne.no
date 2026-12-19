@@ -179,8 +179,15 @@ export function createNativeArt() {
     }).finally(() => { loading = null; });
     return loading;
   }
+  let preload;
+  function warmup() {
+    if (!preload) preload = load().finally(() => { preload = null; });
+    return preload;
+  }
   async function ready(skin) {
-    const status = await load();
+    const pending = preload;
+    let status = await (pending || load());
+    if (pending && status.failed.length) status = await load();
     if (ON_DEMAND.includes(skin)) {
       await loadSkin(skin, true);
       (atlases[skin] ? status.loaded : status.failed).push(skin);
@@ -279,10 +286,10 @@ export function createNativeArt() {
     updateCairnMotion(player, dt, speedScale, context);
     updateMycelMotion(player, dt, speedScale, context);
   }
-  return { skins: SKINS, load, ready, playerPath, playerRow, playerCell, playerImage, drawPlayerMotion, updatePlayerMotion, drawEnemy, drawCrownEffect, crownDeathRemaining, enemyDefeated, drawDefeated, reset };
+  return { skins: SKINS, load, warmup, ready, playerPath, playerRow, playerCell, playerImage, drawPlayerMotion, updatePlayerMotion, drawEnemy, drawCrownEffect, crownDeathRemaining, enemyDefeated, drawDefeated, reset };
 }
 
 if (typeof window !== 'undefined') {
   window.MaxNativeArt = createNativeArt();
-  if (typeof fetch === 'function') window.MaxNativeArt.load();
+  if (typeof fetch === 'function') window.MaxNativeArt.warmup();
 }

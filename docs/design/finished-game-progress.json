@@ -13,7 +13,8 @@
       "tests/master-map.test.cjs: earned wave, interrupted hold, all twenty guardian starts, nineteen ascents, Crown victory and host-authorized guest travel at different viewport heights",
       "tests/run-variety.test.cjs: role rotation, pair rhythm and handoff",
       "tests/class-skills.test.cjs: touch kit, multi-touch movement, interruptions, guest utility and lantern",
-      "tests/native-art-readiness.test.cjs: decode failure and retry"
+      "tests/native-art-readiness.test.cjs: shared, bounded retry when Play overlaps a stalled preload; decode and canvas failures still block entry",
+      "2026-12-20: two WebKit sessions entered the live garden on 5a8ddaf, resumed traffic after a short interruption and left. Both cold starts needed a second Play, prompting the warmup fix."
     ],
     "limits": "The twenty fights use one authored MASTER environment. Engine tests accelerate combat and do not replace a physical phone and controller session.",
     "nextStep": "Verify the exact deployed commit, then play a full session on two devices and tune the guardian timing against actual runs."
