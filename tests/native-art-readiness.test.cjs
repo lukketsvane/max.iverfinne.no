@@ -67,6 +67,33 @@ test('readiness shares delayed decode, rejects a real failed pack and retries on
     decode: path => path.endsWith('/spore-caster/sprites.png') ? new Promise(resolve => { release = resolve; }) : undefined });
 });
 
+for (const [directory, sheet, failAt, enemy] of [
+  ['enemies-v1/seed-thief', 'sprites.png', 1, { kind: 3, hp: 3 }],
+  ['crown-ascendant-v1', 'boss.png', 5, { crownGuard: true, kind: 5, hp: 3 }],
+]) {
+  test(directory + ' never exposes a partial pack after canvas failure and retries only that pack', async () => {
+    await withArt(async ({ art, context, calls, requests }) => {
+      const draw = context.drawImage;
+      let prepared = 0;
+      context.drawImage = (image, ...args) => {
+        if (image.src?.endsWith('/' + directory + '/' + sheet) && ++prepared === failAt) throw new Error('Canvas unavailable');
+        draw(image, ...args);
+      };
+      const first = art.ready(), shared = art.ready();
+      await Promise.all([assert.rejects(first, /Try Play again/), assert.rejects(shared, /Try Play again/)]);
+      assert.equal(prepared, failAt);
+      assert.equal(art.drawEnemy(context, enemy, 20, 30, 0), false);
+      const before = requests.length;
+      context.drawImage = draw;
+      await art.ready();
+      assert.deepEqual(requests.slice(before), ['assets/' + directory + '/atlas.json']);
+      calls.length = 0;
+      assert.ok(art.drawEnemy(context, { ...enemy, flash: .5 }, 20, 30, 0));
+      assert.equal(calls.filter(call => call[0] === 'image').length, 2);
+    });
+  });
+}
+
 test('failed selected Sligo decode is bounded to explicit retry rather than a request every rendered frame', async () => {
   let fail = true;
   await withArt(async ({ art, requests }) => {

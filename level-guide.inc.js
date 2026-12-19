@@ -30,13 +30,39 @@ function drawGuideStack(texts,cx,bottom){
   var total=texts.reduce(function(h,text){return h+guideLines(text,IW-8).length*9+4;},0),cursor=bottom-total;
   return texts.map(function(text){var bounds=drawGuideLabel(text,cx,cursor+2);cursor+=bounds.h+2;return bounds;});
 }
+function gardenControl(){
+  if(lastPad&&performance.now()-padUsedAt<20000)return pad.single?'TEND':'DOWN';
+  return window.navigator&&window.navigator.maxTouchPoints?'DRAG DOWN':'SPACE';
+}
+function gardenObjective(){
+  var plant=nearestGardenPlot(P.x),near=plant&&Math.abs(plant.x-P.x)<18,control=gardenControl();
+  if(gardenRaidActive){
+    var raid=floatKrek.filter(function(k){return k.raid&&k.hp>0;}).sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});
+    return {id:'raid',text:'WAVE '+gardenWave+' / '+FINAL_WAVE+'   '+(rogueRun.raidRemaining+raid.length)+' LEFT',ink:'#df9565',target:raid[0]};
+  }
+  if(!plant){
+    if(gardenSeeds)return {id:'plant',text:control+' TO PLANT',ink:'#a7c68c'};
+    var seed=seedPickups.reduce(function(best,q){return !best||Math.abs(q.x-P.x)<Math.abs(best.x-P.x)?q:best;},null);
+    return {id:'seed',text:'PICK UP A SEED',ink:'#ddd7a0',target:seed};
+  }
+  var time=Math.ceil(gardenRaidT);
+  if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
+  if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
+  if(gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
+    var call=control==='DRAG DOWN'?'DRAG DOWN + HOLD':'HOLD '+control;
+    return {id:'summon',text:near?call+' / BOSS':'BACK TO PLANT',ink:'#dfba73',target:plant};
+  }
+  if(plant.moisture<.5||plant.growth<=.12)return {id:'water',text:near?control+' TO WATER':'WATER YOUR PLANT',ink:'#91c9dc',target:plant};
+  return {id:'prepare',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#a7c68c',target:plant};
+}
 function levelGuideObjective(){
   if(!runActive||rogueRun.ended||relicRunMode())return null;
   var world=worldLevel(),exit=exitStalk();
   if(rogueRun.clearedWorld===world)return {id:'exit',text:'CLIMB',ink:'#ddd7a0',target:exit?{x:exit.x,y:surfaceY(exit.x)}:null,label:'EXIT'};
-  var e=bossEvent;if(!e||e.stage!==world)return null;
+  var e=bossEvent;if(!e||e.stage!==world||e.status==='calling')return stageLayout().master?gardenObjective():null;
   if(e.status==='active'){
     var boss=floatKrek.find(function(k){return k.bossId==='hollow-crown'&&k.guardianStage===world&&k.hp>0;}),text='GUARDIAN',target={x:e.courtX,y:e.courtY},label='GUARDIAN';
+    if(e.plantId)target=liveBoss()||target;
     if(boss){
       var phase=boss.crownStage||boss.phase||1,nodes=(boss.nodes||[]).filter(function(n){return n.hp>0;});
       text=phase===2?'BREAK SEALS':phase===3?'CROWN':phase===4&&nodes.length?'BREAK CORES':'CROWN';
@@ -80,6 +106,19 @@ function drawRouteGuides(){
 function drawLevelGuide(boonCount){
   var q=levelGuideObjective();if(!q||warp)return;
   var rows=Math.ceil(boonCount/8),top=safeTopArt()+15+Math.max(0,rows-1)*11;
-  // Nearby interactions carry their own short cue; navigation only needs an arrow.
   drawGuideTarget(q,top);
+  if(!stageLayout().master||rogueRun.choice||kitTouch&&kitTouch.kit||climb&&climb.exit||P.st==='float'||seedDown()||seedReviveNearby())return;
+  var text=q.text;
+  if(q.id==='fight'){
+    if(bossSeen.t<=0||!q.target.bossName)return;
+    text=q.target.bossName;
+  }
+  if(q.id==='exit')text=stalkAt(P.x,P.y-4,9)?gardenControl()+' TO CLIMB':'REACH THE STALK';
+  if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text='NEXT WAVE IN '+Math.ceil(gardenRaidT);
+  if(q.id==='seed'&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
+  var bounds=drawGuideLabel(text,IW/2,top+2,q.ink);
+  if(q.id==='calling'){
+    ctx.fillStyle='#45504d';ctx.fillRect(bounds.x,bounds.y+bounds.h,bounds.w,2);
+    ctx.fillStyle=q.ink;ctx.fillRect(bounds.x,bounds.y+bounds.h,Math.round(bounds.w*bossEvent.hold),2);
+  }
 }

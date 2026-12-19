@@ -37,13 +37,39 @@ function interactBossEvent(){
   if(runEncounters.some(function(e){return e.active&&!e.done;})){return true;}
   if(liveBoss())return true;
   if(floatKrek.length>=MAX_ACTIVE_ENEMIES){return true;}
+  return startGardenGuardian();
+}
+function updateGuardianCall(dt){
+  if(coopGuest()||!gardenWave||gardenRaidActive||!runActive)return false;
+  var plant,caller=seedActors().find(function(a){
+    var p=a.p,remote=a.member&&a.id!==coop.me;
+    if(!p||!(remote?p.gardenTend&&performance.now()-a.member.last<500:heldSpace||heldDown||swipeDown))return false;
+    if(!p.grounded||p.wet||p.dodging||p.dodgeT>0||p.tun>0||Math.abs(p.vx)>8||seedDown(a.member)||seedReviveTarget(a))return false;
+    if(rattusPolicy(a.member).blockTend||cairnPolicy(a.member).blockTend||mycelPolicy(a.member).blockTend)return false;
+    if(mechOwnerClass(a.member)==='mech'&&(p.mechWindup>0||engineerState(a.member).overloadWindup>0))return false;
+    if(!['free','task','toCrouch','squat','watering'].includes(p.st))return false;
+    plant=nearestGardenPlot(p.x,18);
+    return plant&&plant.health>0&&(plant.growth>.12||gardenWave>=FINAL_WAVE);
+  });
+  if(!caller||floatKrek.length>=MAX_ACTIVE_ENEMIES){bossEvent=null;return false;}
+  if(!bossEvent||bossEvent.plantId!==plant.id||bossEvent.caller!==caller.id){
+    var x=Math.max(136,Math.min(window.MaxMasterMapData.width-136,plant.x)),y=surfaceY(plant.x);
+    bossEvent={stage:worldLevel(),status:'calling',plantId:plant.id,caller:caller.id,hold:0,x:plant.x,y:y,courtX:x,courtY:y,courtLeft:x-136,courtRight:x+136};
+  }
+  bossEvent.hold+=dt;
+  if(bossEvent.hold<1)return false;
+  chime([330,494,659],.085,.05);
+  return startGardenGuardian();
+}
+function startGardenGuardian(){
   var k=makeStageBoss(worldLevel());
   k.courtX=bossEvent.courtX;k.courtY=bossEvent.courtY;k.courtLeft=bossEvent.courtLeft;k.courtRight=bossEvent.courtRight;
-  var spawnX=guardianAimX(k,dryX(k.courtX+(worldLevel()%2?1:-1)*76)),offset=guardianBodyOffset(k.bossId);
+  var origin=bossEvent.plantId?bossEvent.x:k.courtX,side=bossEvent.plantId?(origin<window.MaxMasterMapData.width/2?1:-1):(worldLevel()%2?1:-1);
+  var spawnX=guardianAimX(k,dryX(origin+side*76)),offset=guardianBodyOffset(k.bossId);
   safeEnemyPosition(k,spawnX,surfaceY(spawnX)-offset);k.x=guardianAimX(k,k.x);k.y=surfaceY(k.x)-offset;k.cool=2.6;
   resetGuardianNodes(k);
   bossEvent.status='active';bossEvent.startedAt=runElapsed;
-  gardenRaidActive=true;gardenBossSpawned=true;gardenWave=FINAL_WAVE;
+  gardenRaidActive=true;gardenBossSpawned=true;if(!bossEvent.plantId)gardenWave=FINAL_WAVE;
   rogueRun.raidRemaining=0;rogueRun.raidTotal=1;
   floatKrek.push(k);
   return true;
@@ -59,7 +85,7 @@ function gardenBossDefeated(k){
   levelCleared();
 }
 function drawBossEvent(t){
-  if(relicRunMode()||!bossEvent||bossEvent.stage!==worldLevel())return;
+  if(relicRunMode()||!bossEvent||bossEvent.plantId||bossEvent.stage!==worldLevel())return;
   var x=Math.round(bossEvent.x-camX),y=Math.round(bossEvent.y-camY);
   var key=rogueRun.seed+':'+bossEvent.stage+':'+bossEvent.siteId;
   if(guardianView.key!==key)guardianView={key:key,found:false};
@@ -108,8 +134,8 @@ var COMBAT_PROFILES={
 };
 function stageCombatProfile(){
   var layout=typeof stageLayout==='function'?stageLayout():null;
-  var kind=layout&&(layout.kind||layout.theme)||['terraces','canopy','crossing','ruins','switchbacks'][(worldLevel()-1)%5];
-  return COMBAT_PROFILES[kind]||COMBAT_PROFILES.terraces;
+  var kind=layout&&(layout.kind||layout.theme);
+  return COMBAT_PROFILES[kind]||COMBAT_PROFILES[window.MaxStageLayout.theme(worldLevel())];
 }
 function enemyUnlocked(kind){
   var stage=worldLevel();
@@ -121,19 +147,24 @@ function enemyUnlocked(kind){
   return stage>=gate[0]||runElapsed>=gate[1]+(rogueRun.difficulty==='easy'?14:0);
 }
 function waveEnemyKind(index){
-  var kinds=Array.from(new Set(stageCombatProfile().kinds)).filter(enemyUnlocked);
   var salt=worldLevel()*131+Math.max(0,gardenWave)*17;
-  kinds.sort(function(a,b){return secretHash(rogueRun.seed,salt+a)-secretHash(rogueRun.seed,salt+b);});
+  var draws=stageCombatProfile().kinds.map(function(kind,i){return {kind:kind,roll:secretHash(rogueRun.seed,salt+i)};});
+  draws.sort(function(a,b){return a.roll-b.roll;});
+  var kinds=Array.from(new Set(draws.map(function(draw){return draw.kind;}))).filter(enemyUnlocked);
   return kinds[Math.max(0,index|0)%kinds.length];
 }
+var RAID_PARTNERS={0:[1],1:[0,6],2:[3,11],3:[2,8],4:[5],5:[4,6],6:[1,5,11],8:[3],9:[10],10:[9],11:[2,6]};
 function nextRunEnemyKind(){
   var d=rogueRun.enemyDirector||(rogueRun.enemyDirector={seen:0,last:-1,serial:0});
-  var kinds=Array.from(new Set(stageCombatProfile().kinds)).filter(enemyUnlocked),unseen=kinds.filter(function(k){return !(d.seen&(1<<k));});
-  // Introduce a newly available role on the very next spawn. Thereafter
-  // prefer underrepresented live roles and never repeat the last selection.
-  var pool=unseen.length?unseen:kinds.filter(function(k){return k!==d.last;}),fewest=Infinity;
-  pool.forEach(function(kind){var count=floatKrek.filter(function(k){return !k.boss&&k.hp>0&&k.kind===kind;}).length;fewest=Math.min(fewest,count);});
-  pool=pool.filter(function(kind){return floatKrek.filter(function(k){return !k.boss&&k.hp>0&&k.kind===kind;}).length===fewest;});
+  var kinds=stageCombatProfile().kinds.filter(enemyUnlocked),unseen=kinds.filter(function(k){return !(d.seen&(1<<k));});
+  var pool=unseen.length?unseen:kinds.filter(function(k){return k!==d.last;}),live=new Array(12).fill(0);
+  floatKrek.forEach(function(k){if(!k.boss&&k.hp>0)live[k.kind]++;});
+  var fewest=Math.min.apply(null,pool.map(function(kind){return live[kind];}));
+  pool=pool.filter(function(kind){return live[kind]===fewest;});
+  if(gardenRaidActive&&!lastSeedMode()&&(rogueRun.raidTotal-rogueRun.raidRemaining)%2===1){
+    var partners=RAID_PARTNERS[d.last]||[],matches=pool.filter(function(kind){return partners.includes(kind);});
+    if(matches.length)pool=matches;
+  }
   var kind=pool[Math.floor(secretHash(rogueRun.seed,worldLevel()*419+(d.serial|0))*pool.length)];
   d.seen|=1<<kind;d.last=kind;d.serial=(d.serial|0)+1;return kind;
 }
@@ -169,6 +200,15 @@ function dropRunItem(type,x,y,owner){
   if(coopGuest()||!Object.hasOwn(emptyTraits(),type))return;
   runLoot.push({id:++runDropId,type:type,x:x,y:y==null?surfaceY(x)-10:y,owner:owner||'',ph:Math.random()*6.28});
 }
+function dropRaidReward(){
+  var type=['feathers','dew','embers'][(worldLevel()+gardenWave-2)%3];
+  runPlayers().forEach(function(a){
+    if(seedDown(a.member))return;
+    var p=nearestGardenPlot(a.p.x);if(!p)return;
+    var side=p.x<window.MaxMasterMapData.width/2?1:-1;
+    dropRunItem(type,p.x+side*(28+gardenWave*12),null,a.member&&a.member.id);
+  });
+}
 function awardRunItem(type,member){
   var traits=member?member.traits:ownTraits();traits[type]=Math.min(99,(traits[type]||0)+1);
   if(!member||member.id===coop.me){rogueRun.traits=traits;traitNotice(type,traits[type]);}
@@ -199,8 +239,8 @@ function updateRunLoot(){
 }
 function initRunStage(){
   if(relicRunMode()){bossEvent=null;runLoot=[];runEncounters=[];runHazards=[];runExpedition=null;stageWeather=null;seedPickups=[];return;}
-  if(masterMapMode()){bossEvent=null;runLoot=[];runEncounters=[];runHazards=[];runExpedition=null;stageWeather=null;seedPickups=[];hazardHits={};pickupNotice=null;rogueRun.overstay=null;rogueRun.bossDefeated=false;return;}
   if(worldLevel()>1)runCheckpoint();
+  if(masterMapMode()){bossEvent=null;runLoot=[];runEncounters=[];runHazards=[];runExpedition=null;stageWeather=null;seedPickups=[];hazardHits={};pickupNotice=null;rogueRun.overstay=null;rogueRun.bossDefeated=false;return;}
   runLoot=[];runEncounters=[];runHazards=[];hazardHits={};pickupNotice=null;
   var w=worldLevel(),origin=levelOriginX(w),side=w%2?1:-1;
   var players=runPlayers(),layout=typeof stageLayout==='function'?stageLayout():null;
@@ -421,7 +461,11 @@ function runPlayerPower(){return 1+.2*Math.max(0,(rogueRun.level|0)-1);}
 function runRewardScale(){return Math.sqrt(1+.65*(runTimeThreat()-1));}
 function runReward(base){return Math.max(1,Math.round(base*runRewardScale()));}
 function runRaidLimit(){var d=difficultyProfile();return Math.min(MAX_ACTIVE_ENEMIES,Math.max(2,Math.round((5+Math.floor((worldLevel()-1)/5)+Math.max(0,coopSize()-1)+(gardenWave===FINAL_WAVE?1:0)+Math.floor(Math.max(0,runElapsed)/60))*d.density)));}
-function runRaidInterval(){var d=difficultyProfile();return Math.max(.12,(.85-(gardenWave-1)*.045)/(Math.max(.2,d.pressure)*(1+Math.max(0,runElapsed)/180)));}
+function runRaidInterval(){
+  var beat=(.85-(gardenWave-1)*.045)/(Math.max(.2,difficultyProfile().pressure)*(1+Math.max(0,runElapsed)/180));
+  var pairComplete=(rogueRun.raidTotal-rogueRun.raidRemaining)%2===0;
+  return pairComplete?Math.max(.45,beat+Math.min(1.5,beat*1.6)):Math.max(.12,beat*.8);
+}
 function runPatrolLimit(active,cleared){var d=difficultyProfile(),base=(active?(cleared?4:2+Math.ceil(active/2)):1+coopSize())+Math.floor(Math.max(0,runElapsed)/45)+Math.max(0,coopSize()-1);return Math.min(MAX_ACTIVE_ENEMIES,Math.max(1,Math.round(base*d.density)));}
 function runPatrolInterval(){var d=difficultyProfile();return Math.max(.18,7/(Math.max(.35,d.pressure)*Math.pow(1+Math.max(0,runElapsed)/120,1.4)));}
 function raidBudget(active){
@@ -630,6 +674,7 @@ function cairnRamChargeStep(k,dt){
 }
 
 function moveEnemyTo(k,x,y,dt,speed){
+  if(masterMapMode())x=window.MaxMasterMap.x(window.MaxMasterMapData,x,8);
   var dx=x-k.x,dy=y-k.y,d=Math.hypot(dx,dy);k.face=dx<0?-1:1;
   if(d<3){k.vx=k.vy=0;return d;}
   var sp=speed*(1+raidPressure()*.035)*Math.pow(.86,(coop?coopTeamPerks():rogueRun.perks).slow||0)*(k.glue>0?.2:1);
@@ -679,7 +724,7 @@ function updateEnemyRole(k,dt){
   if(k.kind===3){
     if(k.stolen){
       k.face=k.escape||1;k.vx=k.face*36*(1+raidPressure()*.035);k.x+=k.vx*dt*mechWetFactor(k)*mycelSlowFactor(k);
-      if(Math.abs(k.x-k.stoleAt)>260){floatKrek.splice(floatKrek.indexOf(k),1);}return true;
+      if(Math.abs(k.x-k.stoleAt)>260||masterMapMode()&&(k.x<0||k.x>window.MaxMasterMapData.width)){floatKrek.splice(floatKrek.indexOf(k),1);}return true;
     }
     var seed=null,sd=180;seedPickups.forEach(function(q){var d=Math.hypot(q.x-k.x,q.y-k.y);if(!q.sky&&d<sd){sd=d;seed=q;}});
     if(seed){
@@ -1226,7 +1271,8 @@ function drawPickupNotice(dt){
   if(pickupNotice.life<=0){pickupNotice=null;return;}
   var x=Math.round(P.x-camX),y=Math.round(P.y-camY)-40;
   ctx.save();ctx.globalAlpha=Math.min(1,pickupNotice.life*2);
-  var text=pickupNotice.text.toUpperCase(),tw=text.length*6-1,left=Math.round(x-tw/2);
+  var text=pickupNotice.text.toUpperCase(),tw=text.length*6-1,left=Math.max(3,Math.min(IW-tw-3,Math.round(x-tw/2)));
+  x=Math.round(left+tw/2);
   if(runPixelFont.complete&&runPixelFont.naturalWidth){
     ctx.fillStyle='rgba(12,20,22,.85)';ctx.fillRect(left-3,y-8,tw+6,15);
     for(var i=0;i<text.length;i++){var n=text.charCodeAt(i)-32;ctx.drawImage(runPixelFont,n%16*6,Math.floor(n/16)*8,5,7,left+i*6,y-7,5,7);}

@@ -37,18 +37,22 @@ async function measure(page) {
       const ink = painted ? { x: bounds.x + left * bounds.width / canvas.width, y: bounds.y + top * bounds.height / canvas.height, width: (right - left + 1) * bounds.width / canvas.width, height: (bottom - top + 1) * bounds.height / canvas.height } : null;
       return { bounds, painted, ink, contained: painted && contains(nameBox, bounds) && contains(nameBox, ink) && contains(box(document.querySelector('.max-character-intro')), bounds) && contains(box(document.querySelector('.max-character-hero')), bounds) };
     });
+    const back = box(document.querySelector('.max-back'));
+    const clearOfBack = r => r.x + r.width <= back.x || r.x >= back.x + back.width || r.y + r.height <= back.y || r.y >= back.y + back.height;
     return {
+      backClear: nameInk.every(word => clearOfBack(word.bounds)) && clearOfBack(box(document.querySelector('.max-role-grid'))),
       scroll: overlay.scrollTop,
       sections: Object.fromEntries(selectors.map(selector => [selector, box(document.querySelector(selector))])),
       readout: box(document.querySelector('.max-skill-readout')),
       slots: [...document.querySelectorAll('.max-skill-slot')].map(box),
       icons: [...document.querySelectorAll('.max-skill-choice')].map(node => ({ ...box(node), text: node.textContent, label: node.getAttribute('aria-label'), selected: node.getAttribute('aria-pressed'), symbol: node.querySelector('img').getAttribute('src'), ink: box(node.querySelector('img')) })),
       alignment: getComputedStyle(overlay).alignItems,
+      paddingTop: parseFloat(getComputedStyle(overlay).paddingTop),
       width: innerWidth,
       overflow: document.querySelector('.max-menu-card').scrollWidth > document.querySelector('.max-menu-card').clientWidth + 1,
       readoutFits: document.querySelector('.max-skill-readout').scrollHeight <= document.querySelector('.max-skill-readout').clientHeight + 1,
       name: { text: name.textContent, bounds: nameBox, ink: nameInk, fullyVisible: nameInk.length > 0 && nameInk.every(word => word.contained) },
-      card: { bounds: box(document.querySelector('.max-menu-card')), width: document.querySelector('.max-menu-card').clientWidth, scrollWidth: document.querySelector('.max-menu-card').scrollWidth, back: box(document.querySelector('.max-back')) },
+      card: { bounds: box(document.querySelector('.max-menu-card')), width: document.querySelector('.max-menu-card').clientWidth, scrollWidth: document.querySelector('.max-menu-card').scrollWidth, back },
     };
   }, selectors);
 }
@@ -84,7 +88,8 @@ async function run() {
         await page.locator('.max-home-button.primary').tap();
         await nativeMenuReady(page);
         const initial = await measure(page);
-        assert.equal(initial.alignment, 'flex-start', 'setup is not recentered by content changes');
+        assert.match(initial.alignment, /^(flex|flow)-start$/, 'setup is not recentered by content changes');
+        assert.equal(initial.card.bounds.y, initial.paddingTop, 'setup starts at the top inset');
         assert.equal(initial.readout.height, 58);
         const classes = await page.locator('[data-class-id]').evaluateAll(nodes => nodes.map(node => node.dataset.classId));
         assert.deepEqual(classes, ['mech', 'runner', 'bulwark', 'herbalist', 'polge', 'sligo']);
@@ -99,6 +104,7 @@ async function run() {
           layout.slots.forEach((box, i) => sameBounds(initial.slots[i], box, `${classId} slot ${i}`));
           assert.equal(layout.icons.length, classId === 'sligo' ? 2 : 4);
           assert.equal(layout.overflow, false, `${engine}/${viewport}/${classId}: no horizontal card overflow ${JSON.stringify(layout.card)}`);
+          assert.equal(layout.backClear, true, `${engine}/${viewport}/${classId}: Back cannot cover a character name or selector`);
           assert.equal(layout.readoutFits, true, 'ability effect fits the separate readout');
           assert.equal(layout.name.fullyVisible, true, `${engine}/${viewport}/${classId}: every actual native name canvas and painted pixel fits the title, intro and hero ${JSON.stringify(layout.name)}`);
           for (const icon of layout.icons) {

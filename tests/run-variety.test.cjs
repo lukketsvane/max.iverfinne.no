@@ -40,6 +40,52 @@ test('new roles arrive on the next selection, live crowds stay mixed and success
   assert.equal(new Set(cycle).size, 10);
 });
 
+test('MASTER raids pair complementary threats, then leave a beat to defend before switching sides', () => {
+  const { game: g } = loadGame({ __masterMap: require('../master-source.json').map, __randomSeed: 24 });
+  const openings = new Set();
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    g.resetRogueRun('VARIETY', { classId: 'mech', difficulty: 'medium' });
+    g.rogueRun.seed = seed;
+    g.P.x = 400;
+    g.gardenPlots = [plot({ id: 1, x: g.P.x, growth: .6 })];
+    g.gardenRaidT = 0;
+    const times = [];
+    for (let i = 0; i < 120 && times.length < 4; i++) {
+      g.updateRunCompetition(.05);
+      g.updateGardenFun(.05);
+      if (g.floatKrek.length > times.length) times.push(g.runElapsed);
+    }
+    assert.equal(g.rogueRun.raidTotal, 7);
+    assert.equal(g.rogueRun.raidRemaining, 3);
+    const [a, b, c, d] = g.floatKrek;
+    assert.ok(a.x < g.P.x && b.x < g.P.x && c.x > g.P.x && d.x > g.P.x);
+    assert.deepEqual([[a.kind, b.kind].sort(), [c.kind, d.kind].sort()].sort(), [[0, 1], [2, 3]]);
+    assert.ok(times[1] - times[0] < 1 && times[2] - times[1] > 2 && times[3] - times[2] < 1);
+    openings.add(a.kind);
+  }
+  assert.ok(openings.size > 1);
+});
+
+test('MASTER keeps its chapter weights in patrols and guard rotations without losing unique introductions', () => {
+  const { game: g } = loadGame({ __masterMap: require('../master-source.json').map, __randomSeed: 24 });
+  g.resetRogueRun('VARIETY', { classId: 'mech', difficulty: 'medium' });
+  g.runElapsed = 150;
+  for (const [stage, favoured, other] of [[2, 2, 4], [3, 4, 5], [20, 5, 2]]) {
+    g.rogueRun.world = stage;
+    const patrols = Array(12).fill(0), guards = Array(12).fill(0);
+    for (let seed = 1; seed <= 256; seed++) {
+      g.rogueRun.seed = seed;
+      g.rogueRun.enemyDirector = null;
+      patrols[g.nextRunEnemyKind()]++;
+      guards[g.waveEnemyKind(0)]++;
+    }
+    for (const counts of [patrols, guards]) {
+      assert.ok(counts[favoured] > 1.5 * counts[other]);
+      assert.equal(counts.filter(Boolean).length, stage === 20 ? 11 : 10);
+    }
+  }
+});
+
 test('Easy retains its opening grace, low pressure and later rat gates while gaining early variety', () => {
   const { game: g } = fresh('easy');
   assert.equal(g.openingRaidT(), 28);
@@ -122,18 +168,29 @@ test('seeded garden events start early, differ on the second round, pay once and
   g.stageWeather.started = false; g.updateStageWeather(.1); assert.equal(g.seedPickups.filter(q => /^forage:/.test(q.id)).length, caches.length);
 });
 
-test('late join and authority handoff retain enemy history, event clocks, keeper warning and one-time discoveries', () => {
+test('late join and authority handoff retain a pending raid partner, event clocks, keeper warning and one-time discoveries', () => {
   const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
   const room = { id: 'variety', host: ids[0], mode: 'garden', members: ids.map((id, i) => ({ id, slot: i + 1, ready: true })) };
   const games = ids.map((id, i) => { const h = fresh(); h.game.beginCoop({ room, user: { id }, host: i === 0, action() { return true; }, tick() {} }); return h.game; });
   const [g, q] = games; g.runElapsed = 52; g.rogueRun.worldElapsed = 43;
   for (let i = 0; i < 7; i++) g.nextRunEnemyKind();
+  g.gardenPlots = [plot({ id: 1, x: g.P.x, growth: .6 })];
+  g.gardenRaidT = 0; g.updateGardenFun(.01); g.updateGardenFun(.9);
+  assert.equal(g.floatKrek.length, 1);
   g.rollWonders(); Object.assign(g.wonders, { en: 'keeper', ens: 1, keeperTell: .75, keeperKills: 1, meets: 1 });
   g.stageWeather = { type: 'dewfall', next: 'forage', at: 20, life: 4, started: true, round: 0 };
   q.coopState(JSON.parse(JSON.stringify(g.coopCapture())));
   assert.equal(q.rogueRun.worldElapsed, 43); assert.equal(q.wonders.keeperTell, .75); assert.equal(q.wonders.keeperKills, 1);
   assert.equal(JSON.stringify(q.rogueRun.enemyDirector), JSON.stringify(g.rogueRun.enemyDirector));
   q.coopRoster({ ...room, host: ids[1], members: [room.members[1]] });
+  for (const game of games) {
+    game.updateGardenFun(.3);
+    assert.equal(game.floatKrek.length, 1);
+    game.updateGardenFun(.3);
+    assert.equal(game.floatKrek.length, 2);
+  }
+  assert.equal(q.floatKrek[1].kind, g.floatKrek[1].kind);
+  assert.equal(q.rogueRun.raidRemaining, g.rogueRun.raidRemaining);
   assert.equal(q.nextRunEnemyKind(), g.nextRunEnemyKind()); const loot = q.runLoot.length;
   q.updateStageWeather(.1); assert.equal(q.runLoot.length, loot); assert.equal(q.stageWeather.life, 3.9);
 });

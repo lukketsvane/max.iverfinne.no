@@ -119,6 +119,7 @@
   .max-character-stage{flex:none;width:96px;height:108px;margin:0 0 7px}
   .max-character-intro{min-width:0;height:156px;max-height:156px;overflow:hidden}
   .max-menu .max-character-name{height:44px;margin-bottom:10px;overflow:hidden}
+  .max-menu-header-hidden~.max-character-hero .max-character-name{padding-right:68px}
   .max-menu .max-class-detail{max-height:102px;overflow:auto;overscroll-behavior:contain;font-size:11px;line-height:1.55}
   .max-menu fieldset{margin-bottom:20px}
   .max-menu .max-role-choice{min-height:60px;padding:12px}
@@ -146,6 +147,10 @@
   .max-home-brand{gap:14px}
   .max-home-links{padding-top:7px}
   .max-menu .max-home-note{margin-top:16px}
+}
+@media(min-width:641px),(max-height:540px) and (min-aspect-ratio:4/3){
+  .max-menu-header-hidden~.max-character-hero .max-character-name{padding-right:0}
+  .max-menu-header-hidden~.max-role-picker legend{min-height:44px;padding-top:14px}
 }
 @media(max-height:540px) and (min-aspect-ratio:4/3){
   .max-home-content{width:252px;margin-top:max(28px,env(safe-area-inset-top));margin-left:13vw}

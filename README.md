@@ -93,7 +93,9 @@ After a confirmed physical ascent, a short native-pixel upward view handoff join
 
 ### Input and items
 
-Gameplay uses canvas gestures without on-screen action buttons. C/V class actions, Shovel burrowing and lantern toggling require keyboard or controller input; there are no replacement touch gestures for them.
+Tap your character for the equipped special. In Garden and Last Seed, hold your character still under one finger for a quarter second to open the skill fan. Keep steering with another finger. Slide left for your equipped secondary (C), right for utility (V), up for the lantern or down for Erasmus Berg's owned solo Shovel. Release to act or return to the centre to cancel. Only available directions appear. High Tide and Night Relay keep their character hold for Tend.
+
+Rattus starts Tail latch or Driving as you slide into its direction. Hold to stay latched, or charge Driving for 0.2 to 0.6 seconds before releasing to kick. Returning to the centre ends the hold. Brace toggles on release. Sligo can slide right to switch bodies after splitting.
 
 - Touch drag left/right: move.
 - Swipe up: jump.
@@ -131,7 +133,11 @@ Results preserve the actual single plant, wave, survival time and plant lifetime
 
 All twenty ordinary campaign stage slots currently use the same sparse [Figma MASTER](https://www.figma.com/design/TC0PHGMTCMR6im4hb3CSbF/max-fuglesprenger?node-id=1433-22060). The owner is rebuilding every level from scratch in that section. Historical picture levels, scene rooms, turtle geometry and generated architecture are excluded from the production game. Missing MASTER data or art stops loading instead of selecting an earlier layout.
 
-One Figma pixel is one native game pixel. The real game animates Max separately, starts him at the authored position, and uses the existing Cavern piece for ground support. Movement, jumping, planting, bombs, raids and shared play remain active. MASTER currently contains no exit route or guardian site; those map elements await authoring there.
+One Figma pixel is one native game pixel. The real game animates Max separately, starts him at the authored position, and uses the existing Cavern piece for ground support. Movement, jumping, planting, bombs, raids and shared play remain active. The map has no fixed shrine. Your own plant is the way out.
+
+**Plant, defend, decide.** Walk to a seed, then tend the soil to plant it. Tend again to water. Protect a growing plant through one wave. Between waves, hold Tend next to a growing plant for one second to call that garden’s guardian. Release early to cancel. Use Space, controller Tend, or drag down and hold on open ground. A short press still waters or harvests.
+
+Each wave drops a personal feather, dew or ember pickup near a living plant. Call early or risk up to three waves for more power. After the third wave there is no time limit on the call and even a new sprout works. Defeat the guardian, stand by the marked stalk and tend or jump straight up to climb. The first gardener to reach the top brings everyone along. Defeat the Hollow Crown in Garden 20 to win.
 
 Keep terrain pieces loose and omit organizing frames and visible labels in Figma. Only artwork actually placed inside MASTER belongs to the map. [The current source contract](assets/master-source-v1/README.md) records native export, geometry and byte verification. [Earlier campaign descriptions](docs/design/retired-campaign-layouts.md) remain available as historical references and regression fixtures.
 
@@ -146,8 +152,8 @@ ability's actual cost and cooldown. Mycel's Culture has six small cells; an
 unaffordable or rejected cast uses the existing brief denied pip. Controller
 specials follow the same equipped verb as keyboard/touch, while Erasmus Berg's owned
 Shovel keeps its explicit Tend/Down + Special chord. Rendering reads existing
-owner state and does not create or alter a cast. C/V remain keyboard/controller
-only until the master plan's explicit phone-input milestone is implemented.
+owner state and does not create or alter a cast. Touch gestures use the same
+equipped abilities, resource costs and host checks as keyboard and controller.
 
 | Character | Alternate secondary | Alternate special |
 | --- | --- | --- |
@@ -162,15 +168,15 @@ Offensive alternates require an actual reachable enemy before spending a resourc
 
 New boss objectives reward tactics: crack Glass Snail’s front or flank it, snuff Wick Hermit’s wicks, cut Spindle Widow’s silk anchors, find Orchard Mimic’s cyan fruit, interrupt Tuning Fork’s echo, carry dew into Ash Ferryman, silence all Compost Choir voices, and break Seed Engine’s orbiting seeds. These actions open longer damage windows; ordinary attacks still work.
 
-Optional trials include Dew Relay (retrieve a drop from a platform route), Rain Loom (tend both seedbeds before they dry), and Echo Nest (hit the cyan egg three times). Each awards a personal upgrade to every player. Defeating all the guards at a Nest, Rain or Cache shrine makes its remaining charge four times faster while a player is present. All six trial types fade after 75 seconds without a reward and retire their guards, so an abandoned optional route cannot lock the guardian altar forever.
+In archived layouts only, optional trials include Dew Relay (retrieve a drop from a platform route), Rain Loom (tend both seedbeds before they dry), and Echo Nest (hit the cyan egg three times). Each awards a personal upgrade to every player. Defeating all the guards at a Nest, Rain or Cache shrine makes its remaining charge four times faster while a player is present. All six trial types fade after 75 seconds without a reward and retire their guards, so an abandoned optional route cannot lock the guardian altar forever.
 
 Before starting a trial, its shrine shows the reward, seed cost and number of guards. Amber marks show the exact entry point for 1.35 seconds before each sentry arrives; a solo fight has at most two live trial sentries, while a full party has at most four. Sentries stay near their landing and within melee reach. Leave the trial area for four seconds to withdraw and open the other route; spent seeds are not refunded. Dew Relay counts the journey to its drop as participation. The global pressure clock keeps running.
 
 Enemy variety starts immediately. Seed thieves join the three basic pests in Garden 1; spore casters, shield beetles and healing moths become available after 18, 32 and 48 seconds on Medium, followed by thorn casters at 65, dew leeches at 82 and rammers at 100 seconds. Reaching Gardens 2–4 can introduce them sooner. Easy delays the timed introductions by 14 seconds and retains its low damage, density and 28-second opening. Rats retain their separate later gates.
 
-The host introduces an unseen role on the next ordinary spawn, avoids consecutive repeats and favours roles missing from the live crowd. Last Seed starts with four roles, adds casters and shields in wave 2, healing moths in wave 3, thorns and leeches in wave 4 and rammers in wave 5. Enemy history survives authority handoff.
+The host introduces unseen roles first, avoids immediate repeats and favours roles missing from the live crowd. Campaign raids arrive in complementary pairs where available, then leave a longer gap before the next pair. Last Seed starts with four roles, adds casters and shields in wave 2, healing moths in wave 3, thorns and leeches in wave 4 and rammers in wave 5. Enemy history survives authority handoff.
 
-Every ordinary opening garden has a puzzle and a chance encounter. A completed encounter can reveal a different second one. Seed offerings, lantern pacts, hidden springs and warned cache-keeper challenges join the existing discoveries. Two different seeded garden events begin around 18–27 seconds and 58–85 seconds: seedfall, bloom, drizzle, dew showers or hidden caches, with drought reserved for later non-Easy gardens. Event progress and one-time gifts remain host-owned. See [secrets and special events](docs/design/secrets.md).
+The retired layouts also had an opening puzzle and chance encounter. A completed encounter can reveal a different second one. Seed offerings, lantern pacts, hidden springs and warned cache-keeper challenges join the existing discoveries. Two different seeded garden events begin around 18–27 seconds and 58–85 seconds: seedfall, bloom, drizzle, dew showers or hidden caches, with drought reserved for later non-Easy gardens. Event progress and one-time gifts remain host-owned. See [secrets and special events](docs/design/secrets.md).
 
 Rats are deliberately a later threat and were softened after playtesting. Their introduction is difficulty-aware:
 

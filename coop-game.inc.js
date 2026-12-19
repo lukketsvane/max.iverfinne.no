@@ -323,6 +323,7 @@ function coopInput(id,packet){
     else if(m.classId==='runner')coopRunnerCorrect(m,m.avatar,'rejected-path');
     m.last=now;
   }
+  if(masterMapMode()&&m.avatar&&!accepted)m.avatar.gardenTend=false;
   if(!Array.isArray(packet.actions)||packet.actions.length>16)return;
   if(nightRelayMode()&&(accepted||relayDownInput)){m.relayInputAt=now;if(relayDownInput)m.avatar.relayTend=false;}
   packet.actions.forEach(function(action){
@@ -366,6 +367,7 @@ function coopInput(id,packet){
     if(action.type==='wish'){grantWish(actor,.8);return;}
     if(action.type==='wonder'){wonderTapHost(action.k|0);return;}
     if(action.type==='travel'){
+      if(masterMapMode()&&!accepted)return;
       var travelActor=(a&&a.world===worldLevel())?a:m.avatar,plant=stalkAt(travelActor.x,travelActor.y,10);
       var above=plant?surfaceY(plant.x)-travelActor.y:-1;
       var reachedTop=!!(plant&&travelActor.st==='climb'&&travelActor.exitClimb&&rogueRun.clearedWorld===worldLevel()&&worldLevel()<RUN_STAGES&&above>=cloudHeight()-10&&above<=cloudHeight()+12);

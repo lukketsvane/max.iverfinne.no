@@ -34,15 +34,6 @@ const eggs = createEasterEggs(window.localStorage, { onChange: unlocksChanged })
 window.MaxEasterEggs = { has: eggs.has, list: eggs.list, allDiscovered: () => hasFullDiscovery(user) };
 let selected = readLoadout(window.localStorage, eggs.list());
 let skillDetailSlot = 'special';
-// Reuse the registered native 9×9 symbols; ability selection adds no new artwork.
-const SKILL_SYMBOLS = {
-  mech: { secondary: ['water', 'wild'], special: ['blast', 'updraft'] },
-  runner: { secondary: ['chain', 'haymaker'], special: ['spring', 'aftershock'] },
-  bulwark: { secondary: ['fault', 'counter'], special: ['bedrock', 'aftershock'] },
-  herbalist: { secondary: ['colony', 'ferment'], special: ['bloom', 'outbreak'] },
-  polge: { secondary: ['counter', 'updraft'], special: ['cadence', 'haymaker'] },
-  sligo: { special: ['shield', 'sanctuary'] },
-};
 let sharedStatus = { active: false, players: 0, taken: [], difficulty: null, mine: null, members: [] };
 const onlinePlayers = client ? new OnlinePlayers(client, () => renderPlayers()) : null;
 
@@ -519,14 +510,17 @@ function updateSelection() {
           const empty = el('div', undefined, 'max-skill-slot max-skill-slot-empty');
           empty.dataset.skillSlot = slot; empty.setAttribute('aria-hidden', 'true'); skillSlots.append(empty); continue;
         }
-        const group = el('div', undefined, 'max-skill-slot'); group.append(el('span', slot === 'secondary' ? 'SECONDARY · C' : 'SPECIAL · E', 'max-skill-slot-name'));
+        const group = el('div', undefined, 'max-skill-slot');
+        const touch = ['garden', 'last-seed'].includes(selectedMode) && window.matchMedia?.('(pointer: coarse)').matches;
+        const label = slot === 'secondary' ? (touch ? 'HOLD HERO + ←' : 'SECONDARY · C') : (touch ? 'TAP HERO' : 'SPECIAL · E');
+        group.append(el('span', label, 'max-skill-slot-name'));
         const row = el('div', undefined, 'max-skill-options');
-        variants.forEach(([id, name, description], index) => {
+        variants.forEach(([id, name, description, symbol]) => {
           const choice = button('', () => { skillDetailSlot = slot; selectMax({ skills: { ...selected.skills, [slot]: id } }); card.querySelector(`[data-skill-slot="${slot}"][data-skill-id="${id}"]`)?.focus({ preventScroll: true }); }, 'max-skill-choice');
           choice.dataset.skillSlot = slot; choice.dataset.skillId = id; choice.setAttribute('aria-pressed', String((selected.skills?.[slot] || 'base') === id));
           choice.setAttribute('aria-label', name + ': ' + description); choice.title = name + ': ' + description;
           const icon = el('img'); icon.alt = ''; icon.draggable = false; icon.width = icon.height = 9;
-          icon.src = 'assets/boon-symbols-v1/' + SKILL_SYMBOLS[selected.classId][slot][index] + '.png';
+          icon.src = 'assets/boon-symbols-v1/' + symbol + '.png';
           choice.append(icon); choice.addEventListener('focus', () => showSkillDetail(slot, id)); row.append(choice);
         });
         group.append(row); skillSlots.append(group);

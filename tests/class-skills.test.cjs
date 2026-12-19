@@ -29,6 +29,125 @@ function tap(h, wx, wy, ms = 60) {
   h.pointer('pointerdown', x, y); h.advance(ms); h.pointer('pointerup', x, y);
 }
 
+function holdHero(h, pointerId = 7) {
+  const g = h.game, x = (g.P.x - g.camX) * 960 / g.IW, y = (g.P.y - 5 - g.camY) * 540 / g.IH;
+  const point = (type, dx = 0, dy = 0) => h.pointer(type, x + dx, y + dy, pointerId);
+  point('pointerdown'); h.advance(260);
+  return point;
+}
+
+function slide(h, dx, dy = 0) {
+  const point = holdHero(h);
+  point('pointermove', dx, dy); point('pointerup', dx, dy);
+}
+
+test('a held touch selects the actual secondary without steering, throwing or firing the special', () => {
+  for (const classId of ['mech', 'runner', 'bulwark', 'herbalist', 'polge']) {
+    const secondary = classes.skillLoadouts.options(classId).secondary[1][0];
+    const h = loadGame(), g = h.game;
+    g.resetRogueRun('touch', { classId, skills: { secondary } });
+    const s = g.loadoutSkillState('secondary'), spec = g.loadoutSkillSpec('secondary');
+    s.q[s.resource] = spec.cost;
+    const k = Object.assign(g.makeKrek(1, false, 1), { x: g.P.x + 12, y: g.P.y - 12, hp: 100, maxHp: 100 });
+    g.floatKrek = [k];
+    const point = holdHero(h);
+    point('pointermove', -55);
+    assert.equal(g.readInput().axis, 0); assert.equal(k.hp, 100);
+    point('pointerup', -55);
+    assert.ok(k.hp < 100, classId); assert.equal(s.q[s.resource], 0);
+    assert.equal(s.q[s.key], spec.cd); assert.equal(g.P.skillCool, 0);
+    assert.equal(g.dodgeBuf, 0); assert.equal(g.bombs.length, 0);
+  }
+});
+
+test('independent steering works before and during the skill hold; cancel and centre spend nothing', () => {
+  for (const first of [true, false]) {
+    const h = fresh('mech'), g = h.game, q = g.engineerState();
+    q.charge = 2;
+    const steer = () => { h.pointer('pointerdown', 800, 40); h.pointer('pointermove', 860, 40); };
+    if (first) steer();
+    const point = holdHero(h);
+    if (!first) steer();
+    point('pointermove', -50);
+    assert.equal(g.readInput().axis, 1);
+    h.pointer('pointerup', 860, 40);
+    assert.equal(g.readInput().axis, 0);
+    point('pointermove'); point('pointerup');
+    assert.equal(q.charge, 2); assert.equal(g.P.secondaryCool, 0);
+    const cancel = holdHero(h);
+    cancel('pointermove', -50); cancel('pointercancel'); cancel('pointerup', -50);
+    assert.equal(q.charge, 2); assert.equal(g.bombs.length, 0);
+    slide(h, -50); assert.equal(q.charge, 1); assert.equal(q.fanCool, 6);
+  }
+});
+
+test('Rattus can hold and release latch or Driving, and interruption never commits a charged kick', () => {
+  const h = fresh('runner'), g = h.game, q = g.wrestlerState();
+  const k = Object.assign(g.makeKrek(1, false, 0), { x: g.P.x + 45, y: g.P.y - 12, hp: 100 });
+  g.floatKrek = [k];
+  const latch = holdHero(h);
+  latch('pointermove', -45); assert.equal(q.latchPhase, 1);
+  latch('pointerup', -45); assert.equal(q.latchPhase, 0);
+  for (const end of ['pointercancel', 'lostpointercapture', 'centre', 'blur', 'visibilitychange', 'pointerup']) {
+    const actor = fresh('runner'), game = actor.game, state = game.wrestlerState();
+    state.momentum = 60;
+    const point = holdHero(actor);
+    point('pointermove', 50); assert.equal(state.drivePhase, 1);
+    actor.advance(350);
+    if (end === 'centre') point('pointermove');
+    else if (end.startsWith('pointer') || end === 'lostpointercapture') point(end, 50);
+    else actor.emit(end);
+    point('pointerup', 50);
+    assert.equal(state.drivePhase, end === 'pointerup' ? 2 : 0, end);
+    assert.equal(state.momentum, end === 'pointerup' ? 15 : 60, end);
+  }
+});
+
+test('utility reaches the host once, toggles Brace locally, and lets Mycel drift', () => {
+  const { players, sync, send } = party(['runner', 'mech', 'bulwark', 'herbalist']), host = players[0].game;
+  const owner = host.coop.members[ids[1]], bot = host.ensureCompanion(owner);
+  const plant = plot({ id: 1, x: owner.avatar.x + 55, health: .45 });
+  host.gardenPlots = [plant]; sync();
+  slide(players[1], 55);
+  assert.deepEqual(players[1].pending.map(a => a.type), ['utility']);
+  send(1); send(1); assert.equal(bot.state.target, plant); assert.equal(bot.state.water, .35);
+  const tank = fresh('bulwark');
+  slide(tank, 50); assert.ok(tank.game.cairnBraceActive());
+  slide(tank, 50); assert.equal(tank.game.cairnState().braceT, 0);
+  const medic = fresh('herbalist');
+  slide(medic, 50); assert.equal(medic.game.mycelState().drift.phase, 1);
+});
+
+test('the touch lantern drives actual pest defence on the live MASTER at different frame rates', () => {
+  const { map, masterNodeId } = require('../master-source.json');
+  for (const hz of [30, 120]) {
+    const h = loadGame({ __masterMap: { ...map, masterNodeId, art: map.exportPath } }), g = h.game;
+    g.resetRogueRun('touch', { classId: 'mech' });
+    slide(h, 0, -45);
+    for (let i = 0; i < hz; i++) h.tick(1000 / hz);
+    assert.ok(g.P.lampLit > .45);
+    const k = Object.assign(g.makeKrek(1, false, 1), { x: g.P.x + 22, y: g.P.y - 12 });
+    g.floatKrek = [k]; h.tick(1000 / hz);
+    assert.equal(k.lampCooldown, 7); assert.ok(k.flee > 0);
+  }
+});
+
+test('vertical skill slides respect ownership and leave jump and Tend alone; ordinary swipes still jump', () => {
+  const tank = fresh('bulwark'), g = tank.game;
+  slide(tank, 0, 42); assert.equal(g.P.st, 'free'); assert.equal(g.gardenPress, false);
+  g.rogueRun.shovel = true;
+  slide(tank, 0, 42); assert.equal(g.P.st, 'burrow'); assert.equal(g.gardenPress, false);
+  const h = fresh('sligo', 'sligo'), s = h.game;
+  slide(h, 0, -44); assert.equal(s.lampToggle, true); assert.equal(s.jumpBuf, 0);
+  const c = s.sligoColony(); s.sligoFeed(c, c.bodies[0], 20); c.bodies[1].x += 48;
+  slide(h, 44); assert.equal(c.active, 2);
+  const b = fresh('mech'), f = b.game;
+  const x = (f.P.x - f.camX) * 960 / f.IW, y = (f.P.y - 5 - f.camY) * 540 / f.IH;
+  b.pointer('pointerdown', x, y); b.advance(80); b.pointer('pointermove', x, y - 42);
+  b.advance(260); b.pointer('pointerup', x, y - 42);
+  assert.ok(f.jumpBuf > 0); assert.equal(f.lampToggle, false);
+});
+
 test('tapping a character fires its funded class skill and never bombs its own feet', () => {
   for (const kit of classes.all) {
     const h = fresh(kit.id), g = h.game, p = plot({ id: 1, x: g.P.x + 10, health: .5, moisture: .3 }); g.gardenPlots = [p];

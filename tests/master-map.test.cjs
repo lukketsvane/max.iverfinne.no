@@ -129,6 +129,91 @@ test('planting, bomb defence and ordinary raids remain active on MASTER', () => 
   assert.ok(g.floatKrek.every(k => k.x >= 0 && k.x <= 836));
 });
 
+function holdCall(g, frames = 21) {
+  g.heldSpace = true;
+  for (let i = 0; i < frames; i++) g.updateGardenFun(.05);
+  g.heldSpace = false;
+}
+
+test('a real wave earns one trait drop and a cancellable guardian call, not a free exit', () => {
+  const g = setup().game;
+  assert.equal(g.levelGuideObjective().id, 'seed');
+  g.gardenSeeds = 1;
+  assert.equal(g.levelGuideObjective().id, 'plant');
+  g.plantGardenSeed(g.P.x);
+  assert.equal(g.levelGuideObjective().id, 'water');
+  const plant = g.gardenPlots[0];
+  plant.growth = .4;
+  holdCall(g);
+  assert.equal(g.bossEvent, null);
+  g.gardenRaidT = 0;
+  g.updateGardenFun(.05);
+  assert.equal(g.levelGuideObjective().id, 'raid');
+  holdCall(g);
+  assert.equal(g.bossEvent, null);
+  for (let i = 0; i < 240 && g.gardenRaidActive; i++) {
+    g.updateGardenFun(.1);
+    for (const k of [...g.floatKrek]) g.damagePest(k, 500, k.x);
+  }
+  assert.equal(g.levelGuideObjective().id, 'summon');
+  assert.equal(g.runLoot.length, 1);
+  assert.equal(g.runLoot[0].type, 'feathers');
+  holdCall(g, 12);
+  assert.equal(g.levelGuideObjective().id, 'calling');
+  g.updateGardenFun(.05);
+  assert.equal(g.bossEvent, null);
+  holdCall(g, 12);
+  assert.equal(g.liveBoss(), null);
+  holdCall(g);
+  assert.equal(g.liveBoss().bossId, 'sprout-sentinel');
+  assert.equal(g.gardenWave, 1);
+  assert.equal(g.levelGuideObjective().id, 'fight');
+  assert.equal(g.requestClimb(plant, true), false);
+  assert.equal(g.runLoot.length, 1);
+});
+
+test('all twenty guardian fights connect through physical climbs on the same bounded MASTER', () => {
+  const h = setup(), g = h.game;
+  g.resetRogueRun('test', { classId: 'runner' });
+  for (let stage = 1; stage <= 20; stage++) {
+    assert.equal(g.rogueRun.world, stage);
+    assert.equal(g.bossEvent, null);
+    g.ANCHOR = stage % 2 ? 420 : 68;
+    g.P.x = stage % 2 ? 8 : 828;
+    g.gardenSeeds = 1;
+    g.plantGardenSeed(g.P.x);
+    const plant = g.gardenPlots[0];
+    g.gardenWave = 3;
+    holdCall(g);
+    const k = g.liveBoss();
+    assert.equal(k.bossId, g.GARDEN_BOSSES[stage - 1][0]);
+    assert.ok(k.x > 0 && k.x < data.width && Math.abs(k.x - plant.x) >= 70);
+    assert.equal(g.runWon, false);
+    h.tick(16);
+    g.damagePest(k, 100000, k.x);
+    if (stage === 20) {
+      assert.equal(k.phase, 2);
+      for (let phase = 2; phase <= 4; phase++) {
+        for (let i = 0; i < 32; i++) g.updateHollowCrown(k, .05);
+        if (phase === 2) for (const n of k.nodes.slice()) g.guardianBlast(n.x, n.y, 12);
+        else g.damagePest(k, 100000, k.x);
+      }
+      assert.equal(g.runWon, true);
+      assert.equal(g.rogueMeta.wins, 1);
+      break;
+    }
+    assert.equal(g.levelGuideObjective().id, 'exit');
+    assert.equal(plant.stalk, true);
+    g.P.x = plant.x + (stage % 2 ? 15 : -15);
+    assert.equal(g.requestClimb(plant, true), false);
+    g.P.x = plant.x;
+    g.doJump(true);
+    assert.ok(g.climb?.exit);
+    move(g, 4);
+  }
+  assert.equal(g.rogueRun.timeline.filter(q => q.w === 2).length, 1);
+});
+
 test('MASTER rendering uses one native image, integer camera coordinates and no legacy scenery renderers', () => {
   const h = setup(), g = h.game;
   const forbidden = () => { throw new Error('legacy map rendering'); };
@@ -192,7 +277,40 @@ test('MASTER host and guest share movement, planting and the same bounded stage 
   assert.equal(guest.gardenPlots.length, 1);
   assert.equal(host.gardenPlots[0].x, guest.gardenPlots[0].x);
   assert.equal(host.gardenSeeds, 2);
-  host.enterLevel(2);
+  host.gardenPlots[0].growth = .5;
+  host.gardenWave = 1;
+  guest.updatePlayer(.25, idle);
+  guest.heldDown = true;
+  const send = () => host.coopInput(ids[1], { avatar: JSON.parse(JSON.stringify(guest.coopAvatar())), actions: [] });
+  send();
+  games[0].advance(600);
+  host.updateGardenFun(.05);
+  assert.equal(host.bossEvent, null);
+  for (let i = 0; i < 21; i++) {
+    games[0].advance(50);
+    send();
+    host.updateGardenFun(.05);
+  }
+  sync();
+  assert.equal(guest.liveBoss().bossId, 'sprout-sentinel');
+  assert.equal(guest.bossEvent.plantId, guest.gardenPlots[0].id);
+  host.damagePest(host.liveBoss(), 10000, host.P.x);
+  sync();
+  guest.heldDown = false;
+  const skip = { ...guest.coopAvatar(), st: 'climb', exitClimb: true, y: 120 };
+  host.coopInput(ids[1], { avatar: skip, actions: [{ id: 2, type: 'travel', top: true, plantId: guest.gardenPlots[0].id }] });
+  assert.equal(host.rogueRun.world, 1);
+  guest.ANCHOR = 450;
+  host.ANCHOR = 70;
+  assert.equal(guest.requestClimb(guest.gardenPlots[0], true), true);
+  games[1].pending.length = 0;
+  for (let i = 0; i < 80 && !games[1].pending.length; i++) {
+    games[0].advance(50);
+    guest.updatePlayer(.05, idle);
+    send();
+  }
+  assert.equal(games[1].pending[0].type, 'travel');
+  host.coopInput(ids[1], { avatar: JSON.parse(JSON.stringify(guest.coopAvatar())), actions: [{ ...games[1].pending[0], id: 3 }] });
   sync();
   for (const g of [host, guest]) {
     assert.equal(g.rogueRun.world, 2);

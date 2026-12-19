@@ -123,22 +123,25 @@ test('native enemy review fits all seven original bodies in phone, landscape and
   const review = fs.readFileSync(path.join(root, 'review.html'), 'utf8');
   const fixture = review.match(/if\(\$\{mode==='native-enemies'\}\)\{([\s\S]*?)\n    \}/);
   assert.ok(fixture);
+  const map = {};
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'master-map-data.js'), 'utf8'), map);
   await withArt({}, async ({ art }) => {
     assert.deepEqual((await art.ready()).failed, []);
     for (const [width, height, dpr] of [[390, 844, 1], [390, 844, 3], [844, 390, 1], [1000, 650, 1]]) {
-      const h = loadGame({ __randomSeed: 4242 }), g = h.game;
+      const h = loadGame({ __randomSeed: 4242, __masterMap: map.MaxMasterMapData }), g = h.game;
       g.resetRogueRun('NATIVE REVIEW', { difficulty: 'medium' });
       Object.assign(h.window, { innerWidth: width, innerHeight: height, devicePixelRatio: dpr });
       h.emit('resize');
-      g.P.x = 0; g.P.y = g.surfaceY(0); g.P.vx = 0;
+      g.P.vx = 0;
       g.runActive = false; g.menuPaused = true; g.floatKrek = [];
-      h.tick();
-      const ctx = context(), scope = { window: h.window, makeKrek: g.makeKrek, surfaceY: g.surfaceY };
-      g.ctx = ctx; h.window.MaxNativeArt = { ...art };
+      const ctx = context(), scope = { window: h.window, makeKrek: g.makeKrek, surfaceY: g.surfaceY, masterMapMode: () => g.stageLayout().master };
+      h.window.MaxNativeArt = { ...art };
       for (const key of ['P', 'floatKrek', 'tSec']) Object.defineProperty(scope, key, {
         get() { return g[key]; }, set(value) { g[key] = value; },
       });
       vm.runInNewContext(fixture[1], scope);
+      h.tick();
+      g.ctx = ctx;
       g.drawKrek(.5);
       const observation = h.window.maxNativeRoleObservation(), expected = Object.keys(roles).map(Number);
       const view = JSON.stringify({ width, height, dpr, nativeWidth: g.IW, nativeHeight: g.IH,

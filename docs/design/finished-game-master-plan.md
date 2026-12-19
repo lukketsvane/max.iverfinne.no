@@ -40,6 +40,16 @@ onward → leave behind the actual garden of that attempt**.
   retired layouts only as regression fixtures. All twenty ordinary campaign
   slots now use the sparse MASTER while new levels are authored there.
 
+## 2026-12-19: restore a complete run on MASTER
+
+The owner's playability and release request takes priority because the sparse
+map left no path from the third wave to the next garden. Keep the authored
+ground intact. Let a gardener risk more waves for personal rewards or call
+a guardian from a living plant, then climb the cleared stalk. The twenty
+encounters share one environment pending new authored maps. Keep alternate
+abilities accessible to touch players and verify entry, guest travel and the
+final encounter alongside the existing release checks.
+
 ## Assessment of the actual baseline
 
 This assessment combines current source, real in-memory combat/session probes,
