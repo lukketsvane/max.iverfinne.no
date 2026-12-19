@@ -14,7 +14,8 @@
       "tests/run-variety.test.cjs: role rotation, pair rhythm and handoff",
       "tests/class-skills.test.cjs: touch kit, multi-touch movement, interruptions, guest utility and lantern",
       "tests/native-art-readiness.test.cjs: shared, bounded retry when Play overlaps a stalled preload; decode and canvas failures still block entry",
-      "2026-12-20: two WebKit sessions entered the live garden on 5a8ddaf, resumed traffic after a short interruption and left. Both cold starts needed a second Play, prompting the warmup fix."
+      "2026-12-20: two WebKit sessions entered the live garden on 5a8ddaf, resumed traffic after a short interruption and left. Both cold starts needed a second Play, prompting the warmup fix.",
+      "WebKit later queued required art behind 535 small sprite requests. The production build now bundles those original PNGs; tests/build.test.cjs checks their exact contents."
     ],
     "limits": "The twenty fights use one authored MASTER environment. Engine tests accelerate combat and do not replace a physical phone and controller session.",
     "nextStep": "Verify the exact deployed commit, then play a full session on two devices and tune the guardian timing against actual runs."

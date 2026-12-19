@@ -77,7 +77,8 @@ sheet.onload = function () { sheetReady = true; };
 sheet.src = SHEET_SRC;
 var CELL = 32;
 
-function loadImg(src) { var i = new Image(); i.src = src; return i; }
+var smallSprites = {};
+function loadImg(src) { var i = new Image(); i.src = smallSprites[src] || src; return i; }
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 var IMG = {
   stars: loadImg("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAV8AAABsCAIAAABCTiZhAAAEp0lEQVR42u3dz0scZxgH8DW3QAwqhh7DYmP8FcRlJS0ahP4jPQgBIUUaGm1NofRgSIp4yaEgtFDoP1KaUEqDQdpUqxXJuSEpTc+ht9Js1rrrzrzzvjOfz1lmd98Zv/M87/x4+/rPnq0BvOGMIQCKSYf6VNMoZ+LSzJxBiHfvTL9bvh/VV6bO4uLY9NO9HUfqyZE90Tj6dds4UKHOorLR0G2BJhqCGblyVe2QUgV4sPODoxakA6CzAAKkQ9ITsKWcPeY0R8LrV3nqEw1jorMAdBaVPx+CdEjGjc2VXLd/8PhhJL/0/c9v291t9Q8O6yygO5eb13579H1yX3txfe2r23cquL8STodEDzXQWeRONHSlsjP247MLldi/Hd8v2/lf6iyA0tUOQBrpkPdcPRQl6SepTtOLTY7pLACdhRMO/EeHU9TR1Q71qebRL4/sP1A7tBIN9H6CMQg6C6jWCabzdjWTiMw+HZY2Vgs7aYzUc9qyZwoq6Pq9j2P7Soc//xgyIl2zgELLgdG3D/d/11nULjevORoiF770q/jFnWijQe2QQfG5tXrXOFBKZiV7IhpaiuSy/rTRxnycX2xl66baIeMGJ8LnO71Kf7Qxv7/9QMjqLIATjE+O7T7Zkw5AdCKdd8h8HrvAuzBKL8L7AlA7FK/35WpNNxiTaA/pY9NhfHZh96fvDBboLFqJBsiwGipVOhzn3/fGdGJxfc2RAYk2SuYdgIxqB0qjTA845HfdJL8Hf9UOcNK/n7eBxTry0gGi/Nft+WK5ziKCvRhH5ZnH69KW798q/ckz2u9WeDSoHYBjuwy1A3lJ9CJ/NbWdgFA7AO2pHQrjVjEip3YA1A6AdCgNyzohHWjv/29lS+Itr65cpMu8A1DG2mFg+C27kNP59Jtlg9BT7TBy5WrnS/el6/zQhb+e/5Hf9vsHh1++eOZoQ2dBpcXw+BAV6izqEw27KhWiQTp0p8f1vBxwtYgXa6uO/sFhnQVUOgJMEqXUWUAw0UZD+FvjpAOxuzQzZxBqJ90ap7MA1A6ZSvRZ6R7PmZa3bB1P93S/7rNvP1A7AGoHItDVamlIBypk98meQWjRyTMd5waGYvvaOguiny+YmTt4/NA4FFw7RJheIBpOSM83ZluXNlbVDkCo2gFiPiUGVrWnKtQOgNoBkA6AdACkAyAdWoxPjr3qe2XHQOFcs4AonBsY+vvP52qH8rAmAlkJGQ0T77wXonaoTzXDv7IG0FlAG3mvToTOgtwt37+Vx2ZFg9oBCGe0Mb+//UA6ADoLQDpQKZZWDUBnAagdUjkrjtQNAtKBNo4Oj3rcgnVuknZ+6ILOAlA7wPHGZxcMQpzUDoDagYB6f6FzgFdCW9RP7QCoHY5nGh/UDoDaASgkHRbX14wOZOvG5kqAT8lqQldnQdksbax++dE946CzoFar1T75+sNct1/4grddEQ1ZUTsAxdUOK1s3DTRIhza+uL6ZynC4LQKCpkNCtlbvGgTKpJcTnnkHuhPhgm6kVztcHJs2vlRTgEfICkiHDF/m+XRvx1FSPgqHTrx88Sz8h9anmtluUGcBBO8sAOkASAcguKLeUm3eAWjvHyByA4sr/sfwAAAAAElFTkSuQmCC"),
@@ -6774,6 +6775,7 @@ function attachGameMenu(){
   window.MaxGameMenu.attach({
     pause:setMenuPaused,
     prepareNativeArt:prepareNativeArt,
+    smallSprites:smallSprites,
     setCovered:function(v){worldCovered=!!v;},
     effectsVolume:function(){return effectsVolume;},
     musicVolume:function(){return musicVolume;},

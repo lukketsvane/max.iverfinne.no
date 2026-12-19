@@ -25,7 +25,15 @@ test('the production build ships the current MASTER and exact native character a
     assert.equal(JSON.parse(readFileSync(join(root, relative), 'utf8')).sheets.sprites.image, '../../enemies-v2/sprites.png');
   }
   assert.deepEqual(readFileSync(join(root, 'dist/assets/enemies-v2/sprites.png')), readFileSync(join(root, 'assets/enemies-v2/sprites.png')), 'restored original enemy master ships byte-equal');
-  const scripts = [...readFileSync(join(root, 'dist/index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
+  const html = readFileSync(join(root, 'dist/index.html'), 'utf8');
+  const sprites = JSON.parse(html.match(/var smallSprites = (.*);/)[1]);
+  for (const pack of ['assets/plants-v1', 'assets/boon-symbols-v1']) {
+    for (const name of readdirSync(join(root, pack), { recursive: true }).filter(file => file.endsWith('.png'))) {
+      const src = pack + '/' + name.replaceAll('\\', '/');
+      assert.equal(sprites[src], 'data:image/png;base64,' + readFileSync(join(root, src)).toString('base64'), src);
+    }
+  }
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
   for (const retired of ['levels-data.js', 'scene-levels-data.js', 'level-scenes-data.js', 'level-scenes.js', 'turtle-garden-data.js', 'turtle-garden-art-data.js', 'turtle-garden-art.js', 'campaign-architecture.js', 'stage-expeditions.js', 'guardian-sites.js', 'levels-v1']) {
     assert.equal(existsSync(join(root, 'dist', retired)), false, retired + ' is archived rather than published');
     assert.ok(!scripts.some(script => script === retired || script.startsWith(retired + '/')), retired + ' is not imported');

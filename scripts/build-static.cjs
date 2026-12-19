@@ -1,6 +1,6 @@
 'use strict';
 
-const { cpSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
+const { cpSync, mkdirSync, rmSync, existsSync, readFileSync, readdirSync, writeFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const { buildSync } = require('esbuild');
 
@@ -40,7 +40,15 @@ mkdirSync(output, { recursive: true });
 for (const file of files) copy(file);
 for (const file of ['master-map.js', 'master-map-data.js', 'master-source.json', map.exportPath]) copy(file);
 copy('review/crown-ascent');
-writeFileSync(join(output, 'index.html'), require('./game-source.cjs')());
+const smallSprites = {};
+for (const pack of ['assets/plants-v1', 'assets/boon-symbols-v1']) {
+  for (const name of readdirSync(join(root, pack), { recursive: true }).sort()) {
+    if (!name.endsWith('.png')) continue;
+    const path = pack + '/' + name.replaceAll('\\', '/');
+    smallSprites[path] = 'data:image/png;base64,' + readFileSync(join(root, path)).toString('base64');
+  }
+}
+writeFileSync(join(output, 'index.html'), require('./game-source.cjs')().replace('var smallSprites = {};', 'var smallSprites = ' + JSON.stringify(smallSprites) + ';'));
 require('./build-companion.cjs')(output);
 for (const file of [
   'assets/audio', 'icons', 'assets/biomes-v1', 'assets/boon-symbols-v1', 'assets/plants-v1',

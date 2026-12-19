@@ -520,7 +520,8 @@ function updateSelection() {
           choice.dataset.skillSlot = slot; choice.dataset.skillId = id; choice.setAttribute('aria-pressed', String((selected.skills?.[slot] || 'base') === id));
           choice.setAttribute('aria-label', name + ': ' + description); choice.title = name + ': ' + description;
           const icon = el('img'); icon.alt = ''; icon.draggable = false; icon.width = icon.height = 9;
-          icon.src = 'assets/boon-symbols-v1/' + symbol + '.png';
+          const src = 'assets/boon-symbols-v1/' + symbol + '.png';
+          icon.src = game.smallSprites?.[src] || src;
           choice.append(icon); choice.addEventListener('focus', () => showSkillDetail(slot, id)); row.append(choice);
         });
         group.append(row); skillSlots.append(group);
@@ -607,6 +608,7 @@ async function joinSharedGarden() {
   try {
     await ensureNativeArt(intent.selection.skinId); if (!currentPlayIntent(intent)) return;
     await leavingSession; if (!currentPlayIntent(intent)) return; leavingSession = null;
+    message('Joining garden…');
     await ensurePlayIdentity();
     if (!currentPlayIntent(intent)) return;
     if (HIDDEN_CLASS_IDS.includes(selected.classId)) await eggs.ensure(client, user, selected.classId);
