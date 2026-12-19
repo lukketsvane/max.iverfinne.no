@@ -67,7 +67,7 @@ window.__rattusCombat={
   clearTargets:function(){floatKrek=[];runEncounters=[];},
   teleport:function(dx){P.x+=dx;P.y=surfaceY(P.x);P.vx=P.vy=0;P.grounded=true;P.platform=null;},
   mode:function(mode){var targets=floatKrek,encounters=runEncounters,x=P.x,y=P.y;rogueRun.mode=mode;if(mode==='last-seed')resetLastSeed();if(mode==='high-tide'){resetHighTide();rogueRun.survival.root=x;rogueRun.survival.base=y-110;rogueRun.survival.waterY=y+60;}floatKrek=targets;runEncounters=encounters;},
-  separateHost:function(){P.x=rattusBrowserOrigin-110;P.y=surfaceY(P.x);P.vx=P.vy=0;},
+  separateHost:function(){P.x=rattusBrowserOrigin-160;P.y=surfaceY(P.x);P.vx=P.vy=0;},
   arrange:function(kind){
     clearRunInput();if(window.MaxRunResults)window.MaxRunResults.hide();task=holdWater=climb=warp=null;classShots=[];bombs=[];booms=[];runHazards=[];floatKrek=[];runEncounters=[];gardenPlots=[];rogueRun.plantedThisWorld=false;rogueRun.ended=false;rogueRun.choice=null;rogueRun.next=1000000000;gardenRaidActive=false;krekSpawnT=gardenRaidT=9999;runActive=true;menuPaused=false;
     if(rogueRun.mode!=='garden')rogueRun.mode='garden';
