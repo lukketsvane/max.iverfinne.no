@@ -7,6 +7,39 @@
   }
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
   function valid(record) { return record && typeof record.id === 'string' && Array.isArray(record.plants); }
+  function runInfo(value, classId, mode) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    var info = {}, builds = window.MaxBuilds;
+    classId = classId === 'moss' ? 'runner' : classId;
+    if (!builds || typeof builds.catalogue !== 'function' || typeof builds.max !== 'function') builds = null;
+    if (['easy', 'medium', 'hard', 'insane'].indexOf(value.difficulty) >= 0) info.difficulty = value.difficulty;
+    if (typeof value.level === 'number' && Number.isFinite(value.level) && value.level >= 1) info.level = Math.min(10000, Math.floor(value.level));
+    if (value.skills && typeof value.skills === 'object' && !Array.isArray(value.skills)) {
+      info.skills = {};
+      ['secondary', 'special'].forEach(function (slot) {
+        var id = value.skills[slot];
+        if (typeof id === 'string' && /^[a-z0-9-]{1,32}$/.test(id)) info.skills[slot] = id;
+      });
+      if (window.MaxSkillLoadouts && typeof window.MaxSkillLoadouts.clean === 'function') info.skills = window.MaxSkillLoadouts.clean(classId, info.skills);
+    }
+    if (value.boons && typeof value.boons === 'object' && !Array.isArray(value.boons)) {
+      info.boons = {};
+      var catalogue = builds && builds.catalogue(classId, mode), allowed = catalogue && catalogue.map(function (boon) { return boon.id; });
+      Object.keys(value.boons).slice(0, 64).forEach(function (id) {
+        var rank = value.boons[id];
+        if (!/^[a-z0-9-]{1,32}$/.test(id) || allowed && allowed.indexOf(id) < 0 || typeof rank !== 'number' || !Number.isFinite(rank) || rank < 1) return;
+        info.boons[id] = Math.min(builds ? builds.max(id) : 99, Math.floor(rank));
+      });
+    }
+    if (value.traits && typeof value.traits === 'object' && !Array.isArray(value.traits)) {
+      info.traits = {};
+      ['feathers', 'embers', 'dew'].forEach(function (id) {
+        var rank = value.traits[id];
+        if (typeof rank === 'number' && Number.isFinite(rank) && rank > 0) info.traits[id] = Math.min(99, Math.floor(rank));
+      });
+    }
+    return Object.keys(info).length ? info : null;
+  }
   function read() {
     var records = [], raw;
     try {
@@ -38,6 +71,8 @@
         ownerId: options.ownerId || null, name: options.name || null,
         plants: copy(Array.isArray(options.plants) ? options.plants : [])
       };
+      var captured = runInfo(options.runInfo, record.classId, record.mode);
+      if (captured) record.runInfo = captured;
       records.push(record); pending[record.id] = record;
     }
     var persisted = false;
@@ -56,6 +91,7 @@
   var PAGE_SIZE = 24, RECORD_PAGE_SIZE = 6;
   var panel, title, subtitle, header, footer, scene, bouquet, collection, gallery, previous, next, pageLabel;
   var details, retry, recordsButton, menuButton, inspectButton, empty, recordsView, recordsList, recordsPrevious, recordsNext, recordsLabel, storageNotice;
+  var identityLine, buildDetails, buildToggle, buildContent;
   var run, originRun, callbacks, page = 0, originPage = 0, recordPage = 0, previousFocus;
   var localTab, onlineTab, archiveInfo, publishBox, publishButton, publishStatus, saveNotice;
   var recordSource = 'local', onlineRecords = [], onlineOffset = 0, onlineLoading = false, onlineError = '', requestSerial = 0, published = {};
@@ -64,12 +100,63 @@
   font.src = 'assets/results-native/sprites/font-5x7.png';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
   function count(n, fallback) { return typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : fallback; }
+  function elapsed(record) { var seconds = count(record.seconds, 0); return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'); }
+  function classDefinition(record) {
+    var id = record.classId === 'moss' ? 'runner' : record.classId;
+    return window.MaxClasses && Array.isArray(window.MaxClasses.all) && window.MaxClasses.all.find(function (entry) { return entry.id === id; });
+  }
+  function identity(record) {
+    var info = runInfo(record.runInfo, record.classId, record.mode), cls = classDefinition(record), parts = [];
+    if (cls) parts.push(cls.name);
+    if (info && info.difficulty) parts.push(info.difficulty[0].toUpperCase() + info.difficulty.slice(1));
+    if (!record.mode || record.mode === 'garden') parts.push('Garden ' + count(record.world, 1));
+    else if (record.mode === 'last-seed') parts.push('Wave ' + count(record.wave, 0));
+    parts.push(elapsed(record));
+    return parts.join(' · ');
+  }
   function summary(record) {
     var seconds = count(record.seconds, 0), elapsed = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     if (record.mode === 'night-relay') return 'Night Relay · ' + count(record.wave, 0) + '/3 locks · ' + count(record.passes, 0) + ' handoffs · ' + elapsed + ' · ' + count(record.light, 0) + '% light';
     if (record.mode === 'high-tide') return 'High Tide · ' + (record.won ? 'Escaped' : 'Drowned') + ' · ' + count(record.ascent, 0) + '/'+count(record.goal,480)+' · ' + elapsed;
     if (record.mode === 'last-seed') return 'Last Seed · Wave ' + count(record.wave, 0) + ' · ' + elapsed + ' · Plant alive ' + count(record.plantSeconds, 0) + 's';
     return record.plants.length + (record.plants.length === 1 ? ' plant' : ' plants') + ' · World ' + count(record.world, 1) + ' · ' + elapsed;
+  }
+  function renderBuild() {
+    var info = runInfo(run.runInfo, run.classId, run.mode), cls = classDefinition(run);
+    identityLine.textContent = identity(run);
+    var hasBuild = info && (info.level != null || info.skills || info.boons || info.traits);
+    buildDetails.open = false; buildDetails.hidden = !hasBuild;
+    buildContent.replaceChildren();
+    if (!hasBuild) return;
+    var reached = ['Level ' + info.level].filter(function () { return info.level != null; });
+    if (!run.mode || run.mode === 'garden') reached.push('Wave ' + count(run.wave, 0));
+    if (reached.length) buildContent.appendChild(el('p', 'run-results-build-progress', reached.join(' · ')));
+    if (info.skills && cls && window.MaxSkillLoadouts && typeof window.MaxSkillLoadouts.options === 'function') {
+      var kit = window.MaxSkillLoadouts.options(cls.id), equipped = el('ul', 'run-results-equipped');
+      ['secondary', 'special'].forEach(function (slot) {
+        var choice = kit[slot] && kit[slot].find(function (option) { return option[0] === (info.skills[slot] || 'base'); });
+        if (choice) equipped.appendChild(el('li', '', (slot === 'secondary' ? 'Secondary' : 'Special') + ' · ' + choice[1]));
+      });
+      if (equipped.children.length) buildContent.append(el('h2', '', 'Equipped'), equipped);
+    }
+    if (info.boons && cls && window.MaxBuilds && typeof window.MaxBuilds.catalogue === 'function') {
+      var builds = window.MaxBuilds, baseline = typeof window.MaxClasses.perks === 'function' ? window.MaxClasses.perks(cls.id) : { robot: cls.id === 'mech' ? 1 : 0 }, boons = builds.catalogue(cls.id, run.mode).filter(function (boon) { return (info.boons[boon.id] || 0) > (baseline[boon.id] || 0); });
+      boons.sort(function (a, b) { return !!b.needs - !!a.needs || (info.boons[b.id] || 0) - (info.boons[a.id] || 0); });
+      buildContent.appendChild(el('h2', '', 'Chosen boons'));
+      if (boons.length) {
+        var list = el('ul', 'run-results-boons');
+        boons.forEach(function (boon) {
+          var rank = info.boons[boon.id] - (baseline && baseline[boon.id] || 0);
+          list.appendChild(el('li', boon.needs ? 'run-results-signature' : '', boon.name + (rank > 1 ? ' ×' + rank : '')));
+        });
+        buildContent.appendChild(list);
+      } else buildContent.appendChild(el('p', '', 'No boons chosen.'));
+    }
+    if (info.traits) {
+      var traits = [], names = { feathers: 'Feathers', embers: 'Embers', dew: 'Dew' };
+      Object.keys(names).forEach(function (id) { if (info.traits[id]) traits.push(names[id] + ' ×' + info.traits[id]); });
+      if (traits.length) buildContent.append(el('h2', '', 'Gathered'), el('p', '', traits.join(' · ')));
+    }
   }
   function onlinePageSize() { return window.MaxGardenLeaderboard && window.MaxGardenLeaderboard.pageSize || 20; }
   function paintLabel(entry) {
@@ -109,7 +196,14 @@
     subtitle = el('p', 'run-results-subtitle'); label(subtitle, 'WHAT YOU GREW');
     empty = el('p', 'run-results-empty', 'Your next garden starts with one seed.');
     inspectButton = button('View every plant', 'run-results-inspect', function () { showCollection(true); });
-    header.append(title, subtitle, empty, inspectButton);
+    setLabel(inspectButton, 'EVERY PLANT');
+    identityLine = el('p', 'run-results-identity');
+    buildDetails = el('details', 'run-results-build');
+    buildToggle = el('summary', '', 'Your build');
+    buildContent = el('div', 'run-results-build-content');
+    buildDetails.append(buildToggle, buildContent);
+    var inspection = el('div', 'run-results-inspection'); inspection.append(inspectButton, buildDetails);
+    header.append(title, subtitle, identityLine, empty, inspection);
     collection = el('div', 'run-results-collection'); collection.hidden = true;
     var h = el('h2', '', 'Every plant'); h.tabIndex = -1;
     details = el('p', 'run-results-details');
@@ -151,9 +245,9 @@
     panel.append(scene, header, collection, footer, recordsView, menuButton);
     panel.addEventListener('keydown', function (event) {
       event.stopPropagation();
-      if (event.key === 'Escape') { event.preventDefault(); if (!recordsView.hidden) leaveRecords(); else if (!collection.hidden) showCollection(false); else if (!originRun || run !== originRun) openRecords(); else close(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); if (buildDetails.open) { buildDetails.open = false; buildToggle.focus(); } else if (!recordsView.hidden) leaveRecords(); else if (!collection.hidden) showCollection(false); else if (!originRun || run !== originRun) openRecords(); else close(); return; }
       if (event.key !== 'Tab') return;
-      var controls = Array.from(panel.querySelectorAll('button:not(:disabled)')).filter(function (n) { return n.getClientRects().length; });
+      var controls = Array.from(panel.querySelectorAll('button:not(:disabled), summary')).filter(function (n) { return n.getClientRects().length; });
       if (!controls.length) return;
       var i = controls.indexOf(document.activeElement);
       if (event.shiftKey && i <= 0) { event.preventDefault(); controls[controls.length - 1].focus(); }
@@ -163,6 +257,7 @@
     document.body.appendChild(panel); window.addEventListener('resize', layout);
   }
   function showCollection(show) {
+    buildDetails.open = false;
     collection.hidden = !show; panel.classList.toggle('show-collection', show);
     inspectButton.setAttribute('aria-expanded', String(show));
     if (show) { redraw(); collection.scrollTop = 0; collection.querySelector('h2').focus({ preventScroll: true }); }
@@ -188,7 +283,11 @@
     if (!panel || panel.hidden || !callbacks) return;
     if (run) paintBouquet(bouquet, run.plants, page);
     else paintBouquet(bouquet, [], 0);
-    if (callbacks.drawScene) callbacks.drawScene(scene, bouquet, run);
+    if (callbacks.drawScene) {
+      var sceneBox = scene.getBoundingClientRect(), footerBox = footer.getBoundingClientRect();
+      var groundLimit = !footer.hidden && scene.height > scene.width && sceneBox.height > 0 && footerBox.height > 0 ? Math.floor((footerBox.top - sceneBox.top) * scene.height / sceneBox.height) - 6 : undefined;
+      callbacks.drawScene(scene, bouquet, run, groundLimit);
+    }
     if (!recordsView.hidden) visibleRecords.forEach(function (entry) { paintBouquet(entry.canvas, entry.record.plants, 0); });
     if (!collection.hidden && callbacks.drawPlant) visiblePlants.forEach(function (entry) {
       var ctx = entry.canvas.getContext('2d'); if (ctx) { ctx.clearRect(0, 0, 64, 96); ctx.imageSmoothingEnabled = false; }
@@ -284,6 +383,7 @@
     }
   }
   function openRecords() {
+    buildDetails.open = false;
     if (run === originRun) originPage = page;
     collection.hidden = true; panel.classList.remove('show-collection');
     recordsView.hidden = false; header.hidden = true; footer.hidden = true;
@@ -297,11 +397,12 @@
   function showBouquet(saved) {
     recordsView.hidden = true; header.hidden = false; footer.hidden = false; collection.hidden = true;
     panel.classList.remove('show-collection'); panel.setAttribute('aria-labelledby', 'runResultsTitle');
-    setLabel(title, run.mode === 'night-relay' ? (run.won ? 'LIGHT DELIVERED' : 'NIGHT RELAY') : run.mode === 'high-tide' ? (run.won ? 'TIDE OUTRUN' : 'HIGH TIDE') : run.mode === 'last-seed' ? 'LAST SEED' : saved ? 'SAVED GARDEN' : run.won ? 'GARDEN GROWN' : 'GAME OVER');
+    setLabel(title, run.mode === 'night-relay' ? (run.won ? 'LIGHT DELIVERED' : 'NIGHT RELAY') : run.mode === 'high-tide' ? (run.won ? 'TIDE OUTRUN' : 'HIGH TIDE') : run.mode === 'last-seed' ? 'LAST SEED' : saved ? 'SAVED GARDEN' : run.won ? count(run.world, 1) === 20 ? 'CROWN DEFEATED' : 'GARDEN GROWN' : 'GAME OVER');
     var identity = window.MaxGardenLeaderboard && window.MaxGardenLeaderboard.identity();
     setLabel(subtitle, run.mode === 'night-relay' ? 'LOCKS '+count(run.wave,0)+'/3 / '+count(run.passes,0)+' HANDOFFS' : run.mode === 'high-tide' ? 'VAKTAR '+count(run.wave,0)+'/5 · '+Math.round(count(run.ascent,0))+'/'+count(run.goal,480) : run.mode === 'last-seed' ? 'WAVE '+count(run.wave,0)+' / '+Math.floor(count(run.seconds,0))+' SECONDS' : run.published && (!identity || run.ownerId !== identity.id) ? 'WHAT THEY GREW' : 'WHAT YOU GREW');
     inspectButton.setAttribute('aria-expanded', 'false'); retry.disabled = false; retry.hidden = typeof callbacks.onRetry !== 'function';
     var status = window.MaxRunRecords.status(); saveNotice.textContent = status.persisted ? '' : status.error || 'This browser could not save your garden. Keep this tab open to retain it.'; saveNotice.hidden = !saveNotice.textContent;
+    renderBuild();
     updatePublish(); renderPage(); layout(); title.focus({ preventScroll: true });
   }
   function prepare(options) {
@@ -313,7 +414,7 @@
   function show(options) {
     options = options || {}; prepare(options);
     run = options.recordId && window.MaxRunRecords.get(options.recordId);
-    if (!run) run = { mode: options.mode, ascent: options.ascent, goal: options.goal, classId: options.classId, skinId: options.skinId, plantSeconds: options.plantSeconds, plants: copy(Array.isArray(options.plants) ? options.plants : []), world: options.world, wave: options.wave, seconds: options.seconds, won: !!options.won };
+    if (!run) run = { mode: options.mode, ascent: options.ascent, goal: options.goal, classId: options.classId, skinId: options.skinId, plantSeconds: options.plantSeconds, plants: copy(Array.isArray(options.plants) ? options.plants : []), world: options.world, wave: options.wave, seconds: options.seconds, won: !!options.won, runInfo: runInfo(options.runInfo, options.classId, options.mode) };
     originRun = run; originPage = page = 0; showBouquet(false);
   }
   function showRecords(options) { prepare(options); run = originRun = null; page = originPage = 0; openRecords(); layout(); return true; }

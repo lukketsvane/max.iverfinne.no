@@ -50,6 +50,25 @@ encounters share one environment pending new authored maps. Keep alternate
 abilities accessible to touch players and verify entry, guest travel and the
 final encounter alongside the existing release checks.
 
+## Current finish pass: deliberate builds and a memorable result
+
+The owner's renewed request for more fun, finish and Risk of Rain-like breadth
+continues from main `a8d4476`, including its current MASTER and co-op fixes.
+Make the existing wave risk matter: each admitted gardener chooses one physical
+feather/dew/ember gift, can specialize toward the actual three-stack abilities,
+and keeps that choice through guest acknowledgements and host migration.
+All three gifts float at the same reachable height; walking underneath does
+not commit a choice. Preserve ordinary loot, shared chase limits, terrain and
+existing native artwork.
+
+Keep the real bouquet as the result, while saving the accepted local kit,
+boons, gifts and difficulty with that round. Show a compact truthful identity,
+an optional build disclosure and a genuine Crown-victory title. Legacy and
+public records must never borrow the current player's build. Verify deliberate
+choices through normal opening inputs, all-class physics, co-op replay and
+handoff, and phone/landscape result layouts. This is a bounded finish checkpoint;
+it does not complete the wider campaign/content or human-playtest milestones.
+
 ## Assessment of the actual baseline
 
 This assessment combines current source, real in-memory combat/session probes,

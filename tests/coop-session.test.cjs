@@ -82,7 +82,7 @@ test('an early host snapshot cannot eject a late joiner while the input channel 
   const room={id:'room',host:'host',state:'playing',members:[{id:'host',slot:1,ready:true,name:'host'},{id:'guest',slot:2,ready:true,name:'guest'}]};
   const net=fakeChannelClient({room}),events=[],channel=net.client.channel;
   const s=new CoopSession(net.client,{id:'guest'},{start:()=>events.push('start'),state:v=>events.push(v.world),error:e=>events.push(e)});
-  const snapshot=seq=>net.channels.get('max-coop:room:state').receive({payload:{v:1,proto:2,sid:'host-session',seq,state:{world:seq}}});
+  const snapshot=seq=>net.channels.get('max-coop:room:state').receive({payload:{v:1,proto:3,sid:'host-session',seq,state:{world:seq}}});
   net.client.channel=(name,options)=>{
     const ch=channel(name,options);
     if(name.endsWith(':guest'))snapshot(1);

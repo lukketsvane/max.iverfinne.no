@@ -4,6 +4,31 @@
   "baselineCommit": "778ab6e98f54d3c025045c126bddd0b538b7a675",
   "plan": "docs/design/finished-game-master-plan.md",
   "releaseCommit": null,
+  "masterFinish": {
+    "baselineCommit": "a8d4476258df989fd63c4d57d46a60d1619b815f",
+    "branch": "codex/master-playthrough-finish-20261220",
+    "priorityReason": "Owner renewed the request for a more fun and finished game with Risk of Rain-like breadth, continuing from the latest version",
+    "status": "implemented_under_verification",
+    "scope": [
+      "One owner-reserved choice of feather, dew or ember per earned MASTER wave; walk underneath and jump to specialize toward actual three-stack abilities",
+      "Atomic choice consumption, pending guest feedback, downed-owner reservation and host-handoff payout/chase limits",
+      "Read-only choice and next-stack guidance alternating with actual guardian-call and wave warnings",
+      "Saved local difficulty, equipped skills, chosen boons and traits; compact truthful result identity and optional build disclosure around the unchanged real bouquet",
+      "Actual Crown victory title; legacy/public records never invent a build",
+      "Native result ground cap in compact portrait keeps the full captured character above the action footer; choice gifts render visibly above plant foliage",
+      "Co-op protocol 3 excludes older hosts that cannot consume a choice atomically; the existing mismatch path tells all participants to reload"
+    ],
+    "baselineEvidence": "Account-free Chromium phone story on untouched baseline: first seed0.88s, plant1.95s, earned first wave34.9s, cleared54.3s, guardian call72.3s; no browser exceptions or external requests",
+    "verification": {
+      "rewardAndMaster": "26/26 focused checks passed, including 54 class/choice/boundary paths, actual self-bomb without jump intent, revival, pending acknowledgements and host promotion",
+      "sessionMetadataAndGuides": "47/47 focused session, transport, reliability, accepted-owner metadata and read-only guide checks passed",
+      "results": "16/16 focused result/leaderboard checks and four Chromium viewports passed, including actual native sprite bounds above the compact portrait footer",
+      "normalOpening": "Account-free Chromium normal-input stories selected Dew with keyboard and Ember with trusted touch, removed only their own alternatives, started the chase and called the guardian; no external requests or browser exceptions",
+      "ending": "Existing isolated Crown campaign-build fixture completed all four acts with normal attack/movement and saved its actual winning result; separate from a full campaign playthrough",
+      "releaseGate": "Final full npm test/build, exact-SHA GitHub regression and Chromium/WebKit browser CI, then production deployment and custom-domain verification"
+    },
+    "limits": "All twenty ordinary encounters still use the current authored MASTER environment; browser fixtures do not establish real-phone human fun, full-campaign playtesting or Risk of Rain quality parity"
+  },
   "masterPlaythrough": {
     "requested": "2026-12-19",
     "priorityReason": "The owner requested a more engaging, finished release. The ordinary campaign had no route past wave three on the current MASTER.",

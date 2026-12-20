@@ -134,6 +134,8 @@ function coopRoster(room){
 }
 function coopPromote(){
   var now=performance.now(),top=function(list,key){return list.reduce(function(n,o){return Math.max(n,+o[key]||0);},0);};
+  P.rewardJump=false;
+  runLoot.forEach(function(q){if(q.claiming&&q.choiceGroup)q.choiceArmed=false;delete q.claiming;});
   sligoMeatId=Math.max(sligoMeatId,top(sligoMeat,'id'))+1000;
   classShotId=Math.max(classShotId,top(classShots,'id'))+1000;classPestId=Math.max(classPestId,top(floatKrek,'combatId'))+1000;
   coopFxId=Math.max(coopFxId,top(booms,'id'))+1000;seedPickupUid=Math.max(seedPickupUid,top(seedPickups,'uid'))+1000;
@@ -324,6 +326,7 @@ function coopInput(id,packet){
     m.last=now;
   }
   if(masterMapMode()&&m.avatar&&!accepted)m.avatar.gardenTend=false;
+  if(masterMapMode()&&accepted)armRunChoices(m);
   if(!Array.isArray(packet.actions)||packet.actions.length>16)return;
   if(nightRelayMode()&&(accepted||relayDownInput)){m.relayInputAt=now;if(relayDownInput)m.avatar.relayTend=false;}
   packet.actions.forEach(function(action){
@@ -377,7 +380,7 @@ function coopInput(id,packet){
     if(action.type==='pickup-item'&&Number.isSafeInteger(action.pickup)){
       var item=runLoot.find(function(q){return q.id===action.pickup;});
       if(item&&(!item.owner||item.owner===m.id)&&(!masterMapMode()||accepted)&&Math.hypot(actor.x-item.x,actor.y-12-item.y)<22){
-        claimRunItem(item,m);
+        claimRunItem(item,m,action.jump===true);
       }
       return;
     }
@@ -626,7 +629,7 @@ function coopCairnValidate(m,a){
 }
 function coopCapture(){
   if(coop&&coop.host)coop.snapshotRevision=Math.min(1e9,(coop.snapshotRevision||0)+1);
-  var members=coopMembers().map(function(m){var engineer=m.classId==='mech'?mechCaptureEngineer(engineerState(m)):null,wrestler=m.classId==='runner'?rattusCaptureWrestler(wrestlerState(m)):null,cairn=m.classId==='bulwark'?cairnCaptureState(cairnState(m)):null,mycel=m.classId==='herbalist'?mycelCaptureState(mycelState(m)):null;return {id:m.id,slot:m.slot,classId:m.classId,skin:m.skin,skills:window.MaxSkillLoadouts.clean(m.classId,m.skills),avatar:m.id===coop.me?coopAvatar():m.avatar,airTop:m.id===coop.me&&P.pounce?Math.min(P.y,P.pounce===2?P.pounceY:P.y):m.airTop,landAgo:m.landAt?Math.min(1,(performance.now()-m.landAt)/1000):null,perks:m.perks,traits:m.traits,choices:m.choices,redrawn:!!m.redrawn,owed:m.owed|0,round:m.round|0,evergreenWorld:coopEvergreenWorld(m.evergreenWorld),place:m.place|0,braceTag:cairn?cairn.braceStartTag:m.braceTag||0,braceLeft:cairn?cairn.braceT:Math.max(0,((m.braceUntil||0)-performance.now())/1000),tunLeft:Math.max(0,((m.tunUntil||0)-performance.now())/1000),sligo:captureSligo(m),sligoAck:m.sligoAck||0,vital:gardenerHealthMode()?coopPlain(seedVital(m)):null,attackTag:m.attackTag||0,skillTag:m.skillTag||0,secondaryTag:m.secondaryTag||0,utilityTag:m.utilityTag||0,engineer:engineer,wrestler:wrestler,cairn:cairn,mycel:mycel,mycelInput:m.classId==='herbalist'?(m.id===coop.me?coopMycelRequest():coopMycelInput(m.mycelInput)):null,mycelProof:mycel?coopMycelCaptureProof(m,mycel):null,mycelCorrection:m.classId==='herbalist'?coopMycelCleanCorrection(m.mycelCorrection):null,runnerCorrection:m.classId==='runner'?coopRunnerCleanCorrection(m.runnerCorrection):null,dodgeTag:m.id===coop.me?(P.dodgeId||0):(m.dodgeTag||0),dodgePath:coopCaptureSlip(m),attackLeft:mycel?mycel.primaryCool:cairn?cairn.primaryCool:m.id===coop.me?Math.max(0,bombCool):Math.max(0,((m.cool||0)-performance.now())/1000),skillLeft:mycel?mycel.specialCool:cairn?cairn.specialCool:engineer?engineer.specialCool:wrestler?wrestler.specialCool:m.id===coop.me?P.skillCool:Math.max(0,((m.skillUntil||0)-performance.now())/1000)};}),acks={},robots=[];
+  var members=coopMembers().map(function(m){var engineer=m.classId==='mech'?mechCaptureEngineer(engineerState(m)):null,wrestler=m.classId==='runner'?rattusCaptureWrestler(wrestlerState(m)):null,cairn=m.classId==='bulwark'?cairnCaptureState(cairnState(m)):null,mycel=m.classId==='herbalist'?mycelCaptureState(mycelState(m)):null;return {id:m.id,slot:m.slot,classId:m.classId,skin:m.skin,skills:window.MaxSkillLoadouts.clean(m.classId,m.skills),avatar:m.id===coop.me?coopAvatar():m.avatar,airTop:m.id===coop.me&&P.pounce?Math.min(P.y,P.pounce===2?P.pounceY:P.y):m.airTop,landAgo:m.landAt?Math.min(1,(performance.now()-m.landAt)/1000):null,perks:m.perks,traits:m.traits,rewardWorld:m.rewardWorld||0,rewardWaves:(m.rewardWaves||0)&7,choices:m.choices,redrawn:!!m.redrawn,owed:m.owed|0,round:m.round|0,evergreenWorld:coopEvergreenWorld(m.evergreenWorld),place:m.place|0,braceTag:cairn?cairn.braceStartTag:m.braceTag||0,braceLeft:cairn?cairn.braceT:Math.max(0,((m.braceUntil||0)-performance.now())/1000),tunLeft:Math.max(0,((m.tunUntil||0)-performance.now())/1000),sligo:captureSligo(m),sligoAck:m.sligoAck||0,vital:gardenerHealthMode()?coopPlain(seedVital(m)):null,attackTag:m.attackTag||0,skillTag:m.skillTag||0,secondaryTag:m.secondaryTag||0,utilityTag:m.utilityTag||0,engineer:engineer,wrestler:wrestler,cairn:cairn,mycel:mycel,mycelInput:m.classId==='herbalist'?(m.id===coop.me?coopMycelRequest():coopMycelInput(m.mycelInput)):null,mycelProof:mycel?coopMycelCaptureProof(m,mycel):null,mycelCorrection:m.classId==='herbalist'?coopMycelCleanCorrection(m.mycelCorrection):null,runnerCorrection:m.classId==='runner'?coopRunnerCleanCorrection(m.runnerCorrection):null,dodgeTag:m.id===coop.me?(P.dodgeId||0):(m.dodgeTag||0),dodgePath:coopCaptureSlip(m),attackLeft:mycel?mycel.primaryCool:cairn?cairn.primaryCool:m.id===coop.me?Math.max(0,bombCool):Math.max(0,((m.cool||0)-performance.now())/1000),skillLeft:mycel?mycel.specialCool:cairn?cairn.specialCool:engineer?engineer.specialCool:wrestler?wrestler.specialCool:m.id===coop.me?P.skillCool:Math.max(0,((m.skillUntil||0)-performance.now())/1000)};}),acks={},robots=[];
   eachCompanion(function(bot,m){robots.push(Object.assign({owner:m.id,roverId:m.id+':'+bot.state.slot},coopPlain(bot.state),{targetId:bot.state.target&&bot.state.target.id||bot.state.targetId||0,refillerId:bot.refiller||bot.state.refillerId||''}));});
   coopMembers().forEach(function(m){acks[m.id]=m.ack;});
   var capturedPests=floatKrek.map(function(k){return Object.assign(coopPlain(k),{targetId:k.target&&k.target.id||0,attackTargetId:k.attackTarget&&k.attackTarget.id||0,nodes:(k.nodes||[]).slice(0,6).map(coopPlain)});}),capturedHazards=runHazards.map(coopPlain);
@@ -637,8 +640,8 @@ function coopCapture(){
     difficulty:rogueRun.difficulty,seed:rogueRun.seed,worldElapsed:rogueRun.worldElapsed,patrolIndex:rogueRun.patrolIndex||0,enemyDirector:coopPlain(rogueRun.enemyDirector||{seen:0,last:-1,serial:0}),ascender:rogueRun.ascenderId||'',ended:rogueRun.ended,won:runWon,cleared:rogueRun.clearedWorld||0,bossDefeated:!!rogueRun.bossDefeated,
     expedition:runExpedition?coopPlain(runExpedition):null,bossEvent:bossEvent?coopPlain(bossEvent):null,overstay:rogueRun.overstay?coopPlain(rogueRun.overstay):null,
     raid:{active:gardenRaidActive,timer:gardenRaidT,remaining:rogueRun.raidRemaining||0,total:rogueRun.raidTotal||0,threat:rogueRun.raidThreat||0,grace:gardenRaidGrace,spawn:gardenRaidSpawn,bossSpawned:gardenBossSpawned},
-    firefly:rogueRun.firefly?coopPlain(rogueRun.firefly):null,fireflyWard:rogueRun.fireflyWard,
-    loot:runLoot.map(coopPlain),encounters:runEncounters.map(coopPlain),hazards:capturedHazards,stageWeather:stageWeather?coopPlain(stageWeather):null,
+    firefly:rogueRun.firefly?coopPlain(rogueRun.firefly):null,fireflyWard:rogueRun.fireflyWard,fireflyClaims:(rogueRun.fireflyClaims||0)&7,
+    loot:runLoot.map(function(q){var out=coopPlain(q);delete out.claiming;return out;}),encounters:runEncounters.map(coopPlain),hazards:capturedHazards,stageWeather:stageWeather?coopPlain(stageWeather):null,
     plants:gardenPlots.map(coopPlain),garden:rogueRun.garden.map(coopPlain),seedsOnGround:seedPickups.slice(0,180).map(coopPlain),collected:Object.keys(seedCollected),dust:seedDust,
     pests:capturedPests,bombs:bombs.map(function(b){return Object.assign(coopPlain(b),{perks:coopPlain(b.perks||{})});}),
     birds:crows.map(coopPlain),fauna:smallFauna.map(coopPlain),effects:booms.slice(-30).map(coopPlain),weather:coopPlain(worldWeather),robots:robots,robot:companion?coopPlain(companion.state):null,members:members,acks:acks};
@@ -671,11 +674,14 @@ function coopState(s){
   var previousMycelShots=classShots.filter(function(q){return q.kind==='spore';}),previousMycelPests=floatKrek;
   classShots=Array.isArray(s.shots)?s.shots.slice(0,48).map(function(q){if(q&&q.kind==='spore'){var shot=coopMycelShot(q,s.world,s.members);if(!shot)return null;var old=previousMycelShots.find(function(p){return p.id===shot.id&&p.owner===shot.owner&&p.primarySerial===shot.primarySerial&&p.startTag===shot.startTag&&p.world===shot.world;});if(old){shot.initialRewardConsumed|=old.initialRewardConsumed;shot.seenIds=Array.from(new Set(shot.seenIds.concat(old.seenIds))).slice(0,4);shot.hit=shot.seenIds.map(function(id){return ','+id+',';}).join('');shot.hits=Math.max(shot.hits,old.hits);}return shot;}return q&&q.world===s.world&&typeof q.owner==='string'&&q.kind==='needle'&&['id','x','y','vx','vy','life','damage','pierce','hits'].every(function(k){return Number.isFinite(q[k]);})&&q.life>0&&q.life<=1.2&&q.damage>=0&&q.damage<=10&&Math.hypot(q.vx,q.vy)<=250?Object.assign(coopPlain(q),{perks:coopPlain(q.perks||{})}):null;}).filter(function(q,i,list){return !!q&&!list.slice(0,i).some(function(p){return p&&p.id===q.id;});}):[];
   classShotId=classShots.reduce(function(n,q){return Math.max(n,q.id);},classShotId);
+  var pendingChoices=(Array.isArray(coop.network.pending)?coop.network.pending:[]).filter(function(action){return action.type==='pickup-item'&&action.world===s.world;}).map(function(action){return runLoot.find(function(q){return q.id===action.pickup&&q.choiceGroup&&q.owner===coop.me;});}).filter(Boolean);
   runLoot=Array.isArray(s.loot)?s.loot.slice(0,200).map(coopPlain):[];
+  runLoot.forEach(function(q){if(pendingChoices.some(function(p){return p.choiceGroup===q.choiceGroup&&p.owner===q.owner;}))q.claiming=true;});
   var trail=s.firefly;
   rogueRun.firefly=trail&&trail.world===s.world&&trail.wave===s.wave&&masterMapMode()&&[0,1,2].includes(trail.step)&&
     Math.abs(trail.side)===1&&trail.left>0&&trail.left<=8&&[trail.x,trail.y,trail.home].every(Number.isFinite)?coopPlain(trail):null;
   rogueRun.fireflyWard=s.fireflyWard===1&&masterMapMode()?1:0;
+  rogueRun.fireflyClaims=masterMapMode()?(s.fireflyClaims|0)&7:0;
   runExpedition=s.expedition&&s.expedition.stage===s.world?coopPlain(s.expedition):null;
   bossEvent=s.bossEvent&&s.bossEvent.stage===s.world?coopPlain(s.bossEvent):null;
   rogueRun.overstay=s.overstay&&s.overstay.stage===s.world?coopPlain(s.overstay):null;
@@ -705,6 +711,7 @@ function coopState(s){
     var m=coop.members[q.id],a=coopCleanAvatar(q.avatar);if(!a)return;ids.push(q.id);
     m.classId=window.MaxClasses.clean(q.classId||a.classId);m.skin=window.MaxClasses.skin(q.skin||a.skin);m.skills=window.MaxSkillLoadouts.clean(m.classId,q.skills);a.classId=m.classId;a.skin=m.skin;if(m.classId!=='runner')a.pounce=0;
     m.perks=window.MaxClasses.cleanPerks(q.perks,m.classId);m.choices=Array.isArray(q.choices)?q.choices.filter(function(id){return window.MaxBuilds.available(m.perks,id,m.classId);}).slice(0,3):[];m.redrawn=q.redrawn===true;m.owed=Math.max(0,q.owed|0);m.round=q.round|0;m.evergreenWorld=coopEvergreenWorld(q.evergreenWorld);
+    m.rewardWorld=q.rewardWorld===s.world?s.world:0;m.rewardWaves=m.rewardWorld?(q.rewardWaves|0)&7:0;
     var traits=cleanTraits(q.traits);
     if(q.id===coop.me)Object.keys(traits).forEach(function(type){if(traits[type]>(m.traits&&m.traits[type]||0))traitNotice(type,traits[type]);});
     m.traits=traits;applySligo(m,q);

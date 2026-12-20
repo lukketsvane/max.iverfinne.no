@@ -34,6 +34,17 @@ function gardenControl(){
   if(lastPad&&performance.now()-padUsedAt<20000)return pad.single?'TEND':'DOWN';
   return window.navigator&&window.navigator.maxTouchPoints?'DRAG DOWN':'SPACE';
 }
+function rewardGuideObjective(){
+  var mine=coop&&coop.members[coop.me],owner=coop?coop.me:'',traits=mine?mine.traits:rogueRun.traits;
+  var choices=runLoot.filter(function(item){return item.choiceGroup&&!item.claiming&&item.choiceWorld===worldLevel()&&item.choiceWave>0&&item.choiceWave<=gardenWave&&(item.owner||'')===owner;});
+  if(!choices.length)return null;
+  var nearest=choices.reduce(function(best,item){return !best||Math.hypot(item.x-P.x,item.y-(P.y-12))<Math.hypot(best.x-P.x,best.y-(P.y-12))?item:best;},null);
+  var count=Math.max(0,(traits&&traits[nearest.type])|0),effect;
+  if(count===2)effect={feathers:'DOUBLE JUMP',embers:'EMBER BURN',dew:'RAIN DODGE'}[nearest.type];
+  else if(count<2)effect={feathers:'JUMP',embers:'ATTACK',dew:'CARE'}[nearest.type]+' '+(count+1)+'/3';
+  else effect={feathers:'HIGHER JUMP',embers:'STRONGER ATTACKS',dew:'STRONGER CARE'}[nearest.type];
+  return {id:'choice',text:(nearest.choiceArmed===false?'LAND THEN JUMP':'JUMP TO CHOOSE')+' / '+effect,ink:{feathers:'#ddd7a0',embers:'#df9565',dew:'#91c9dc'}[nearest.type],target:nearest};
+}
 function gardenObjective(){
   var plant=nearestGardenPlot(P.x),near=plant&&Math.abs(plant.x-P.x)<18,control=gardenControl();
   if(gardenRaidActive){
@@ -49,6 +60,8 @@ function gardenObjective(){
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
   var f=rogueRun.firefly;
   if(f)return {id:'firefly',text:['CATCH THE LIGHT','JUMP FOR IT','BRING IT HOME'][f.step]+'  '+(f.step+1)+'/3',ink:f.left<2?'#ffae71':'#f5d25a',target:f};
+  var choice=rewardGuideObjective();
+  if(choice&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
   if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
   if(gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
     var call=control==='DRAG DOWN'?'DRAG DOWN + HOLD':'HOLD '+control;
@@ -109,7 +122,7 @@ function drawLevelGuide(boonCount){
   var q=levelGuideObjective();if(!q||warp)return;
   var rows=Math.ceil(boonCount/8),top=safeTopArt()+15+Math.max(0,rows-1)*11;
   if(q.id==='summon'&&stageLayout().master&&Math.floor(tSec)%6<2){
-    var prize=runLoot.find(function(item){return (!item.owner||coop&&item.owner===coop.me)&&offersFireflies(item);});
+    var prize=runLoot.find(function(item){return !item.choiceGroup&&(!item.owner||coop&&item.owner===coop.me)&&offersFireflies(item);});
     if(prize)q={id:'prize',text:'3 LIGHTS FOR A SHIELD',target:prize,ink:'#f5d25a'};
   }
   drawGuideTarget(q,top);
@@ -121,7 +134,7 @@ function drawLevelGuide(boonCount){
   }
   if(q.id==='exit')text=stalkAt(P.x,P.y-4,9)?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text='NEXT WAVE IN '+Math.ceil(gardenRaidT);
-  if((q.id==='seed'||q.id==='prize')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
+  if((q.id==='seed'||q.id==='prize'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
   var bounds=drawGuideLabel(text,IW/2,top+2,q.ink);
   if(q.id==='calling'||q.id==='firefly'){
     var fill=q.id==='calling'?bossEvent.hold:rogueRun.firefly.left/8;

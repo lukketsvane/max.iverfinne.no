@@ -202,26 +202,54 @@ function dropRunItem(type,x,y,owner){
   runLoot.push(item);return item;
 }
 function dropRaidReward(){
-  var type=['feathers','dew','embers'][(worldLevel()+gardenWave-2)%3];
+  if(coopGuest()||!masterMapMode()||gardenWave<1||gardenWave>FINAL_WAVE)return;
+  var world=worldLevel(),bit=1<<(gardenWave-1),group=world+':'+gardenWave,data=window.MaxMasterMapData;
   runPlayers().forEach(function(a){
-    if(seedDown(a.member))return;
     var p=nearestGardenPlot(a.p.x);if(!p)return;
-    var side=p.x<window.MaxMasterMapData.width/2?1:-1;
-    var reward=dropRunItem(type,p.x+side*(28+gardenWave*12),null,a.member&&a.member.id);
-    if(reward&&!rogueRun.fireflyWard){reward.wave=gardenWave;reward.home=p.x;}
+    var holder=a.member||rogueRun;
+    if(holder.rewardWorld!==world){holder.rewardWorld=world;holder.rewardWaves=0;}
+    if(holder.rewardWaves&bit)return;
+    holder.rewardWaves=(holder.rewardWaves||0)|bit;
+    // Walk beneath any gift without taking it, then jump to make the choice.
+    // Clamping the whole fork keeps three separate targets inside the map.
+    var center=window.MaxMasterMap.x(data,a.p.x,58);
+    ['feathers','dew','embers'].forEach(function(type,index){
+      var x=window.MaxMasterMap.x(data,center+(index===1?-46:index===2?46:0),12);
+      var reward=dropRunItem(type,x,surfaceY(x)-38,a.member&&a.member.id);
+      if(!reward)return;
+      reward.choiceGroup=group;reward.choiceWorld=world;reward.choiceWave=gardenWave;
+      reward.choiceArmed=false;
+      if(!rogueRun.fireflyWard){reward.wave=gardenWave;reward.home=p.x;}
+    });
   });
+}
+function armRunChoices(member){
+  if(coopGuest()||rogueRun.ended||seedDown(member))return;
+  var actor=member?coopMemberAvatar(member):P,owner=member?member.id:'';
+  if(!actor||!actor.grounded||actor.wet||member&&member.id!==coop.me&&actor.world!==worldLevel())return;
+  runLoot.forEach(function(q){if(q.choiceGroup&&q.choiceWorld===worldLevel()&&(q.owner||'')===owner)q.choiceArmed=true;});
 }
 function offersFireflies(item){
   return item.wave&&item.wave===gardenWave&&masterMapMode()&&!gardenRaidActive&&!bossEvent&&
+    !((rogueRun.fireflyClaims||0)&(1<<(item.wave-1)))&&
     rogueRun.clearedWorld!==worldLevel()&&(gardenWave===FINAL_WAVE||gardenRaidT>=8);
 }
-function claimRunItem(item,member){
+function claimRunItem(item,member,jump){
+  var index=runLoot.indexOf(item),owner=member?member.id:'';
+  if(coopGuest()||index<0||!Object.hasOwn(emptyTraits(),item.type)||item.owner&&item.owner!==owner)return false;
+  if(item.choiceGroup){
+    var remote=member&&coop&&member.id!==coop.me;
+    if(remote?jump!==true:P.rewardJump!==true)return false;
+    if(!item.choiceArmed||rogueRun.ended||seedDown(member)||(item.owner||'')!==owner||item.choiceWorld!==worldLevel()||!Number.isInteger(item.choiceWave)||item.choiceWave<1||item.choiceWave>gardenWave||item.choiceGroup!==item.choiceWorld+':'+item.choiceWave)return false;
+    runLoot=runLoot.filter(function(q){return q.choiceGroup!==item.choiceGroup||(q.owner||'')!==(item.owner||'');});
+  }else runLoot.splice(index,1);
   awardRunItem(item.type,member);
-  runLoot.splice(runLoot.indexOf(item),1);
-  if(!offersFireflies(item))return;
+  if(!offersFireflies(item))return true;
+  rogueRun.fireflyClaims=(rogueRun.fireflyClaims||0)|(1<<(item.wave-1));
   runLoot.forEach(function(q){if(q.wave===gardenWave)delete q.wave;});
-  var side=item.x>item.home?1:-1,x=item.x+side*32;
+  var data=window.MaxMasterMapData,side=item.home<data.width/2?1:-1,x=window.MaxMasterMap.x(data,item.home+side*72,12);
   rogueRun.firefly={world:worldLevel(),wave:gardenWave,home:item.home,side:side,step:0,left:8,x:x,y:surfaceY(x)-14};
+  return true;
 }
 function updateFirefly(dt){
   var f=rogueRun.firefly;
@@ -266,15 +294,26 @@ function updateRunLoot(){
     for(var gi=runLoot.length-1;gi>=0;gi--){
       var own=runLoot[gi];
       if(own.owner&&own.owner!==coop.me)continue;
-      if(!own.claiming&&Math.hypot(P.x-own.x,P.y-12-own.y)<18&&coopAction('pickup-item',{pickup:own.id}))own.claiming=true;
+      if(own.choiceGroup&&(!own.choiceArmed||P.rewardJump!==true))continue;
+      var claim={pickup:own.id};if(own.choiceGroup)claim.jump=true;
+      if(!own.claiming&&Math.hypot(P.x-own.x,P.y-12-own.y)<18&&coopAction('pickup-item',claim)){
+        if(own.choiceGroup)runLoot.forEach(function(q){if(q.choiceGroup===own.choiceGroup&&q.owner===own.owner)q.claiming=true;});
+        else own.claiming=true;
+      }
     }
     return;
   }
-  for(var i=runLoot.length-1;i>=0;i--){
-    var item=runLoot[i],nearest=null,dist=14;
+  armRunChoices(coop?coop.members[coop.me]:null);
+  var pending=runLoot.slice();
+  for(var i=pending.length-1;i>=0;i--){
+    var item=pending[i],nearest=null,dist=14;
+    if(runLoot.indexOf(item)<0)continue;
     runPlayers().forEach(function(a){
       if(seedDown(a.member))return;
       if(item.owner&&(!a.member||item.owner!==a.member.id))return;
+      // Remote choices commit through a validated pickup action instead of an
+      // old avatar left standing where an earned gift happens to appear.
+      if(item.choiceGroup&&a.member&&a.member.id!==coop.me)return;
       var d=Math.hypot(a.p.x-item.x,a.p.y-12-item.y);
       if(d<dist){nearest=a;dist=d;}
     });
@@ -282,7 +321,7 @@ function updateRunLoot(){
   }
 }
 function initRunStage(){
-  rogueRun.firefly=null;rogueRun.fireflyWard=0;
+  rogueRun.firefly=null;rogueRun.fireflyWard=0;rogueRun.fireflyClaims=0;
   if(relicRunMode()){bossEvent=null;runLoot=[];runEncounters=[];runHazards=[];runExpedition=null;stageWeather=null;seedPickups=[];return;}
   if(worldLevel()>1)runCheckpoint();
   if(masterMapMode()){bossEvent=null;runLoot=[];runEncounters=[];runHazards=[];runExpedition=null;stageWeather=null;seedPickups=[];hazardHits={};pickupNotice=null;rogueRun.overstay=null;rogueRun.bossDefeated=false;return;}
@@ -1274,6 +1313,7 @@ function drawRunExploration(t){
   });
   runLoot.forEach(function(q){
     if(q.owner&&coop&&q.owner!==coop.me)return;
+    if(q.choiceGroup&&q.claiming)return;
     var x=Math.round(q.x-camX),y=Math.round(q.y-camY+Math.sin(t*2.5+q.ph));if(x<-12||x>IW+12)return;
     disc(x,y,7,'rgba(161,195,156,.10)');drawRunItem(q.type,x,y,false);
   });

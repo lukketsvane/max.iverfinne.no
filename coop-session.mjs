@@ -3,7 +3,8 @@ import { encodeFrame, CoopFrameReceiver, COOP_TRANSPORT_LIMITS } from './coop-tr
 
 const validLoadout = value => checkLoadout(value, HIDDEN_CLASS_IDS);
 
-const COOP_PROTOCOL = 2;
+// Choice forks must be consumed atomically by every potential host.
+const COOP_PROTOCOL = 3;
 const ROOM_RETRY_DELAYS = [1000, 2000, 4000, 8000, 10000];
 const transientRoomError = error => {
   const status = Number(error?.status), code = String(error?.code || '');
@@ -262,7 +263,7 @@ export class CoopSession {
     if (this.closed) return;
     if (sender === 'state') packet = this.frameReceiver.receiveFragment(sender, packet);
     if (this.closed || !packet || packet.v !== 1 || !Number.isSafeInteger(packet.seq) || !validToken(packet.sid)) return;
-    if (packet.proto !== COOP_PROTOCOL) { if (sender === 'state' && !this.host) this.fail('MAX was updated. Reload to rejoin the garden.'); return; }
+    if (packet.proto !== COOP_PROTOCOL) { if (sender === 'state' && !this.host) this.fail('MAX was updated. Everyone in this garden needs to reload.'); return; }
     const stream = sender + ':' + packet.sid;
     if (packet.seq <= (this.received.get(stream) || 0)) return;
     if (JSON.stringify(packet).length > (sender === 'state' ? COOP_TRANSPORT_LIMITS.MAX_FRAME_BYTES : COOP_TRANSPORT_LIMITS.MAX_INPUT_BYTES)) return;

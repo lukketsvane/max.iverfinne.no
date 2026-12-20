@@ -154,14 +154,14 @@ function clearFirstWave(g) {
     g.updateGardenFun(.1);
     for (const k of [...g.floatKrek]) g.damagePest(k, 500, k.x);
   }
-  assert.equal(g.levelGuideObjective().id, 'summon');
+  assert.equal(g.levelGuideObjective().id, 'choice');
   return plant;
 }
 
-test('a real wave earns one trait drop and a cancellable guardian call, not a free exit', () => {
+test('a real wave earns one personal trait choice and a cancellable guardian call, not a free exit', () => {
   const g = setup().game, plant = clearFirstWave(g);
-  assert.equal(g.runLoot.length, 1);
-  assert.equal(g.runLoot[0].type, 'feathers');
+  assert.equal(g.runLoot.length, 3);
+  assert.deepEqual(Array.from(g.runLoot, item => item.type).sort(), ['dew', 'embers', 'feathers']);
   holdCall(g, 12);
   assert.equal(g.levelGuideObjective().id, 'calling');
   g.updateGardenFun(.05);
@@ -173,14 +173,23 @@ test('a real wave earns one trait drop and a cancellable guardian call, not a fr
   assert.equal(g.gardenWave, 1);
   assert.equal(g.levelGuideObjective().id, 'fight');
   assert.equal(g.requestClimb(plant, true), false);
-  assert.equal(g.runLoot.length, 1);
+  assert.equal(g.runLoot.length, 3);
 });
+
+function collectReward(g, reward) {
+  for (let frame = 0; frame < 1200 && g.runLoot.some(item => item.id === reward.id); frame++) {
+    const dx = reward.x - g.P.x;
+    if (g.P.grounded && Math.abs(dx) < 6) g.doJump(false);
+    g.updatePlayer(1 / 120, { axis: Math.abs(dx) < 1 ? 0 : Math.sign(dx), top: 48 });
+    g.updateRunDirector(1 / 120);
+  }
+}
 
 function startTrail(g) {
   const plant = clearFirstWave(g);
-  move(g, .8, 1);
-  move(g, .1);
-  g.updateRunDirector(.05);
+  const reward = g.runLoot.find(item => item.type === 'feathers' && (!item.owner || item.owner === g.coop.me));
+  collectReward(g, reward);
+  move(g, 1);
   assert.equal(g.rogueRun.traits.feathers, 1);
   assert.equal(g.rogueRun.firefly.step, 0);
   return plant;
@@ -352,8 +361,8 @@ test('a promoted teammate finishes the same firefly trail after collecting their
   sync();
   assert.equal(guest.rogueRun.firefly.step, 1);
   guest.coopRoster({ ...room, host: ids[1], members: [room.members[1]] });
-  guest.P.x = guest.runLoot.find(item => item.owner === ids[1]).x;
-  guest.updateRunDirector(.05);
+  const reward = guest.runLoot.find(item => item.owner === ids[1] && item.type === 'feathers');
+  collectReward(guest, reward);
   assert.equal(guest.rogueRun.traits.feathers, 1);
   for (const step of [1, 2]) {
     const light = guest.rogueRun.firefly;

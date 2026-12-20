@@ -998,8 +998,9 @@ function bloomSpring(q){
   chime([392,587,784],.045,.045);
 }
 function updatePlayer(dt, inp) {
+  if(P.grounded)P.rewardJump=false;
   if(ownClass().id==='herbalist')P.mycelFrameRemaining=dt;
-  if(seedDown()){task=holdWater=climb=warp=null;P.ladderId=null;P.vx=P.vy=0;P.st='rest';setAnim('rest');return;}
+  if(seedDown()){P.rewardJump=false;task=holdWater=climb=warp=null;P.ladderId=null;P.vx=P.vy=0;P.st='rest';setAnim('rest');return;}
   if(lastSeedMode()&&seedHeld()&&seedReviveNearby()&&!inp.axis&&!(typeof mycelPhasePolicy==='function'&&mycelPhasePolicy().blockTend)){task=holdWater=null;P.vx=0;setAnim('crouch');return;}
   bloomT+=dt;
   var steps=Math.max(1,Math.ceil(dt*120-1e-7)),step=dt/steps;
@@ -1065,6 +1066,7 @@ function physics(dt, inp) {
     P.dodgeT=0;cancelPounce();
     P.platform=null;
     P.airJumpUsed=!groundJump;
+    P.rewardJump=true;
     var spring=groundJump&&!P.platform&&window.MaxPlaces.bloomAt(layout,P.x,P.y);
     P.vy = JUMP_V*ownClass().jump*(1+.06*(rogueRun.perks.spring||0))*featherJump()*(groundJump?1:.9); P.grounded = false; P.coyote = 0; jumpBuf = 0;
     P.held = jumpVariable; P.land = 0;
@@ -1113,7 +1115,7 @@ function physics(dt, inp) {
       P.land = imp > 160 ? 0.30 : 0.15;
       setAnim('land'); var wl = waterAt(P.x); if (wl&&g>wl.level+1) ripple(P.x, wl.level, 'splash'); else puff(P.x, g, imp > 160 ? 9 : 4, 0.5);
     }
-    P.grounded = true; P.airJumpUsed=false; P.y = g; P.vy = 0; P.coyote = 0.1;
+    P.grounded = true; P.rewardJump=false; P.airJumpUsed=false; P.y = g; P.vy = 0; P.coyote = 0.1;
     if(!runner){if(slam)landPounce();else if(P.pounce)P.pounce=0;}
   } else if (P.grounded) {
     P.grounded = false; P.coyote = 0.1;P.platform=null;
@@ -3366,6 +3368,7 @@ function recordGardenPlant(p){
   if(p.tideVine){found.tideVine=true;found.tideHeight=Math.max(found.tideHeight||0,p.tideHeight||0);}
 }
 function clearRunInput(){
+  if(P)P.rewardJump=false;
   kitTouch=null;kitHintUntil=0;
   if(P&&ownClass().id==='bulwark')cairnInterrupt('input-cleared');
   if(P&&ownClass().id==='herbalist')mycelInterrupt('input-cleared');
@@ -3393,6 +3396,15 @@ function saveGarden(){
   gardenPlots.forEach(recordGardenPlant);
   return true;
 }
+function runResultInfo(){
+  var mine=coop&&coop.members[coop.me],classId=mine?mine.classId:rogueRun.classId;
+  return {
+    difficulty:rogueRun.difficulty,level:Math.max(1,rogueRun.level|0),
+    skills:window.MaxSkillLoadouts.clean(classId,mine?mine.skills:rogueRun.skills),
+    boons:Object.assign({},mine?mine.perks:rogueRun.perks),
+    traits:cleanTraits(mine?mine.traits:rogueRun.traits)
+  };
+}
 function finalizeRogueRun(won){
   cancelAscentPresentation();
   if(rogueRun.finalized)return;
@@ -3400,8 +3412,9 @@ function finalizeRogueRun(won){
   if(highTideMode()){finalizeHighTide(won);return;}
   gardenPlots.forEach(recordGardenPlant);
   rogueRun.finalized=true;
+  var mine=coop&&coop.members[coop.me],resultClass=mine?mine.classId:rogueRun.classId,resultSkin=mine?mine.skin:rogueRun.skinId;
   if(rogueRun.mode==='last-seed'){
-    if(window.MaxRunRecords){var saved=window.MaxRunRecords.save({id:rogueRun.recordId,mode:'last-seed',ownerId:rogueRun.ownerId,name:rogueRun.playerName,classId:rogueRun.classId,skinId:rogueRun.skinId,won:false,plants:rogueRun.garden,world:worldLevel(),wave:gardenWave,seconds:runElapsed,plantSeconds:rogueRun.survival.plantTime});rogueRun.recordId=saved.record.id;rogueRun.recordSaved=saved.persisted;}
+    if(window.MaxRunRecords){var saved=window.MaxRunRecords.save({id:rogueRun.recordId,mode:'last-seed',ownerId:rogueRun.ownerId,name:rogueRun.playerName,classId:resultClass,skinId:resultSkin,runInfo:runResultInfo(),won:false,plants:rogueRun.garden,world:worldLevel(),wave:gardenWave,seconds:runElapsed,plantSeconds:rogueRun.survival.plantTime});rogueRun.recordId=saved.record.id;rogueRun.recordSaved=saved.persisted;}
     return;
   }
   rogueMeta.bestPlants=Math.max(rogueMeta.bestPlants|0,rogueRun.garden.length);
@@ -3415,7 +3428,7 @@ function finalizeRogueRun(won){
   try{localStorage.setItem('max-fuglesprenger-meta-v1',JSON.stringify(rogueMeta));}catch(e){}
   if(window.MaxRunStats)try{window.MaxRunStats(runStats(won));}catch(e){}
   if(window.MaxRunRecords){
-    var saved=window.MaxRunRecords.save({id:rogueRun.recordId,ownerId:rogueRun.ownerId,name:rogueRun.playerName,classId:rogueRun.classId,skinId:rogueRun.skinId,won:won,plants:rogueRun.garden,world:worldLevel(),wave:gardenWave,seconds:runElapsed});
+    var saved=window.MaxRunRecords.save({id:rogueRun.recordId,ownerId:rogueRun.ownerId,name:rogueRun.playerName,classId:resultClass,skinId:resultSkin,runInfo:runResultInfo(),won:won,plants:rogueRun.garden,world:worldLevel(),wave:gardenWave,seconds:runElapsed});
     rogueRun.recordId=saved.record.id;rogueRun.recordSaved=saved.persisted;
   }
 }
@@ -3500,7 +3513,8 @@ function showRunResult(){
 }
 function showRunResultNow(){
   if(!window.MaxRunResults)return;
-  window.MaxRunResults.show({mode:rogueRun.mode,classId:rogueRun.classId,skinId:rogueRun.skinId,ascent:highTideMode()?rogueRun.survival.best:0,goal:highTideMode()?HIGH_TIDE.height:0,plantSeconds:rogueRun.survival&&rogueRun.survival.plantTime,recordId:rogueRun.recordId,won:runWon,plants:rogueRun.garden,world:worldLevel(),wave:highTideMode()?rogueRun.survival.bosses:gardenWave,seconds:runElapsed,onRetry:function(){if(coop&&window.MaxGameMenu)window.MaxGameMenu.replay();else resetRogueRun('NEW RUN',{mode:rogueRun.mode});},onMenu:function(){if(coop&&window.MaxGameMenu)window.MaxGameMenu.replay();else if(window.MaxGameMenu)window.MaxGameMenu.open();},drawPlant:drawResultPlant,drawScene:drawResultScene});
+  var mine=coop&&coop.members[coop.me];
+  window.MaxRunResults.show({mode:rogueRun.mode,classId:mine?mine.classId:rogueRun.classId,skinId:mine?mine.skin:rogueRun.skinId,runInfo:runResultInfo(),ascent:highTideMode()?rogueRun.survival.best:0,goal:highTideMode()?HIGH_TIDE.height:0,plantSeconds:rogueRun.survival&&rogueRun.survival.plantTime,recordId:rogueRun.recordId,won:runWon,plants:rogueRun.garden,world:worldLevel(),wave:highTideMode()?rogueRun.survival.bosses:gardenWave,seconds:runElapsed,onRetry:function(){if(coop&&window.MaxGameMenu)window.MaxGameMenu.replay();else resetRogueRun('NEW RUN',{mode:rogueRun.mode});},onMenu:function(){if(coop&&window.MaxGameMenu)window.MaxGameMenu.replay();else if(window.MaxGameMenu)window.MaxGameMenu.open();},drawPlant:drawResultPlant,drawScene:drawResultScene});
   resultAtlasReady=resultAssetsReady();
 }
 var crownResultPresentation=null;
@@ -3607,7 +3621,7 @@ function drawResultPlant(canvas,p){
 }
 function resultAssetsReady(){return plantAtlasReady&&sheetReady&&ready(soilImg)&&Object.keys(IMG).every(function(k){return ready(IMG[k]);});}
 window.addEventListener('max-native-art-ready',function(){if(window.MaxRunResults&&window.MaxRunResults.isOpen())window.MaxRunResults.redraw();});
-function drawResultScene(canvas,bouquet,resultRun){
+function drawResultScene(canvas,bouquet,resultRun,groundLimit){
   var old={ctx:ctx,w:IW,h:IH,a:ANCHOR,x:camX,y:camY},oldSkin=P.skin;
   var resultClass=resultRun&&resultRun.classId;
   if(resultClass)P.skin={mech:'tide',runner:'moss-pink',moss:'moss-pink',bulwark:'ember',herbalist:'moon',polge:'polge',sligo:'sligo'}[resultClass]||window.MaxClasses.skin(resultClass);
@@ -3615,6 +3629,7 @@ function drawResultScene(canvas,bouquet,resultRun){
     ctx=canvas.getContext('2d');if(!ctx)return;
     IW=canvas.width;IH=canvas.height;ctx.imageSmoothingEnabled=false;
     var gy=Math.round(IH*(IH>IW?.73:.84)),cx=Math.round(IW/2);
+    if(IH>IW&&Number.isFinite(groundLimit))gy=Math.min(gy,Math.max(CELL,Math.floor(groundLimit)));
     camX=Math.round(P.x-IW/2);camY=0;ANCHOR=gy;
     drawSky(0,gy);
     var drop=Math.max(0,159+Math.round(IH*(IH>IW?.30:.24))-gy);
@@ -6700,9 +6715,10 @@ function frame(now) {
   if(!isolatedRelicMode()&&!masterMapMode())drawSmartWorld(tSec);
   drawSpots(tSec);drawSeedPickups(tSec);
   beginGuideLabels();
-  drawRunExploration(tSec);
+  if(!masterMapMode())drawRunExploration(tSec);
   if(crownLayer&&!isolatedRelicMode()&&!masterMapMode())drawFlyers(tSec);
   drawGardenPlots(tSec);drawHighTideWorld(tSec);
+  if(masterMapMode())drawRunExploration(tSec);
   if(!isolatedRelicMode()&&!masterMapMode()){
   drawSecretGround(tSec);
   drawWonders(tSec);

@@ -137,7 +137,9 @@ One Figma pixel is one native game pixel. The real game animates Max separately,
 
 **Plant, defend, decide.** Walk to a seed, then tend the soil to plant it. Tend again to water. Protect a growing plant through one wave. Between waves, hold Tend next to a growing plant for one second to call that garden’s guardian. Release early to cancel. Use Space, controller Tend, or drag down and hold on open ground. A short press still waters or harvests.
 
-Each wave drops a personal feather, dew or ember pickup near a living plant. Pick one up with at least eight seconds before the next wave (or after the last wave) to start a shared firefly chase if the garden has no shield. Run to the first light, jump for the second and carry the glow back to the plant. Any teammate can catch any light. Finish in eight seconds to heal and water every living plant and block the next hit to one of them. Skipping the chase or calling the guardian keeps your pickup.
+Each wave offers every gardener a personal choice of feather, dew or ember. Walk beneath the gift you want and jump to choose it; the other two disappear only for you. Feathers improve jumps, embers strengthen attacks and dew improves care. Three of the same unlock double jump, ember burn or rain dodge, so risking more waves can develop a particular build. Unchosen gifts stay for that garden, including while their owner is down; teammates cannot take them.
+
+Choose with at least eight seconds before the next wave (or after the last wave) to start that wave's shared firefly chase if the garden has no shield. Run to the first light, jump for the second and carry the glow back to the plant. Any teammate can catch any light. Finish in eight seconds to heal and water every living plant and block the next hit to one of them. Each wave offers one chase; a timeout or host change cannot restart it. Skipping the chase or calling the guardian keeps your chosen gift.
 
 Call early or risk up to three waves for more power. After the third wave there is no time limit on the call and even a new sprout works. Defeat the guardian, stand by the marked stalk and tend or jump straight up to climb. The first gardener to reach the top brings everyone along. Defeat the Hollow Crown in Garden 20 to win.
 
@@ -211,6 +213,8 @@ The close and spore fighters have three mutation directions and two signature co
 Max-only robot boons remain exclusive to Max. Last Seed excludes harvest, loose-seed and neighbour-watering upgrades that cannot work with its single, unharvestable plant. High Tide also offers only upgrades supported by its motherplant rules.
 
 Run pickups include feathers, embers and dew. They are collected in-world and belong to the current attempt. A run keeps its full plant archive across all twenty gardens and builds the result bouquet from those exact plants.
+
+Finished gardens on this device also retain the actual difficulty, equipped skills, chosen boons and gathered gifts. The result keeps the bouquet central, with a compact identity line and optional **Your build** disclosure. A genuine final victory reads **Crown defeated**. Older and public records without build metadata keep their original bouquets without invented builds or statistics.
 
 ## Audio
 
