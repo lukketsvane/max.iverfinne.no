@@ -55,7 +55,7 @@ function fixtureObserver() {
       var legacy = kind === 'legacy', won = kind === 'victory';
       var input = {
         id: 'run-finish-ui-fixture-' + kind, name: 'Deterministic saved-run fixture',
-        mode: 'garden', classId: legacy ? 'mech' : 'runner', skinId: legacy ? 'tide' : 'moss-pink',
+        mode: 'garden', classId: kind === 'polge' ? 'polge' : legacy ? 'mech' : 'runner', skinId: kind === 'polge' ? 'polge' : legacy ? 'tide' : 'moss-pink',
         world: legacy ? 4 : won ? 20 : 7, wave: legacy ? 0 : 2, seconds: legacy ? 45 : won ? 1225.4 : 125.4, won: won,
         plants: [
           { id: 1, kind: 0, seed: 17, growth: 1.5, stalk: false },
@@ -111,9 +111,8 @@ function startServer() {
 async function measure(page) {
   return page.evaluate(() => {
     var box = function (node) { var r = node.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
-    var panel = document.querySelector('#runResults'), disclosure = panel.querySelector('.run-results-build'), content = panel.querySelector('.run-results-build-content');
-    var summaryRange = document.createRange(); summaryRange.selectNodeContents(disclosure.querySelector('summary'));
-    var targets = ['.run-results-build>summary', '.run-results-inspect', '.run-results-retry', '.run-results-records'].map(function (selector) {
+    var panel = document.querySelector('#runResults'), disclosure = panel.querySelector('.run-results-build'), content = panel.querySelector('.run-results-build-content'), collection = panel.querySelector('.run-results-collection');
+    var targets = ['.run-results-inspect', '.run-results-retry', '.run-results-records'].map(function (selector) {
       var node = panel.querySelector(selector), r = box(node), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       return { selector: selector, box: r, reachable: hit === node || node.contains(hit), hidden: !node.getClientRects().length };
     });
@@ -121,9 +120,14 @@ async function measure(page) {
       viewport: { width: innerWidth, height: innerHeight }, portrait: document.querySelector('.run-results-scene').height > document.querySelector('.run-results-scene').width,
       panel: box(panel), identity: box(panel.querySelector('.run-results-identity')), footer: box(panel.querySelector('.run-results-footer')), actor: window.__runFinishReview.body(),
       horizontalOverflow: panel.scrollWidth > panel.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1,
-      build: { open: disclosure.open, box: box(content), clientWidth: content.clientWidth, scrollWidth: content.scrollWidth, clientHeight: content.clientHeight, scrollHeight: content.scrollHeight, scrollTop: content.scrollTop },
+      collection: { hidden: collection.hidden, box: box(collection), clientWidth: collection.clientWidth, scrollWidth: collection.scrollWidth, clientHeight: collection.clientHeight, scrollHeight: collection.scrollHeight, scrollTop: collection.scrollTop },
+      build: { open: disclosure.open, visible: !!disclosure.getClientRects().length, clientWidth: content.clientWidth, scrollWidth: content.scrollWidth, position: getComputedStyle(content).position, overflowY: getComputedStyle(content).overflowY },
       identityText: panel.querySelector('.run-results-identity').textContent,
-      disclosureTextLines: Array.from(summaryRange.getClientRects()).filter(function (r) { return r.width > 0 && r.height > 0; }).length,
+      frontBuildDetails: !!panel.querySelector('.run-results-header .run-results-build, .run-results-header .run-results-identity'),
+      pixelLabels: Array.from(panel.querySelectorAll('.run-results-identity, .run-results-build summary, .run-results-build-content h2, .run-results-build-content p, .run-results-build-content li'), function (node) {
+        var canvas = node.querySelector('.pixel-label'), copy = node.querySelector('.pixel-copy');
+        return { text: copy && copy.textContent, ready: node.classList.contains('pixel-ready'), copyClipped: copy && getComputedStyle(copy).clipPath === 'inset(50%)', width: canvas && canvas.width, height: canvas && canvas.height, scaleX: canvas && parseFloat(canvas.style.width) * devicePixelRatio / canvas.width, scaleY: canvas && parseFloat(canvas.style.height) * devicePixelRatio / canvas.height, rendering: canvas && getComputedStyle(canvas).imageRendering };
+      }),
       equipped: Array.from(panel.querySelectorAll('.run-results-equipped li'), function (node) { return node.textContent; }),
       boons: Array.from(panel.querySelectorAll('.run-results-boons li'), function (node) { return node.textContent; }),
       targets: targets
@@ -162,27 +166,39 @@ async function checkCase(browser, base, engine, test) {
     assert.ok(closed.boons.includes('Heavy boots ×2') && !closed.boons.includes('Heavy boots ×3'), 'the result retains captured ranks after the live object changes');
     assert.equal(await page.locator('#runResultsTitle .pixel-copy').textContent(), 'GAME OVER');
     assert.equal(closed.horizontalOverflow, false, 'closed result has no horizontal overflow');
-    assert.equal(closed.disclosureTextLines, 1, 'the build disclosure remains one readable line on narrow screens');
-    fitsViewport(closed.identity, closed.viewport, 'identity fits');
+    assert.equal(closed.collection.hidden, true, 'details stay inside the existing plant inspector');
+    assert.equal(closed.build.visible, false, 'there is no extra front-screen build control');
+    assert.equal(closed.frontBuildDetails, false);
     nativeBodyVisible(closed, 'saved record');
     for (const target of closed.targets) { assert.equal(target.hidden, false); fitsViewport(target.box, closed.viewport, target.selector); assert.ok(target.reachable, target.selector + ' receives input'); }
     await page.screenshot({ path: path.join(output, engine + '-' + test.name + '-saved-run.png') });
 
     const toggle = page.locator('.run-results-build>summary');
+    await page.getByRole('button', { name: 'View every plant', exact: true }).tap();
+    await page.waitForFunction(() => !document.querySelector('.run-results-collection').hidden);
+    fitsViewport((await measure(page)).identity, closed.viewport, 'identity fits inside inspector');
     await toggle.tap();
-    await page.waitForFunction(() => document.querySelector('.run-results-build').open);
+    await page.waitForFunction(() => document.querySelector('.run-results-build').open && document.querySelector('.run-results-build summary .pixel-copy').textContent === 'BUILD -');
     const opened = await measure(page);
     assert.equal(opened.horizontalOverflow, false);
-    assert.equal(opened.disclosureTextLines, 1);
     assert.ok(opened.build.scrollWidth <= opened.build.clientWidth + 1, 'build has no horizontal overflow');
-    fitsViewport(opened.build.box, opened.viewport, 'build disclosure fits');
-    assert.ok(opened.build.scrollHeight > opened.build.clientHeight, 'a long actual build has bounded vertical scrolling');
-    await page.locator('.run-results-build-content').hover();
-    await page.mouse.wheel(0, 1000);
-    await page.waitForFunction(() => document.querySelector('.run-results-build-content').scrollTop > 0);
-    const scrolled = await measure(page);
-    assert.ok(scrolled.build.scrollTop > 0);
+    fitsViewport(opened.collection.box, opened.viewport, 'existing inspector fits');
+    assert.equal(opened.build.position, 'static', 'no additional floating card');
+    assert.equal(opened.build.overflowY, 'visible', 'no nested build scroller');
+    for (const label of opened.pixelLabels) {
+      assert.equal(label.ready, true, label.text + ' uses the native font');
+      assert.equal(label.copyClipped, true, label.text + ' has no visible system-font duplicate');
+      assert.equal(label.rendering, 'pixelated');
+      assert.ok(Number.isInteger(label.scaleX) && label.scaleX === label.scaleY && label.scaleX >= 1, label.text + ' uses square integer physical pixels');
+    }
+    assert.equal(opened.pixelLabels.find(label => label.text === 'BUILD -').height, 7, 'one native line for the disclosure');
+    assert.ok(opened.collection.scrollHeight > opened.collection.clientHeight, 'the existing inspector contains long builds');
     await page.screenshot({ path: path.join(output, engine + '-' + test.name + '-build.png') });
+    await page.locator('.run-results-collection').hover();
+    await page.mouse.wheel(0, 1000);
+    await page.waitForFunction(() => document.querySelector('.run-results-collection').scrollTop > 0);
+    const scrolled = await measure(page);
+    assert.ok(scrolled.collection.scrollTop > 0);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.run-results-build').evaluate(node => node.open), false);
     assert.equal(await toggle.evaluate(node => node === document.activeElement), true, 'Escape restores focus to disclosure');
@@ -190,6 +206,8 @@ async function checkCase(browser, base, engine, test) {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('.run-results-build').open);
     await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.run-results-collection').evaluate(node => node.hidden), true);
 
     await page.getByRole('button', { name: 'Play again', exact: true }).tap();
     assert.deepEqual(await page.evaluate(() => window.__runFinishReview.state()), { retries: 1, menus: 0, active: false, fixtureOnly: true });
@@ -205,10 +223,17 @@ async function checkCase(browser, base, engine, test) {
     assert.equal(await page.locator('#runResultsTitle .pixel-copy').textContent(), 'CROWN DEFEATED');
     assert.equal(await page.locator('.run-results-identity').textContent(), 'Rattus norvegicus · Hard · Garden 20 · 20:25');
     const victory = await measure(page);
-    fitsViewport(victory.identity, victory.viewport, 'winning identity fits');
+    assert.equal(victory.collection.hidden, true, 'winning result retains the same minimal front screen');
     nativeBodyVisible(victory, 'winning record');
     assert.equal(victory.horizontalOverflow, false);
     await page.screenshot({ path: path.join(output, engine + '-' + test.name + '-victory-fixture.png') });
+    await page.evaluate(() => window.__runFinishReview.show('polge'));
+    await page.getByRole('button', { name: 'View every plant', exact: true }).tap();
+    const polgeGlyph = await page.locator('.run-results-identity .pixel-label').evaluate(canvas => {
+      var pixels = canvas.getContext('2d').getImageData(6, 0, 5, 7).data;
+      return Array.from({ length: 7 }, (_, y) => Array.from({ length: 5 }, (_, x) => pixels[(y * 5 + x) * 4 + 3] ? '1' : '0').join(''));
+    });
+    assert.deepEqual(polgeGlyph, ['01110', '11001', '11011', '10101', '11011', '10011', '01110'], 'Pølge retains the same native Ø glyph as the game');
     assert.deepEqual(errors, [], 'no browser exceptions');
     results.push({ engine, viewport: test.name, size: test.size, dpr: test.dpr, fixture: 'deterministic-saved-record-ui-only', capturedRecord: fixture.record, closed, opened, scrolled, victory, legacyLayout: legacy, nativeDisclosure: { touch: true, keyboard: true, escape: true }, retry: true, legacy: true, errors });
     fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ fixtureOnly: true, build, results }, null, 2) + '\n');

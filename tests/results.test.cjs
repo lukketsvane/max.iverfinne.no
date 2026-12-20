@@ -115,7 +115,15 @@ test('finish summary uses the actual outcome and build; its disclosure closes be
     assert.match(w.document.querySelector('.run-results-identity').textContent, /^Rattus norvegicus · Medium · Garden 20 · 3:54$/);
     const boons = [...w.document.querySelectorAll('.run-results-boons li')];
     assert.equal(boons[0].textContent, 'Crowd crush'); assert.ok(boons[0].classList.contains('run-results-signature'));
-    const disclosure = w.document.querySelector('.run-results-build'); disclosure.open = true;
+    const collection = w.document.querySelector('.run-results-collection');
+    const header = w.document.querySelector('.run-results-header');
+    assert.equal(collection.hidden, true, 'the default finish keeps the bouquet and existing actions');
+    assert.equal(header.querySelector('.run-results-identity, .run-results-build'), null, 'build details add no front-screen UI');
+    s.button('View every plant').click();
+    assert.equal(collection.hidden, false);
+    const disclosure = collection.querySelector('.run-results-build'); disclosure.open = true;
+    assert.ok(disclosure.querySelector('summary .pixel-label'), 'the disclosure uses the existing native font');
+    assert.ok([...disclosure.querySelectorAll('h2, p, li')].every(node => node.querySelector('.pixel-label')), 'every new build label uses the native pixel font');
     disclosure.querySelector('summary').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     assert.equal(disclosure.open, false); assert.equal(w.MaxRunResults.isOpen(), true); assert.equal(menus, 0);
     assert.equal(w.document.activeElement, disclosure.querySelector('summary'));

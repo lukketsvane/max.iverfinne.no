@@ -214,7 +214,7 @@ Max-only robot boons remain exclusive to Max. Last Seed excludes harvest, loose-
 
 Run pickups include feathers, embers and dew. They are collected in-world and belong to the current attempt. A run keeps its full plant archive across all twenty gardens and builds the result bouquet from those exact plants.
 
-Finished gardens on this device also retain the actual difficulty, equipped skills, chosen boons and gathered gifts. The result keeps the bouquet central, with a compact identity line and optional **Your build** disclosure. A genuine final victory reads **Crown defeated**. Older and public records without build metadata keep their original bouquets without invented builds or statistics.
+Finished gardens on this device also retain the actual difficulty, equipped skills, chosen boons and gathered gifts. The result keeps the bouquet central. Identity and optional **Build** details live inside the existing **Every plant** inspection, using the same native pixel font. Wave gifts use a small native arrow and three stack pips. Keep UI minimal and pixel art consistent across future changes. A genuine final victory reads **Crown defeated**. Older and public records without build metadata keep their original bouquets without invented builds or statistics.
 
 ## Audio
 

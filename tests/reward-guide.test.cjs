@@ -14,15 +14,19 @@ function setup() {
   return h;
 }
 
-test('reward guidance previews actual specialization milestones and remains read-only', () => {
+test('reward guidance exposes only the nearest gift and three native stack pips, without changing the build', () => {
   const { game: g } = setup();
   g.rogueRun.traits = { feathers: 2, dew: 0, embers: 3 };
   const before = copy({ traits: g.rogueRun.traits, loot: g.runLoot });
-  assert.equal(g.rewardGuideObjective().text, 'JUMP TO CHOOSE / DOUBLE JUMP');
+  assert.equal(g.rewardGuideObjective().text, 'JUMP');
+  assert.equal(g.rewardGuideObjective().count, 2);
+  assert.equal(g.rewardGuideObjective().target.type, 'feathers');
   g.P.x = 250;
-  assert.equal(g.rewardGuideObjective().text, 'JUMP TO CHOOSE / CARE 1/3');
+  assert.equal(g.rewardGuideObjective().count, 0);
+  assert.equal(g.rewardGuideObjective().target.type, 'dew');
   g.P.x = 300;
-  assert.equal(g.rewardGuideObjective().text, 'JUMP TO CHOOSE / STRONGER ATTACKS');
+  assert.equal(g.rewardGuideObjective().count, 3);
+  assert.equal(g.rewardGuideObjective().target.type, 'embers');
   assert.deepEqual(copy({ traits: g.rogueRun.traits, loot: g.runLoot }), before);
 });
 
@@ -40,6 +44,18 @@ test('reward choice alternates with guardian guidance and yields to the real rai
   assert.equal(g.levelGuideObjective().id, 'firefly');
 });
 
+test('the live choice cue draws only one native arrow and three stack pips, without a prose panel', () => {
+  const { game: g } = setup(), rectangles = [], images = [];
+  g.IW = 160; g.IH = 240; g.camX = 150; g.camY = 220;
+  g.rogueRun.traits.feathers = 2;
+  g.ctx = new Proxy({ fillRect(...args) { rectangles.push(args); }, drawImage(...args) { images.push(args); } }, { get(target, key) { return key in target ? target[key] : () => {}; } });
+  g.drawLevelGuide(0);
+  assert.equal(images.length, 0, 'no text glyphs or new overlay');
+  assert.equal(rectangles.filter(rect => rect[2] === 2 && rect[3] === 2).length, 3);
+  assert.ok(rectangles.length > 3, 'the arrow is drawn with native one-pixel squares');
+  assert.ok(rectangles.every(rect => rect.every(Number.isInteger) && rect[2] <= 2 && rect[3] <= 2), 'there is no background card or fractional pixel');
+});
+
 test('guidance never advertises another owner, an old world, a future reward or a pending claim', () => {
   const { game: g } = setup();
   const me = { id: 'me', traits: { feathers: 0, dew: 2, embers: 0 } };
@@ -47,9 +63,11 @@ test('guidance never advertises another owner, an old world, a future reward or 
   g.runLoot.forEach(item => { item.owner = 'other'; });
   assert.equal(g.rewardGuideObjective(), null);
   const dew = g.runLoot[1]; dew.owner = 'me';
-  assert.equal(g.rewardGuideObjective().text, 'JUMP TO CHOOSE / RAIN DODGE');
+  assert.equal(g.rewardGuideObjective().text, 'JUMP');
+  assert.equal(g.rewardGuideObjective().count, 2);
   dew.choiceArmed = false;
-  assert.equal(g.rewardGuideObjective().text, 'LAND THEN JUMP / RAIN DODGE');
+  assert.equal(g.rewardGuideObjective().text, 'LAND');
+  assert.equal(g.rewardGuideObjective().ready, false);
   dew.choiceArmed = true;
   dew.claiming = true;
   assert.equal(g.rewardGuideObjective(), null);

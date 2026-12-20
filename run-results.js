@@ -123,62 +123,93 @@
   }
   function renderBuild() {
     var info = runInfo(run.runInfo, run.classId, run.mode), cls = classDefinition(run);
-    identityLine.textContent = identity(run);
+    setLabel(identityLine, identity(run));
     var hasBuild = info && (info.level != null || info.skills || info.boons || info.traits);
     buildDetails.open = false; buildDetails.hidden = !hasBuild;
+    labels = labels.filter(function (entry) { return entry.node === identityLine || !buildContent.contains(entry.node); });
     buildContent.replaceChildren();
     if (!hasBuild) return;
     var reached = ['Level ' + info.level].filter(function () { return info.level != null; });
     if (!run.mode || run.mode === 'garden') reached.push('Wave ' + count(run.wave, 0));
-    if (reached.length) buildContent.appendChild(el('p', 'run-results-build-progress', reached.join(' · ')));
+    if (reached.length) buildContent.appendChild(pixelElement('p', 'run-results-build-progress', reached.join(' · ')));
     if (info.skills && cls && window.MaxSkillLoadouts && typeof window.MaxSkillLoadouts.options === 'function') {
       var kit = window.MaxSkillLoadouts.options(cls.id), equipped = el('ul', 'run-results-equipped');
       ['secondary', 'special'].forEach(function (slot) {
         var choice = kit[slot] && kit[slot].find(function (option) { return option[0] === (info.skills[slot] || 'base'); });
-        if (choice) equipped.appendChild(el('li', '', (slot === 'secondary' ? 'Secondary' : 'Special') + ' · ' + choice[1]));
+        if (choice) equipped.appendChild(pixelElement('li', '', (slot === 'secondary' ? 'Secondary' : 'Special') + ' · ' + choice[1]));
       });
-      if (equipped.children.length) buildContent.append(el('h2', '', 'Equipped'), equipped);
+      if (equipped.children.length) buildContent.append(pixelElement('h2', '', 'Equipped'), equipped);
     }
     if (info.boons && cls && window.MaxBuilds && typeof window.MaxBuilds.catalogue === 'function') {
       var builds = window.MaxBuilds, baseline = typeof window.MaxClasses.perks === 'function' ? window.MaxClasses.perks(cls.id) : { robot: cls.id === 'mech' ? 1 : 0 }, boons = builds.catalogue(cls.id, run.mode).filter(function (boon) { return (info.boons[boon.id] || 0) > (baseline[boon.id] || 0); });
       boons.sort(function (a, b) { return !!b.needs - !!a.needs || (info.boons[b.id] || 0) - (info.boons[a.id] || 0); });
-      buildContent.appendChild(el('h2', '', 'Chosen boons'));
+      buildContent.appendChild(pixelElement('h2', '', 'Chosen boons'));
       if (boons.length) {
         var list = el('ul', 'run-results-boons');
         boons.forEach(function (boon) {
           var rank = info.boons[boon.id] - (baseline && baseline[boon.id] || 0);
-          list.appendChild(el('li', boon.needs ? 'run-results-signature' : '', boon.name + (rank > 1 ? ' ×' + rank : '')));
+          list.appendChild(pixelElement('li', boon.needs ? 'run-results-signature' : '', boon.name + (rank > 1 ? ' ×' + rank : '')));
         });
         buildContent.appendChild(list);
-      } else buildContent.appendChild(el('p', '', 'No boons chosen.'));
+      } else buildContent.appendChild(pixelElement('p', '', 'No boons chosen.'));
     }
     if (info.traits) {
       var traits = [], names = { feathers: 'Feathers', embers: 'Embers', dew: 'Dew' };
       Object.keys(names).forEach(function (id) { if (info.traits[id]) traits.push(names[id] + ' ×' + info.traits[id]); });
-      if (traits.length) buildContent.append(el('h2', '', 'Gathered'), el('p', '', traits.join(' · ')));
+      if (traits.length) buildContent.append(pixelElement('h2', '', 'Gathered'), pixelElement('p', '', traits.join(' · ')));
     }
   }
   function onlinePageSize() { return window.MaxGardenLeaderboard && window.MaxGardenLeaderboard.pageSize || 20; }
   function paintLabel(entry) {
     if (!font.complete || !font.naturalWidth) return;
-    var c = entry.canvas, x = c.getContext('2d'); if (!x) return;
+    var str = entry.text.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), lines = [str];
+    if (entry.wrapped) {
+      var dpr = window.devicePixelRatio || 1, scale = Math.max(1, Math.floor(2 * dpr)) / dpr;
+      var width = entry.node.clientWidth || Math.max(100, Math.min(520, window.innerWidth - 80));
+      var limit = Math.max(4, Math.floor(width / (6 * scale))), line = ''; lines = [];
+      str.split(/\s+/).forEach(function (word) {
+        while (word.length > limit) { if (line) { lines.push(line); line = ''; } lines.push(word.slice(0, limit)); word = word.slice(limit); }
+        if (!word) return;
+        if (line && line.length + word.length + 1 > limit) { lines.push(line); line = ''; }
+        line += (line ? ' ' : '') + word;
+      });
+      if (line) lines.push(line); if (!lines.length) lines.push('');
+    }
+    var c = entry.canvas;
+    c.width = Math.max(1, Math.max.apply(null, lines.map(function (line) { return line.length; })) * 6 - 1);
+    c.height = lines.length * 9 - 2;
+    var x = c.getContext('2d'); if (!x) return;
     x.clearRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = false;
-    for (var i = 0; i < entry.text.length; i++) {
-      var code = entry.text.charCodeAt(i) - 32;
-      if (code >= 0 && code < 64) x.drawImage(font, code % 16 * 6, Math.floor(code / 16) * 8, 5, 7, i * 6, 0, 5, 7);
+    lines.forEach(function (line, row) {
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i], px = i * 6, py = row * 9;
+        // Use the same native glyphs as pixel-text.mjs, including Pølge's name.
+        if (ch === 'Ø') {
+          x.fillStyle = '#e8e4d8';
+          ['01110','11001','11011','10101','11011','10011','01110'].forEach(function (bits, y) { for (var col = 0; col < 5; col++) if (bits[col] === '1') x.fillRect(px + col, py + y, 1, 1); });
+        } else if (ch === '·') { x.fillStyle = '#e8e4d8'; x.fillRect(px + 2, py + 3, 1, 1); }
+        else {
+          var code = (ch === '×' ? 'X' : ch).charCodeAt(0) - 32;
+          if (code >= 0 && code < 64) x.drawImage(font, code % 16 * 6, Math.floor(code / 16) * 8, 5, 7, px, py, 5, 7);
+        }
+      }
+    });
+    if (entry.wrapped) {
+      x.globalCompositeOperation = 'source-in'; x.fillStyle = window.getComputedStyle(entry.node).color || '#e8e4d8'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'source-over';
     }
     entry.node.classList.add('pixel-ready');
   }
-  function label(node, text) {
+  function label(node, text, wrapped) {
     var c = el('canvas', 'pixel-label'); c.width = text.length * 6 - 1; c.height = 7; c.setAttribute('aria-hidden', 'true');
     node.append(c, el('span', 'pixel-copy', text));
-    var entry = { node: node, canvas: c, text: text }; labels.push(entry); paintLabel(entry);
+    var entry = { node: node, canvas: c, text: text, wrapped: !!wrapped }; labels.push(entry); paintLabel(entry);
     return entry;
   }
   function setLabel(node, text) {
     var entry = labels.find(function (item) { return item.node === node; });
     entry.text = text; entry.canvas.width = text.length * 6 - 1; node.querySelector('.pixel-copy').textContent = text; paintLabel(entry);
   }
+  function pixelElement(tag, cls, text) { var node = el(tag, cls); label(node, text, true); return node; }
   function button(text, cls, action) {
     var b = el('button', cls); b.type = 'button'; b.setAttribute('aria-label', text); label(b, text.toUpperCase()); b.addEventListener('click', action); return b;
   }
@@ -197,19 +228,19 @@
     empty = el('p', 'run-results-empty', 'Your next garden starts with one seed.');
     inspectButton = button('View every plant', 'run-results-inspect', function () { showCollection(true); });
     setLabel(inspectButton, 'EVERY PLANT');
-    identityLine = el('p', 'run-results-identity');
     buildDetails = el('details', 'run-results-build');
-    buildToggle = el('summary', '', 'Your build');
+    buildToggle = el('summary'); buildToggle.setAttribute('aria-label', 'Your build'); label(buildToggle, 'BUILD +');
     buildContent = el('div', 'run-results-build-content');
     buildDetails.append(buildToggle, buildContent);
-    var inspection = el('div', 'run-results-inspection'); inspection.append(inspectButton, buildDetails);
-    header.append(title, subtitle, identityLine, empty, inspection);
+    buildDetails.addEventListener('toggle', function () { setLabel(buildToggle, buildDetails.open ? 'BUILD -' : 'BUILD +'); layout(); });
+    header.append(title, subtitle, empty, inspectButton);
     collection = el('div', 'run-results-collection'); collection.hidden = true;
-    var h = el('h2', '', 'Every plant'); h.tabIndex = -1;
-    details = el('p', 'run-results-details');
+    var h = el('h2'); label(h, 'EVERY PLANT'); h.tabIndex = -1;
+    details = el('p', 'run-results-details run-results-identity'); identityLine = details;
+    label(details, ' ', true);
     gallery = el('ol', 'run-results-garden'); gallery.setAttribute('aria-label', 'Every plant you grew this run');
     var back = button('Back to garden', 'run-results-back', function () { showCollection(false); });
-    collection.append(h, details, gallery, back);
+    collection.append(h, details, buildDetails, gallery, back);
     footer = el('footer', 'run-results-footer');
     var nav = el('nav', 'run-results-pages'); nav.setAttribute('aria-label', 'Browse all bouquets');
     previous = navButton('Previous bouquet', '‹', function () { changePage(-1); });
@@ -260,7 +291,7 @@
     buildDetails.open = false;
     collection.hidden = !show; panel.classList.toggle('show-collection', show);
     inspectButton.setAttribute('aria-expanded', String(show));
-    if (show) { redraw(); collection.scrollTop = 0; collection.querySelector('h2').focus({ preventScroll: true }); }
+    if (show) { layout(); collection.scrollTop = 0; collection.querySelector('h2').focus({ preventScroll: true }); }
     else inspectButton.focus({ preventScroll: true });
   }
   function layout() {
@@ -270,9 +301,10 @@
     scene.width = Math.ceil(w * dpr / scale); scene.height = Math.ceil(h * dpr / scale);
     scene.style.width = '100%'; scene.style.height = '100%';
     labels.forEach(function (entry) {
-      var desired = entry.node === title ? Math.min(w * .76 / entry.canvas.width, 11) : w < 600 ? 2 : 3;
+      if (entry.wrapped) paintLabel(entry);
+      var desired = entry.wrapped ? 2 : entry.node === title ? Math.min(w * .76 / entry.canvas.width, 11) : w < 600 ? 2 : 3;
       var pixel = Math.max(1, Math.floor(desired * dpr)) / dpr;
-      entry.canvas.style.width = entry.canvas.width * pixel + 'px'; entry.canvas.style.height = 7 * pixel + 'px';
+      entry.canvas.style.width = entry.canvas.width * pixel + 'px'; entry.canvas.style.height = entry.canvas.height * pixel + 'px';
     });
     redraw();
   }
@@ -309,7 +341,7 @@
     previous.parentNode.hidden = run.plants.length <= PAGE_SIZE;
     previous.disabled = page === 0; next.disabled = end >= run.plants.length;
     pageLabel.textContent = 'Bouquet ' + (page + 1) + ' of ' + Math.max(1, Math.ceil(run.plants.length / PAGE_SIZE));
-    details.textContent = summary(run); redraw();
+    setLabel(details, identity(run)); redraw();
   }
   function changePage(direction) {
     page = Math.max(0, Math.min(Math.max(0, Math.ceil(run.plants.length / PAGE_SIZE) - 1), page + direction)); renderPage();

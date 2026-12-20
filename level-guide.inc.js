@@ -39,11 +39,8 @@ function rewardGuideObjective(){
   var choices=runLoot.filter(function(item){return item.choiceGroup&&!item.claiming&&item.choiceWorld===worldLevel()&&item.choiceWave>0&&item.choiceWave<=gardenWave&&(item.owner||'')===owner;});
   if(!choices.length)return null;
   var nearest=choices.reduce(function(best,item){return !best||Math.hypot(item.x-P.x,item.y-(P.y-12))<Math.hypot(best.x-P.x,best.y-(P.y-12))?item:best;},null);
-  var count=Math.max(0,(traits&&traits[nearest.type])|0),effect;
-  if(count===2)effect={feathers:'DOUBLE JUMP',embers:'EMBER BURN',dew:'RAIN DODGE'}[nearest.type];
-  else if(count<2)effect={feathers:'JUMP',embers:'ATTACK',dew:'CARE'}[nearest.type]+' '+(count+1)+'/3';
-  else effect={feathers:'HIGHER JUMP',embers:'STRONGER ATTACKS',dew:'STRONGER CARE'}[nearest.type];
-  return {id:'choice',text:(nearest.choiceArmed===false?'LAND THEN JUMP':'JUMP TO CHOOSE')+' / '+effect,ink:{feathers:'#ddd7a0',embers:'#df9565',dew:'#91c9dc'}[nearest.type],target:nearest};
+  var count=Math.max(0,(traits&&traits[nearest.type])|0),ready=nearest.choiceArmed!==false;
+  return {id:'choice',text:ready?'JUMP':'LAND',ready:ready,count:Math.min(3,count),ink:{feathers:'#ddd7a0',embers:'#df9565',dew:'#91c9dc'}[nearest.type],target:nearest};
 }
 function gardenObjective(){
   var plant=nearestGardenPlot(P.x),near=plant&&Math.abs(plant.x-P.x)<18,control=gardenControl();
@@ -127,6 +124,14 @@ function drawLevelGuide(boonCount){
   }
   drawGuideTarget(q,top);
   if(!stageLayout().master||rogueRun.choice||kitTouch&&kitTouch.kit||climb&&climb.exit||P.st==='float'||seedDown()||seedReviveNearby())return;
+  if(q.id==='choice'){
+    var sx=Math.round(q.target.x-camX),sy=Math.round(q.target.y-camY+Math.sin(tSec*2.5+(q.target.ph||0)));
+    if(sx>=8&&sx<IW-8&&sy>=top+12&&sy<IH-18){
+      drawArrow(sx-2,sy+9,q.ready?'up':'down',q.ink);
+      for(var pip=0;pip<3;pip++){ctx.fillStyle=pip<q.count?q.ink:'#43504d';ctx.fillRect(sx-4+pip*3,sy-9,2,2);}
+    }
+    return;
+  }
   var text=q.text;
   if(q.id==='fight'){
     if(bossSeen.t<=0||!q.target.bossName)return;

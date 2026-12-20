@@ -62,8 +62,11 @@ not commit a choice. Preserve ordinary loot, shared chase limits, terrain and
 existing native artwork.
 
 Keep the real bouquet as the result, while saving the accepted local kit,
-boons, gifts and difficulty with that round. Show a compact truthful identity,
-an optional build disclosure and a genuine Crown-victory title. Legacy and
+boons, gifts and difficulty with that round. Keep the front-screen UI minimal:
+truthful identity and optional build details belong inside the existing Every
+Plant inspection, in the same native pixel font. Gift guidance is one native
+arrow and three stack pips, without a prose panel. Preserve this consistent
+pixel-art style in future work. Show a genuine Crown-victory title. Legacy and
 public records must never borrow the current player's build. Verify deliberate
 choices through normal opening inputs, all-class physics, co-op replay and
 handoff, and phone/landscape result layouts. This is a bounded finish checkpoint;
