@@ -137,7 +137,9 @@ One Figma pixel is one native game pixel. The real game animates Max separately,
 
 **Plant, defend, decide.** Walk to a seed, then tend the soil to plant it. Tend again to water. Protect a growing plant through one wave. Between waves, hold Tend next to a growing plant for one second to call that garden’s guardian. Release early to cancel. Use Space, controller Tend, or drag down and hold on open ground. A short press still waters or harvests.
 
-Each wave drops a personal feather, dew or ember pickup near a living plant. Call early or risk up to three waves for more power. After the third wave there is no time limit on the call and even a new sprout works. Defeat the guardian, stand by the marked stalk and tend or jump straight up to climb. The first gardener to reach the top brings everyone along. Defeat the Hollow Crown in Garden 20 to win.
+Each wave drops a personal feather, dew or ember pickup near a living plant. Pick one up with at least eight seconds before the next wave (or after the last wave) to start a shared firefly chase if the garden has no shield. Run to the first light, jump for the second and carry the glow back to the plant. Any teammate can catch any light. Finish in eight seconds to heal and water every living plant and block the next hit to one of them. Skipping the chase or calling the guardian keeps your pickup.
+
+Call early or risk up to three waves for more power. After the third wave there is no time limit on the call and even a new sprout works. Defeat the guardian, stand by the marked stalk and tend or jump straight up to climb. The first gardener to reach the top brings everyone along. Defeat the Hollow Crown in Garden 20 to win.
 
 Keep terrain pieces loose and omit organizing frames and visible labels in Figma. Only artwork actually placed inside MASTER belongs to the map. [The current source contract](assets/master-source-v1/README.md) records native export, geometry and byte verification. [Earlier campaign descriptions](docs/design/retired-campaign-layouts.md) remain available as historical references and regression fixtures.
 

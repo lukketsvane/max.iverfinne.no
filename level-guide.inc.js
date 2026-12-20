@@ -47,6 +47,8 @@ function gardenObjective(){
   }
   var time=Math.ceil(gardenRaidT);
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
+  var f=rogueRun.firefly;
+  if(f)return {id:'firefly',text:['CATCH THE LIGHT','JUMP FOR IT','BRING IT HOME'][f.step]+'  '+(f.step+1)+'/3',ink:f.left<2?'#ffae71':'#f5d25a',target:f};
   if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
   if(gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
     var call=control==='DRAG DOWN'?'DRAG DOWN + HOLD':'HOLD '+control;
@@ -106,6 +108,10 @@ function drawRouteGuides(){
 function drawLevelGuide(boonCount){
   var q=levelGuideObjective();if(!q||warp)return;
   var rows=Math.ceil(boonCount/8),top=safeTopArt()+15+Math.max(0,rows-1)*11;
+  if(q.id==='summon'&&stageLayout().master&&Math.floor(tSec)%6<2){
+    var prize=runLoot.find(function(item){return (!item.owner||coop&&item.owner===coop.me)&&offersFireflies(item);});
+    if(prize)q={id:'prize',text:'3 LIGHTS FOR A SHIELD',target:prize,ink:'#f5d25a'};
+  }
   drawGuideTarget(q,top);
   if(!stageLayout().master||rogueRun.choice||kitTouch&&kitTouch.kit||climb&&climb.exit||P.st==='float'||seedDown()||seedReviveNearby())return;
   var text=q.text;
@@ -115,10 +121,11 @@ function drawLevelGuide(boonCount){
   }
   if(q.id==='exit')text=stalkAt(P.x,P.y-4,9)?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text='NEXT WAVE IN '+Math.ceil(gardenRaidT);
-  if(q.id==='seed'&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
+  if((q.id==='seed'||q.id==='prize')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
   var bounds=drawGuideLabel(text,IW/2,top+2,q.ink);
-  if(q.id==='calling'){
+  if(q.id==='calling'||q.id==='firefly'){
+    var fill=q.id==='calling'?bossEvent.hold:rogueRun.firefly.left/8;
     ctx.fillStyle='#45504d';ctx.fillRect(bounds.x,bounds.y+bounds.h,bounds.w,2);
-    ctx.fillStyle=q.ink;ctx.fillRect(bounds.x,bounds.y+bounds.h,Math.round(bounds.w*bossEvent.hold),2);
+    ctx.fillStyle=q.ink;ctx.fillRect(bounds.x,bounds.y+bounds.h,Math.round(bounds.w*fill),2);
   }
 }

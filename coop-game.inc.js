@@ -376,8 +376,8 @@ function coopInput(id,packet){
     }
     if(action.type==='pickup-item'&&Number.isSafeInteger(action.pickup)){
       var item=runLoot.find(function(q){return q.id===action.pickup;});
-      if(item&&(!item.owner||item.owner===m.id)&&Math.hypot(actor.x-item.x,actor.y-12-item.y)<22){
-        awardRunItem(item.type,m);runLoot.splice(runLoot.indexOf(item),1);
+      if(item&&(!item.owner||item.owner===m.id)&&(!masterMapMode()||accepted)&&Math.hypot(actor.x-item.x,actor.y-12-item.y)<22){
+        claimRunItem(item,m);
       }
       return;
     }
@@ -637,6 +637,7 @@ function coopCapture(){
     difficulty:rogueRun.difficulty,seed:rogueRun.seed,worldElapsed:rogueRun.worldElapsed,patrolIndex:rogueRun.patrolIndex||0,enemyDirector:coopPlain(rogueRun.enemyDirector||{seen:0,last:-1,serial:0}),ascender:rogueRun.ascenderId||'',ended:rogueRun.ended,won:runWon,cleared:rogueRun.clearedWorld||0,bossDefeated:!!rogueRun.bossDefeated,
     expedition:runExpedition?coopPlain(runExpedition):null,bossEvent:bossEvent?coopPlain(bossEvent):null,overstay:rogueRun.overstay?coopPlain(rogueRun.overstay):null,
     raid:{active:gardenRaidActive,timer:gardenRaidT,remaining:rogueRun.raidRemaining||0,total:rogueRun.raidTotal||0,threat:rogueRun.raidThreat||0,grace:gardenRaidGrace,spawn:gardenRaidSpawn,bossSpawned:gardenBossSpawned},
+    firefly:rogueRun.firefly?coopPlain(rogueRun.firefly):null,fireflyWard:rogueRun.fireflyWard,
     loot:runLoot.map(coopPlain),encounters:runEncounters.map(coopPlain),hazards:capturedHazards,stageWeather:stageWeather?coopPlain(stageWeather):null,
     plants:gardenPlots.map(coopPlain),garden:rogueRun.garden.map(coopPlain),seedsOnGround:seedPickups.slice(0,180).map(coopPlain),collected:Object.keys(seedCollected),dust:seedDust,
     pests:capturedPests,bombs:bombs.map(function(b){return Object.assign(coopPlain(b),{perks:coopPlain(b.perks||{})});}),
@@ -671,6 +672,10 @@ function coopState(s){
   classShots=Array.isArray(s.shots)?s.shots.slice(0,48).map(function(q){if(q&&q.kind==='spore'){var shot=coopMycelShot(q,s.world,s.members);if(!shot)return null;var old=previousMycelShots.find(function(p){return p.id===shot.id&&p.owner===shot.owner&&p.primarySerial===shot.primarySerial&&p.startTag===shot.startTag&&p.world===shot.world;});if(old){shot.initialRewardConsumed|=old.initialRewardConsumed;shot.seenIds=Array.from(new Set(shot.seenIds.concat(old.seenIds))).slice(0,4);shot.hit=shot.seenIds.map(function(id){return ','+id+',';}).join('');shot.hits=Math.max(shot.hits,old.hits);}return shot;}return q&&q.world===s.world&&typeof q.owner==='string'&&q.kind==='needle'&&['id','x','y','vx','vy','life','damage','pierce','hits'].every(function(k){return Number.isFinite(q[k]);})&&q.life>0&&q.life<=1.2&&q.damage>=0&&q.damage<=10&&Math.hypot(q.vx,q.vy)<=250?Object.assign(coopPlain(q),{perks:coopPlain(q.perks||{})}):null;}).filter(function(q,i,list){return !!q&&!list.slice(0,i).some(function(p){return p&&p.id===q.id;});}):[];
   classShotId=classShots.reduce(function(n,q){return Math.max(n,q.id);},classShotId);
   runLoot=Array.isArray(s.loot)?s.loot.slice(0,200).map(coopPlain):[];
+  var trail=s.firefly;
+  rogueRun.firefly=trail&&trail.world===s.world&&trail.wave===s.wave&&masterMapMode()&&[0,1,2].includes(trail.step)&&
+    Math.abs(trail.side)===1&&trail.left>0&&trail.left<=8&&[trail.x,trail.y,trail.home].every(Number.isFinite)?coopPlain(trail):null;
+  rogueRun.fireflyWard=s.fireflyWard===1&&masterMapMode()?1:0;
   runExpedition=s.expedition&&s.expedition.stage===s.world?coopPlain(s.expedition):null;
   bossEvent=s.bossEvent&&s.bossEvent.stage===s.world?coopPlain(s.bossEvent):null;
   rogueRun.overstay=s.overstay&&s.overstay.stage===s.world?coopPlain(s.overstay):null;

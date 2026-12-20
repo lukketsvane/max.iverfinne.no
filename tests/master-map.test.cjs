@@ -135,8 +135,7 @@ function holdCall(g, frames = 21) {
   g.heldSpace = false;
 }
 
-test('a real wave earns one trait drop and a cancellable guardian call, not a free exit', () => {
-  const g = setup().game;
+function clearFirstWave(g) {
   assert.equal(g.levelGuideObjective().id, 'seed');
   g.gardenSeeds = 1;
   assert.equal(g.levelGuideObjective().id, 'plant');
@@ -156,6 +155,11 @@ test('a real wave earns one trait drop and a cancellable guardian call, not a fr
     for (const k of [...g.floatKrek]) g.damagePest(k, 500, k.x);
   }
   assert.equal(g.levelGuideObjective().id, 'summon');
+  return plant;
+}
+
+test('a real wave earns one trait drop and a cancellable guardian call, not a free exit', () => {
+  const g = setup().game, plant = clearFirstWave(g);
   assert.equal(g.runLoot.length, 1);
   assert.equal(g.runLoot[0].type, 'feathers');
   holdCall(g, 12);
@@ -170,6 +174,81 @@ test('a real wave earns one trait drop and a cancellable guardian call, not a fr
   assert.equal(g.levelGuideObjective().id, 'fight');
   assert.equal(g.requestClimb(plant, true), false);
   assert.equal(g.runLoot.length, 1);
+});
+
+function startTrail(g) {
+  const plant = clearFirstWave(g);
+  move(g, .8, 1);
+  move(g, .1);
+  g.updateRunDirector(.05);
+  assert.equal(g.rogueRun.traits.feathers, 1);
+  assert.equal(g.rogueRun.firefly.step, 0);
+  return plant;
+}
+
+test('a walking and jumping gardener can bring all three lights home for healing and exactly one protected bite', () => {
+  const g = setup().game, plant = startTrail(g);
+  plant.health = .4;
+  for (let step = 0; step < 3; step++) {
+    assert.equal(g.rogueRun.firefly.step, step);
+    assert.equal(g.levelGuideObjective().target, g.rogueRun.firefly);
+    for (let frame = 0; frame < 480 && g.rogueRun.firefly?.step === step; frame++) {
+      const dx = g.rogueRun.firefly.x - g.P.x;
+      if (step === 1 && g.P.grounded && Math.abs(dx) < 15) g.doJump(false);
+      g.updatePlayer(1 / 120, { axis: Math.abs(dx) < 2 ? 0 : Math.sign(dx), top: 48 });
+      g.updateRunDirector(1 / 120);
+    }
+  }
+  assert.ok(!g.rogueRun.firefly);
+  assert.equal(g.rogueRun.fireflyWard, 1);
+  const restored = plant.health;
+  assert.ok(restored > .4);
+  const pest = g.makeKrek(1, false, 0);
+  g.biteGarden(pest, plant, 0);
+  assert.equal(plant.health, restored);
+  g.biteGarden(pest, plant, 0);
+  assert.ok(plant.health < restored);
+});
+
+test('a shield protects against one whole Crown ring or one ground strike, never the next attack', () => {
+  for (const ring of [false, true]) {
+    const g = setup().game;
+    g.gardenSeeds = 1;
+    g.plantGardenSeed(g.P.x);
+    const plant = g.gardenPlots[0], health = plant.health;
+    g.rogueRun.fireflyWard = 1;
+    g.P.x += 60;
+    const strike = () => g.addRunHazard('shock', plant.x, 18, 0, 1);
+    if (ring) {
+      for (const phase of [0, Math.PI]) Object.assign(strike(), {
+        crownOrbit: true, crownGroup: 'ring', crownOrbitTime: 0, crownOrbitLife: 1, crownOrbitPhase: phase,
+        crownOrbitRadius: 1, crownCentreX: plant.x, crownLeft: 0, crownRight: data.width,
+      });
+    } else strike();
+    g.updateRunHazards(.05);
+    assert.equal(g.rogueRun.fireflyWard, 0);
+    assert.equal(plant.health, health);
+    strike();
+    g.updateRunHazards(.05);
+    assert.ok(plant.health < health);
+  }
+});
+
+test('letting the lights expire or calling the guardian early keeps the feather and never blocks the fight', () => {
+  for (const expire of [true, false]) {
+    const g = setup().game, plant = startTrail(g);
+    if (expire) {
+      for (let i = 0; i < 90; i++) g.updateRunDirector(.1);
+      assert.ok(!g.rogueRun.firefly);
+    }
+    g.P.x = plant.x;
+    holdCall(g);
+    g.updateRunDirector(.05);
+    assert.equal(g.liveBoss().bossId, 'sprout-sentinel');
+    assert.ok(!g.rogueRun.firefly);
+    assert.ok(!g.rogueRun.fireflyWard);
+    assert.equal(g.rogueRun.traits.feathers, 1);
+  }
 });
 
 test('all twenty guardian fights connect through physical climbs on the same bounded MASTER', () => {
@@ -251,7 +330,7 @@ test('MASTER camera centers a larger viewport and bounds a smaller viewport with
   assert.equal(h.game.seedBucketSpawn(8), null);
 });
 
-test('MASTER host and guest share movement, planting and the same bounded stage after travel', () => {
+function pair() {
   const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
   const room = { id: 'master-room', host: ids[0], members: ids.map((id, i) => ({ id, slot: i + 1, ready: true, classId: 'mech' })) };
   const games = ids.map(id => {
@@ -261,6 +340,34 @@ test('MASTER host and guest share movement, planting and the same bounded stage 
   });
   const host = games[0].game, guest = games[1].game;
   const sync = () => guest.coopState(JSON.parse(JSON.stringify(host.coopCapture())));
+  return { ids, room, games, host, guest, sync };
+}
+
+test('a promoted teammate finishes the same firefly trail after collecting their own reward', () => {
+  const { host, guest, sync, ids, room } = pair();
+  startTrail(host);
+  host.P.x = host.rogueRun.firefly.x;
+  host.updateRunDirector(.05);
+  assert.equal(host.rogueRun.firefly.step, 1);
+  sync();
+  assert.equal(guest.rogueRun.firefly.step, 1);
+  guest.coopRoster({ ...room, host: ids[1], members: [room.members[1]] });
+  guest.P.x = guest.runLoot.find(item => item.owner === ids[1]).x;
+  guest.updateRunDirector(.05);
+  assert.equal(guest.rogueRun.traits.feathers, 1);
+  for (const step of [1, 2]) {
+    const light = guest.rogueRun.firefly;
+    assert.equal(light.step, step);
+    guest.P.x = light.x;
+    guest.P.y = light.y + 12;
+    guest.updateRunDirector(.05);
+  }
+  assert.equal(guest.rogueRun.fireflyWard, 1);
+  assert.ok(!guest.rogueRun.firefly);
+});
+
+test('MASTER host and guest share movement, planting and the same bounded stage after travel', () => {
+  const { ids, games, host, guest, sync } = pair();
   host.gardenSeeds = 3;
   sync();
   assert.equal(host.P.x, 31);

@@ -198,7 +198,8 @@ function traitNotice(type,count){
 }
 function dropRunItem(type,x,y,owner){
   if(coopGuest()||!Object.hasOwn(emptyTraits(),type))return;
-  runLoot.push({id:++runDropId,type:type,x:x,y:y==null?surfaceY(x)-10:y,owner:owner||'',ph:Math.random()*6.28});
+  var item={id:++runDropId,type:type,x:x,y:y==null?surfaceY(x)-10:y,owner:owner||'',ph:Math.random()*6.28};
+  runLoot.push(item);return item;
 }
 function dropRaidReward(){
   var type=['feathers','dew','embers'][(worldLevel()+gardenWave-2)%3];
@@ -206,8 +207,51 @@ function dropRaidReward(){
     if(seedDown(a.member))return;
     var p=nearestGardenPlot(a.p.x);if(!p)return;
     var side=p.x<window.MaxMasterMapData.width/2?1:-1;
-    dropRunItem(type,p.x+side*(28+gardenWave*12),null,a.member&&a.member.id);
+    var reward=dropRunItem(type,p.x+side*(28+gardenWave*12),null,a.member&&a.member.id);
+    if(reward&&!rogueRun.fireflyWard){reward.wave=gardenWave;reward.home=p.x;}
   });
+}
+function offersFireflies(item){
+  return item.wave&&item.wave===gardenWave&&masterMapMode()&&!gardenRaidActive&&!bossEvent&&
+    rogueRun.clearedWorld!==worldLevel()&&(gardenWave===FINAL_WAVE||gardenRaidT>=8);
+}
+function claimRunItem(item,member){
+  awardRunItem(item.type,member);
+  runLoot.splice(runLoot.indexOf(item),1);
+  if(!offersFireflies(item))return;
+  runLoot.forEach(function(q){if(q.wave===gardenWave)delete q.wave;});
+  var side=item.x>item.home?1:-1,x=item.x+side*32;
+  rogueRun.firefly={world:worldLevel(),wave:gardenWave,home:item.home,side:side,step:0,left:8,x:x,y:surfaceY(x)-14};
+}
+function updateFirefly(dt){
+  var f=rogueRun.firefly;
+  if(!f||coopGuest()||runIsPaused())return;
+  f.left-=dt;
+  if(f.left<=0||f.world!==worldLevel()||gardenRaidActive||f.wave!==gardenWave||bossEvent&&bossEvent.status==='active'){
+    rogueRun.firefly=null;return;
+  }
+  var caught=runPlayers().some(function(a){
+    if(!a.p||seedDown(a.member)||a.member&&a.member.id!==coop.me&&(a.p.world!==f.world||performance.now()-a.member.last>500))return false;
+    return Math.hypot(a.p.x-f.x,a.p.y-12-f.y)<12;
+  });
+  if(!caught)return;
+  if(++f.step===1){
+    f.x+=f.side*(32+(rogueRun.seed+f.world*7+f.wave*3)%17);
+    f.y=surfaceY(f.x)-36;
+  }else if(f.step===2){
+    f.x=f.home;f.y=surfaceY(f.home)-14;
+  }else{
+    rogueRun.firefly=null;rogueRun.fireflyWard=1;
+    gardenPlots.forEach(function(p){
+      if(p.dead||p.health<=0)return;
+      p.health=clamp01(p.health+.18);p.moisture=clamp01(p.moisture+.25);p.pulse=1.5;
+    });
+  }
+}
+function blockWithFireflies(p){
+  if(!rogueRun.fireflyWard||p.dead||p.health<=0||coopGuest())return false;
+  rogueRun.fireflyWard=0;p.guard=.65;p.pulse=1.2;
+  return true;
 }
 function awardRunItem(type,member){
   var traits=member?member.traits:ownTraits();traits[type]=Math.min(99,(traits[type]||0)+1);
@@ -234,10 +278,11 @@ function updateRunLoot(){
       var d=Math.hypot(a.p.x-item.x,a.p.y-12-item.y);
       if(d<dist){nearest=a;dist=d;}
     });
-    if(nearest){awardRunItem(item.type,nearest.member);runLoot.splice(i,1);}
+    if(nearest)claimRunItem(item,nearest.member);
   }
 }
 function initRunStage(){
+  rogueRun.firefly=null;rogueRun.fireflyWard=0;
   if(relicRunMode()){bossEvent=null;runLoot=[];runEncounters=[];runHazards=[];runExpedition=null;stageWeather=null;seedPickups=[];return;}
   if(worldLevel()>1)runCheckpoint();
   if(masterMapMode()){bossEvent=null;runLoot=[];runEncounters=[];runHazards=[];runExpedition=null;stageWeather=null;seedPickups=[];hazardHits={};pickupNotice=null;rogueRun.overstay=null;rogueRun.bossDefeated=false;return;}
@@ -558,6 +603,7 @@ function updateRunHazards(dt){
       runHazardGardenerContact(h);
       if(highTideMode()&&h.tide&&!h.absorbed){var mother=highTidePlant(),tip=highTideTip();if(mother&&h.power>0&&Math.abs(tip.x-h.x)<h.r&&Math.abs(tip.y-h.y)<20){highTideDamagePlant(mother,.06*h.power,false,{source:h,kind:'hazard',pointX:tip.x,pointY:tip.y,accepted:true});}}
       if(!highTideMode()&&!h.absorbed&&!rootAbsorb(h))gardenPlots.forEach(function(p){if(h.power>0&&!p.dead&&Math.abs(p.x-h.x)<h.r&&Math.abs(surfaceY(p.x)-h.y)<20){
+        if(blockWithFireflies(p))return;
         p.health=clamp01(p.health-.12*h.power*runDamageScale()*plantProtection(p,false));
         p.moisture=Math.max(0,p.moisture-.07);p.hit=1;
         if(p.health<=.01)plantFalls(p);
@@ -616,7 +662,7 @@ function updateHazardContact(){
 }
 function updateRunDirector(dt){
   if(nightRelayMode())return;
-  if(highTideMode()||lastSeedMode()||masterMapMode()){updateRunLoot();updateRunHazards(dt);return;}
+  if(highTideMode()||lastSeedMode()||masterMapMode()){updateRunLoot();updateFirefly(dt);updateRunHazards(dt);return;}
   updateRunLoot();updateEncounters(dt);updateExpedition(dt);updateStageWeather(dt);updateOverstay(dt);updateRunHazards(dt);
 }
 function updateOverstay(dt){
@@ -1152,6 +1198,28 @@ function drawRunItem(type,x,y,bright){
     ctx.fillRect(x,y-5,1,2);ctx.fillRect(x-1,y-3,3,5);ctx.fillRect(x-2,y-1,5,2);ctx.fillStyle='#e6efdc';ctx.fillRect(x,y-2,1,1);
   }else {ctx.fillRect(x-2,y-2,5,4);ctx.fillRect(x-1,y-4,2,2);ctx.fillStyle='#f1d587';ctx.fillRect(x,y-1,1,2);}
 }
+function drawFireflies(t){
+  var f=rogueRun.firefly,gold='#f5d25a',cream='#fbf4cf';
+  if(f){
+    var x=Math.round(f.x-camX),y=Math.round(f.y-camY+Math.sin(t*5)*1.5),wing=Math.sin(t*18)>0?1:0;
+    disc(x,y,9,'rgba(245,210,90,.16)');disc(x,y,5,'rgba(245,210,90,.30)');
+    rect(x-2,y-2,5,5,'#4c3c22');rect(x-1,y-2,3,5,gold);rect(x-2,y-1,5,3,gold);
+    rect(x-1,y-1,3,3,cream);rect(x-4,y-2-wing,3,1+wing,'#bbebd7');rect(x+2,y-2-wing,3,1+wing,'#bbebd7');
+    for(var i=0;i<f.step;i++){
+      var a=t*4+i*Math.PI;
+      rect(x+Math.round(8*Math.cos(a))-1,y+Math.round(6*Math.sin(a))-1,2,2,cream);
+    }
+  }
+  if(rogueRun.fireflyWard)gardenPlots.forEach(function(p){
+    if(p.dead||p.health<=0)return;
+    var x=p.x-camX,y=surfaceY(p.x)-camY-9;
+    for(var i=0;i<3;i++){
+      var a=t*2.5+i*2.094;
+      rect(x+Math.cos(a)*12,y+Math.sin(a)*6,2,2,gold);
+      rect(x+Math.cos(a-.32)*12,y+Math.sin(a-.32)*6,1,1,cream);
+    }
+  });
+}
 function drawRunExploration(t){
   drawOverstay();
   drawBossEvent(t);
@@ -1269,7 +1337,7 @@ function drawPickupNotice(dt){
   if(!pickupNotice)return;
   if(!runIsPaused())pickupNotice.life-=dt;
   if(pickupNotice.life<=0){pickupNotice=null;return;}
-  var x=Math.round(P.x-camX),y=Math.round(P.y-camY)-40;
+  var x=Math.round(P.x-camX),y=Math.round(P.y-camY)-(rogueRun.firefly?56:40);
   ctx.save();ctx.globalAlpha=Math.min(1,pickupNotice.life*2);
   var text=pickupNotice.text.toUpperCase(),tw=text.length*6-1,left=Math.max(3,Math.min(IW-tw-3,Math.round(x-tw/2)));
   x=Math.round(left+tw/2);

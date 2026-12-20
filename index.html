@@ -4636,6 +4636,7 @@ function makeKrek(side,elite,kind){
 }
 function staggerKrek(k,time){if(k.boss)return;if(isRat(k)){cancelRatAttack(k);ratState(k,'hurt');}if(k.divePhase)cancelPestDive(k);k.flee=Math.max(k.flee||0,time);k.fleeFromX=P.x;k.target=null;k.windup=0;k.attackTarget=null;k.healing=false;k.draining=false;k.chargeT=0;k.bite=.35;}
 function biteGarden(k,p,pressure){
+  if(blockWithFireflies(p))return;
   var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=(p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*runDamageScale()*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
   if(defense.multiplier<1)p.guard=.35;
   p.health=clamp01(p.health-dmg);p.moisture=Math.max(0,p.moisture-.045);p.growth=Math.max(0,p.growth-(k.kind===1?.025:.018));p.hit=1;p.pulse=.3;
@@ -5845,8 +5846,15 @@ function listenRun(){
     var sx=bossEvent.x-camX,sy=bossEvent.y-camY;
     if(Math.hypot(bossEvent.x-P.x,bossEvent.y-P.y)<=90&&sx>=10&&sx<=IW-10&&sy>=26&&sy<=IH-4){heardShrines.worlds[now.world]=true;shrine=true;}
   }
+  now.light=rogueRun.firefly?Object.assign({},rogueRun.firefly):null;now.ward=rogueRun.fireflyWard;
   heard=now;
   if(!b||b.run!==now.run||b.seed!==now.seed||b.world!==now.world||Math.abs(now.t-b.t)>1)return;
+  if(b.light&&(now.ward||now.light&&now.light.step>b.light.step)){
+    chime(now.ward?[988,1175,1568]:[now.light.step===1?659:784],.07,.035);
+    for(var i=0;i<10;i++)parts.push({x:b.light.x,y:b.light.y,vx:Math.cos(i*.628)*36,vy:Math.sin(i*.628)*26-12,l:.48,m:.48,c:i%2?'244,217,126':'163,212,165'});
+  }
+  if(now.ward&&!b.ward)pickupNotice={text:'Garden shield',count:3,life:1.7};
+  if(b.ward&&!now.ward)pickupNotice={text:'Blocked',count:0,life:1};
   if(shrine)chime([440,659],.1,.036,'shrine:found');
   if(hurt)runCue('hurt',Math.abs(hurt.x-P.x));
   ['fall','lost','raid','clear','trial','done'].forEach(function(k){if(now[k]>b[k])runCue(k);});
@@ -6717,7 +6725,7 @@ function frame(now) {
   if(crownLayer){if(!masterMapMode())drawPlaceVeils();drawCrownForeground(tSec);}
   P.evo=sligoEvo();drawSligoColony();drawPlayer();drawCharge();drawSkillPip();drawExitCue(tSec);drawCoopPlayers(dt);
   if(!crownLayer&&!masterMapMode()){drawPlaceVeils();drawCrownForeground(tSec);}
-  drawTeamArrows();drawMouseReticle();
+  drawFireflies(tSec);drawTeamArrows();drawMouseReticle();
   drawPickupNotice(dt);
   if(!masterMapMode())drawClimbSky(tSec);
   drawBombs(tSec);

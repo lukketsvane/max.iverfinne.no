@@ -142,7 +142,9 @@ function updateCrownOrbitHazard(h,dt){
   // The whole ring spends one damage budget per plant, not eight overlapping hits.
   if(!highTideMode())gardenPlots.forEach(function(p){
     if(p.dead||p.crownOrbitHit===h.crownGroup||Math.abs(p.x-h.x)>=h.r+3||Math.abs(surfaceY(p.x)-h.y)>=20)return;
-    p.crownOrbitHit=h.crownGroup;p.health=clamp01(p.health-.12*h.power*runDamageScale()*plantProtection(p,false));
+    p.crownOrbitHit=h.crownGroup;
+    if(blockWithFireflies(p))return;
+    p.health=clamp01(p.health-.12*h.power*runDamageScale()*plantProtection(p,false));
     p.moisture=Math.max(0,p.moisture-.04);p.hit=1;if(p.health<=.01)plantFalls(p);
   });
 }

@@ -8,9 +8,10 @@
     "requested": "2026-12-19",
     "priorityReason": "The owner requested a more engaging, finished release. The ordinary campaign had no route past wave three on the current MASTER.",
     "status": "implemented_pending_release_verification",
-    "scope": "One to three waves with personal rewards, plant-based guardian calls, physical shared ascents, visible Crown, paced enemy pairs, gesture skills, lantern defence and retryable art readiness.",
+    "scope": "One to three waves with personal rewards, a shared firefly chase and garden shield, plant-based guardian calls, physical shared ascents, visible Crown, paced enemy pairs, gesture skills, lantern defence and retryable art readiness.",
     "evidence": [
       "tests/master-map.test.cjs: earned wave, interrupted hold, all twenty guardian starts, nineteen ascents, Crown victory and host-authorized guest travel at different viewport heights",
+      "tests/master-map.test.cjs: walk, jump and return with the lights, timeout, early guardian call, host migration and one shield against bites, ground attacks or a Crown ring",
       "tests/run-variety.test.cjs: role rotation, pair rhythm and handoff",
       "tests/class-skills.test.cjs: touch kit, multi-touch movement, interruptions, guest utility and lantern",
       "tests/native-art-readiness.test.cjs: shared, bounded retry when Play overlaps a stalled preload; decode and canvas failures still block entry",
