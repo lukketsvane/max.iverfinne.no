@@ -274,6 +274,7 @@ export class CoopSession {
         else void this.poll(true);
         return;
       }
+      if (!this.entered && !this.playing && this.room.state === 'playing') return;
       const matched = this.acceptLobby(packet.lobby);
       if (!packet.state) return;
       if (!this.playing && !matched) { this.fail('Your selection was not confirmed. Rejoin the garden before starting.'); return; }

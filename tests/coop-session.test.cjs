@@ -77,6 +77,25 @@ test('joining an already-running shared garden begins immediately without a lobb
   }finally{await s.leave();}
 });
 
+test('an early host snapshot cannot eject a late joiner while the input channel connects',async()=>{
+  const {CoopSession}=await import('../coop-session.mjs');
+  const room={id:'room',host:'host',state:'playing',members:[{id:'host',slot:1,ready:true,name:'host'},{id:'guest',slot:2,ready:true,name:'guest'}]};
+  const net=fakeChannelClient({room}),events=[],channel=net.client.channel;
+  const s=new CoopSession(net.client,{id:'guest'},{start:()=>events.push('start'),state:v=>events.push(v.world),error:e=>events.push(e)});
+  const snapshot=seq=>net.channels.get('max-coop:room:state').receive({payload:{v:1,proto:2,sid:'host-session',seq,state:{world:seq}}});
+  net.client.channel=(name,options)=>{
+    const ch=channel(name,options);
+    if(name.endsWith(':guest'))snapshot(1);
+    return ch;
+  };
+  try{
+    await s.enter({global:true});
+    assert.deepEqual(events,['start']);
+    snapshot(2);
+    assert.deepEqual(events,['start',2]);
+  }finally{clearInterval(s.timer);await s.leave();}
+});
+
 test('a foreground poll adopts server host handoff and reauthorizes the state channel',async()=>{
   const {CoopSession}=await import('../coop-session.mjs');
   let room={id:'room',host:'old-host',state:'playing',members:[{id:'old-host',slot:1,ready:true,name:'old'},{id:'new-host',slot:2,ready:true,name:'new'}]};
