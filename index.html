@@ -5097,6 +5097,8 @@ function updateHands(dt, inp) {
   }
   if (move) { P.autoIdlePose=false;P.still = 0; P.lampBlock = false; P.st='free'; P.throwPose=0; }
   if(low||task||holdWater)P.autoIdlePose=false;
+  // A fresh Tend gets a waiting gardener up at once, as a jump does.
+  if(low&&!move&&!P.crouchGardenLatch&&['lampUp','lamp','lampDn','toSit','rest','unsit'].includes(P.st)){P.st='free';P.still=0;}
 
   switch (P.st) {
   case 'free':

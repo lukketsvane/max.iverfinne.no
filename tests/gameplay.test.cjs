@@ -89,3 +89,16 @@ test('cancellation clears queued actions and a fresh attempt starts with ready a
   g.P.dodgeCool = .6; g.bombCool = .3; g.requestDodge(1);
   g.resetRogueRun(); assert.equal(g.P.dodgeCool, 0); assert.equal(g.bombCool, 0); assert.equal(g.dodgeBuf, 0);
 });
+
+test('a gardener who sat down or lit the lantern still answers the first Tend', () => {
+  for (const st of ['lampUp', 'lamp', 'lampDn', 'toSit', 'rest', 'unsit']) for (const key of ['ArrowDown', ' ']) {
+    const h = loadGame({ __randomSeed: 1 }), g = h.game;
+    g.resetRogueRun('SIT', { classId: 'mech', difficulty: 'easy' }); Object.assign(g, { runActive: true, sheet2Ready: true, gardenSeeds: 0 });
+    for (let i = 0; i < 60; i++) h.tick(16);
+    const p = plot({ id: 5, x: g.P.x, growth: .3, moisture: .2 }); g.gardenPlots = [p]; g.floatKrek = [];
+    Object.assign(g.P, { y: g.surfaceY(g.P.x), st, autoIdlePose: true }); h.tick(16); const dry = p.moisture;
+    h.key('keydown', key); h.tick(16); h.key('keyup', key);
+    for (let i = 0; i < 90; i++) h.tick(16);
+    assert.ok(p.moisture > dry + .1, `${st}, ${JSON.stringify(key)}: ${dry} to ${p.moisture}`);
+  }
+});
