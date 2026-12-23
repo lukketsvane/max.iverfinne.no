@@ -43,7 +43,7 @@ function ratMove(k,speed,dt){
     if(k.ratGrounded){
       var platform=k.ratPlatform?window.MaxStageLayout.support(layout,k.ratPlatform,k.x):null;
       if(k.ratPlatform&&!platform){k.ratGrounded=false;k.ratPlatform='';}
-      else {var supportFloor=platform?platform.y:ratFloor(k.x,y0);if(activeTerrainLayout()&&supportFloor-y0>3)k.ratGrounded=false;else{k.y=supportFloor-RAT_FOOT;k.vy=0;}}
+      else {if(platform)k.ratPlatform=platform.id;var supportFloor=platform?platform.y:ratFloor(k.x,y0);if(activeTerrainLayout()&&supportFloor-y0>3)k.ratGrounded=false;else{k.y=supportFloor-RAT_FOOT;k.vy=0;}}
     }
     if(!k.ratGrounded){
       k.vy=Math.min(220,k.vy+430*step);

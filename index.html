@@ -1126,7 +1126,7 @@ function physics(dt, inp) {
   if(landing&&landing.y<g){g=landing.y;P.platform=landing.id;}
   else if(P.platform&&P.grounded){
     platform=window.MaxStageLayout.support(layout,P.platform,P.x);
-    if(platform)g=platform.y;
+    if(platform){g=platform.y;P.platform=platform.id;}
     else{P.platform=null;P.grounded=false;P.coyote=.1;}
   }
   var bloom=!P.grounded&&!P.platform&&P.vy>60&&P.y>=g&&!P.pounce&&!(heldDown||heldSpace||swipeDown)?window.MaxPlaces.bloomAt(layout,P.x,g):null;
@@ -1181,7 +1181,7 @@ function mycelProjectStep(before,proposed,context){
   var floor=scene.floorAt(after.x,after.y),support=rock&&rock.top&&window.MaxStageLayout.support(layout,rock.top,after.x),crossed=after.vy>=0?window.MaxStageLayout.landing(layout,before.x,before.y,after.x,after.y):null;
   if(support)floor=Math.min(floor,support.y);
   if(crossed&&crossed.y<floor){floor=crossed.y;after.platform=crossed.id;}
-  else if(after.platform&&after.grounded){platform=window.MaxStageLayout.support(layout,after.platform,after.x);if(platform)floor=platform.y;else{after.platform=null;after.grounded=false;after.coyote=.1;}}
+  else if(after.platform&&after.grounded){platform=window.MaxStageLayout.support(layout,after.platform,after.x);if(platform){floor=platform.y;after.platform=platform.id;}else{after.platform=null;after.grounded=false;after.coyote=.1;}}
   var spring=!after.grounded&&!after.platform&&after.vy>60&&after.y>=floor&&scene.canSpring&&scene.springAt?scene.springAt(after.x,floor):null;
   var impact=after.vy,landing=null;
   if(spring){after.y=floor;after.vy=-scene.springVelocity;after.grounded=false;after.platform=null;after.coyote=0;after.held=false;after.airJumpUsed=false;}

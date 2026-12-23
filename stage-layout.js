@@ -92,7 +92,12 @@
     return layout;
   }
   function inside(p, x, pad) { return x >= p.x - pad && x <= p.x + p.w + pad; }
-  function support(layout, id, x) { return layout.platforms.find(function (p) { return p.id === id && inside(p, x, FOOT); }) || null; }
+  // A painted floor may run on across a ledge that starts up to 6 px higher. In places such a ledge hangs over a doorway.
+  function support(layout, id, x) {
+    var from = layout.platforms.find(function (p) { return p.id === id; });
+    if (!from || inside(from, x, FOOT)) return from || null;
+    return layout.platforms.find(function (p) { return !p.solid && !p.place && p.y < from.y && from.y - p.y <= 6 && inside(p, x, FOOT); }) || null;
+  }
   function at(layout, x, y, tolerance) {
     var best = null, distance = tolerance == null ? 4 : tolerance;
     layout.platforms.forEach(function (p) { var d = Math.abs(p.y - y); if (d <= distance && inside(p, x, FOOT)) { best = p; distance = d; } });
@@ -115,7 +120,12 @@
       if (!p.solid || x1 + 4 <= p.x || x1 - 4 >= p.x + p.w || y1 <= p.y + 1 || y1 - 18 >= p.y + p.h) return;
       var r = hit || { x: x1, y: y1 };
       if (y0 - 18 >= p.y + p.h - 1e-6) { r.y = p.y + p.h + 18; r.ceil = true; }
-      else if (y0 >= p.y - 1e-6 && y0 - p.y <= 6 && y1 - p.y <= 7) { r.y = p.y; r.top = p.id; r.step = true; }
+      else if (y0 >= p.y - 1e-6 && y0 - p.y <= 6 && y1 - p.y <= 7) {
+        // Feet hold only within FOOT of an edge: walking in steps fully onto it, anything else slides off.
+        var held = Math.max(p.x - FOOT, Math.min(p.x + p.w + FOOT, x1));
+        if (held === x1 || (held - x1) * (x1 - x0) > 0) { r.x = held; r.y = p.y; r.top = p.id; r.step = true; }
+        else r.x = held < x1 ? p.x + p.w + 4 : p.x - 4;
+      }
       else if (x0 + 4 <= p.x + 1e-6) { r.x = p.x - 4; r.wall = true; }
       else if (x0 - 4 >= p.x + p.w - 1e-6) { r.x = p.x + p.w + 4; r.wall = true; }
       else if (y0 <= p.y + 1) { r.y = p.y; r.top = p.id; }
