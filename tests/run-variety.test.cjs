@@ -37,6 +37,28 @@ test('an armoured pest drops its front guard only while a hit from behind stagge
   assert.equal(hit(1), guarded);
 });
 
+test('puzzles, meetings, nests and the hidden glint stand on open, dry soil inside the garden', () => {
+  const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: 5 }), g = h.game, S = h.window.MaxStageLayout; g.resetRogueRun('test', { classId: 'mech' });
+  const wide = { lights: 26, plates: 40, bells: 30 };
+  for (let world = 1; world <= 20; world++) for (let seed = 1; seed <= 12; seed++) {
+    g.rogueRun.seed = seed; g.rogueRun.world = world; g.activeStageLayout = null; g.wonders.next = '';
+    g.wonders.seed = seed ^ 0x5bd1e995; g.secrets.seed = seed; g.rollSecrets(); g.rollWonders();
+    const L = g.stageLayout(), room = L.bounds, spots = [['glint', g.secrets.spotX]], drawn = L.spots && L.spots.puzzle, reach = wide[g.wonders.pz] || 0;
+    if (g.wonders.pz && g.wonders.pz !== 'perch' && !drawn) spots.push([g.wonders.pz, g.wonders.pzx], [g.wonders.pz, g.wonders.pzx - reach], [g.wonders.pz, g.wonders.pzx + reach]);
+    for (let n = 0; n < 2; n++) {
+      if (n || !g.wonders.en) g.rollMeeting();
+      assert.ok(Math.abs(g.wonders.enx - g.wonders.pzx) >= 60 || drawn, `garden ${world}, seed ${seed}: ${g.wonders.en} stands clear of the puzzle`);
+      assert.ok(Math.abs(g.wonders.enf - g.wonders.enx) >= 60, `garden ${world}, seed ${seed}: the way to the nest is worth walking`);
+      spots.push([g.wonders.en, g.wonders.enx], ['nest', g.wonders.enf]);
+    }
+    for (const [kind, x] of spots) {
+      const where = `garden ${world}, seed ${seed}: ${kind} at ${x}`, y = g.surfaceY(x);
+      if (room) assert.ok(x >= room.x0 + 12 && x <= room.x1 - 12, `${where} is outside the room`);
+      assert.ok(!S.solid(L, x, y, x, y), `${where} is in the rock`); assert.ok(!g.waterAt(x), `${where} is in the water`);
+    }
+  }
+});
+
 test('a pest that keeps its distance from a plant never settles inside the rock beside it', () => {
   for (const [stage, at] of [[2, 132], [6, 260], [16, -592]]) {
     const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: 42 }), g = h.game, S = h.window.MaxStageLayout;

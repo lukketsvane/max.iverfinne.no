@@ -27,7 +27,16 @@ function wonderPick(pool,salt,offset){
   var deck=pool.slice().sort(function(a,b){return secretHash(wonders.seed,salt+pool.indexOf(a))-secretHash(wonders.seed,salt+pool.indexOf(b));});
   return deck[((wonders.world-1)*2+(offset||0))%deck.length];
 }
-function wonderGround(n,spread){var w=worldLevel(),side=wonderRoll(n)<.5?-1:1;return Math.round(dryX(levelOriginX(w)+side*(50+wonderRoll(n+1)*(spread||150))));}
+// The nearest open, dry soil inside the garden. A puzzle with several parts needs room for all of them.
+function wonderSoil(x,reach){
+  var L=stageLayout();reach=reach||0;
+  function open(q){var y=surfaceY(q);return q===roomX(q)&&!waterAt(q)&&!window.MaxStageLayout.solid(L,q,y,q,y);}
+  for(var d=0;d<320;d+=4)for(var s=1;s>=-1;s-=2){var q=Math.round(x+s*d);if(open(q)&&open(q-reach)&&open(q+reach))return q;}
+  return Math.round(dryX(roomX(x)));
+}
+function wonderGround(n,spread,reach){var w=worldLevel(),side=wonderRoll(n)<.5?-1:1;return wonderSoil(levelOriginX(w)+side*(50+wonderRoll(n+1)*(spread||150)),reach);}
+// As far from the first spot as asked, on the wanted side if the garden has room there.
+function wonderAway(x,way){var q=wonderSoil(x+way);return Math.abs(q-x)<60?wonderSoil(x-way):q;}
 function wonderPerch(k){
   var l=typeof stageLayout==='function'?stageLayout():null,ps=l&&l.platforms?l.platforms.filter(function(p){return !p.place;}).sort(function(a,b){return a.y-b.y;}):[];
   var p=ps[Math.min(k,ps.length-1)];return p?{x:p.x+Math.floor(p.w/2),y:p.y}:null;
@@ -58,7 +67,7 @@ function rollWonders(){
   var L=stageLayout(),spot=levelSpots(L,'puzzle')[0],door=levelSpots(L,'door')[0];
   if(spot&&!boss&&(!wonders.pz||SPOT_UNFIT.indexOf(wonders.pz)>=0))wonders.pz=SPOT_PUZZLES[Math.floor(wonderRoll(3)*SPOT_PUZZLES.length)];
   var perch=wonderPerch(0);
-  wonders.pzx=wonderGround(4);wonders.pzy=surfaceY(wonders.pzx);
+  wonders.pzx=wonderGround(4,0,{lights:26,plates:40,bells:30}[wonders.pz]);wonders.pzy=surfaceY(wonders.pzx);
   if(wonders.pz==='perch'){if(perch){wonders.pzx=perch.x;wonders.pzy=perch.y;}else wonders.pz='dig';}
   if(spot&&wonders.pz){wonders.pzx=Math.round(spot.x);wonders.pzy=Math.round(spot.y);}
   wonders.pzo=Math.floor(wonderRoll(6)*6);wonders.pzq=['bomb','plant','still'][Math.floor(wonderRoll(7)*3)];
@@ -76,9 +85,9 @@ function rollWonders(){
 function rollMeeting(){
   var n=wonders.meets||0,salt=n*100;
   wonders.en=wonderPick(WONDER_MEETS,800,n);wonders.meets=n+1;wonders.ens=0;wonders.ent=0;wonders.end=0;wonderHold.en=0;
-  wonders.enx=wonderGround(10+salt,190);if(Math.abs(wonders.enx-wonders.pzx)<60)wonders.enx=Math.round(dryX(wonders.pzx+(wonders.enx<wonders.pzx?-70:70)));
+  wonders.enx=wonderGround(10+salt,190);if(Math.abs(wonders.enx-wonders.pzx)<60)wonders.enx=wonderAway(wonders.pzx,wonders.enx<wonders.pzx?-70:70);
   wonders.eny=surfaceY(wonders.enx);wonders.enh=wonders.enx;wonders.ena=wonders.t+12+Math.round(wonderRoll(11+salt)*18);
-  wonders.enf=Math.round(dryX(wonders.enx+(wonderRoll(12+salt)<.5?-1:1)*170));wonders.enq=['bomb','plant','still'][Math.floor(wonderRoll(13+salt)*3)];
+  wonders.enf=wonderAway(wonders.enx,wonderRoll(12+salt)<.5?-170:170);wonders.enq=['bomb','plant','still'][Math.floor(wonderRoll(13+salt)*3)];
   wonders.keeperRemaining=0;wonders.keeperTell=0;wonders.keeperKills=0;
 }
 function wonderGift(){
@@ -229,7 +238,7 @@ function updateMeeting(dt){
     if(wonders.enq==='plant'&&gardenPlots.some(function(p){return !p.dead&&Math.abs(p.x-x)<20&&p.age<wonders.t;}))meetDone(2,1);
     if(wonders.enq==='still'){wonderHold.en=wonderStill(x,wonders.eny,10)?(wonderHold.en||0)+dt:0;if(wonderHold.en>=4)meetDone(2,1);}
   }else if(e==='flock'){
-    for(var i=0;i<6;i++){var fx=dryX(P.x-90+i*36);spawnLooseSeeds(fx,surfaceY(fx)-60,1,true);}
+    for(var i=0;i<6;i++){var fx=dryX(roomX(P.x-90+i*36));spawnLooseSeeds(fx,surfaceY(fx)-60,1,true);}
     meetDone(0,0);
   }
 }

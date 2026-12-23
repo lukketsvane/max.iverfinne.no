@@ -28,7 +28,7 @@ function rollSecrets(){
   var w=worldLevel(),r=function(n){return secretHash(secrets.seed,w*64+n);};
   secrets.world=w;secrets.event=secretEventFor(secrets.seed,w);secrets.t=0;
   secrets.starAt=secrets.event==='meteors'||r(1)<.25?14+Math.round(r(2)*24):0;secrets.star=0;secrets.wished=0;
-  secrets.spotX=Math.round(dryX(levelOriginX(w)+(r(3)<.5?-1:1)*(70+r(4)*130)));secrets.spotFound=0;secretStill=0;
+  secrets.spotX=wonderSoil(levelOriginX(w)+(r(3)<.5?-1:1)*(70+r(4)*130));secrets.spotFound=0;secretStill=0;
   secrets.hogAt=r(5)<.5?18+Math.round(r(6)*30):0;secrets.hogId=0;secrets.hogX=0;secrets.hogT=0;secrets.hogOut=0;secrets.hogGift=0;
 }
 function secretEvent(){return secrets.world===worldLevel()?secrets.event:'';}
