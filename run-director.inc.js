@@ -33,6 +33,8 @@ function initBossEvent(){
 function interactBossEvent(){
   if(relicRunMode()||!bossEvent||bossEvent.stage!==worldLevel()||bossEvent.status!=='ready'||Math.abs(P.x-bossEvent.x)>16||Math.abs(P.y-bossEvent.y)>6||!P.grounded||P.wet||rogueRun.ended)return false;
   if(!guardianGardenPlant()){return false;}
+  // Until the last wave is over, a Tend that can care for a plant or sow a seed does so, also right at the shrine.
+  if((gardenWave<FINAL_WAVE||gardenRaidActive)&&(nearestGardenPlot(P.x,18)||gardenSeeds>0&&Math.abs(P.y-surfaceY(P.x))<=4))return false;
   if(coopGuest())return coopAction('encounter');
   if(runEncounters.some(function(e){return e.active&&!e.done;})){return true;}
   if(liveBoss())return true;
