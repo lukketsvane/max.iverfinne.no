@@ -21,7 +21,7 @@ require('node:vm').runInNewContext(readFileSync(join(root, 'master-map-data.js')
 const mapData = mapScope.window.MaxMasterMapData;
 if (!mapData || mapData.fileKey !== master.fileKey || mapData.masterNodeId !== master.masterNodeId || mapData.art !== map.exportPath || mapData.width !== map.width || mapData.height !== map.height) throw Error('MASTER game map metadata does not match its source receipt.');
 if (!existsSync(join(root, 'master-map.js'))) throw Error('MASTER game map runtime is missing.');
-const files = ['run-results.js', 'run-results.css', 'game-menu.css', 'companion.js', 'build-paths.js', 'max-classes.js', 'stage-layout.js', 'levels.js', 'high-tide-map.js', 'garden-places.js', 'tiles.js', 'review.html', 'crown-review.html', 'guardian-motion-review.html', 'playtest.html', 'night-relay-review.html', 'night-relay-playtest-pilot.js', 'high-tide-playtest-pilot.js', 'high-tide-playtest-routes.json'];
+const files = ['run-results.js', 'run-results.css', 'game-menu.css', 'companion.js', 'build-paths.js', 'max-classes.js', 'stage-layout.js', 'levels.js', 'levels-data.js', 'level-scenes-data.js', 'level-scenes.js', 'scene-levels-data.js', 'levels-v1/railway-ruins.js', 'high-tide-map.js', 'garden-places.js', 'campaign-architecture.js', 'stage-expeditions.js', 'guardian-sites.js', 'turtle-garden-data.js', 'turtle-garden-art-data.js', 'turtle-garden-art.js', 'tiles.js', 'review.html', 'crown-review.html', 'guardian-motion-review.html', 'playtest.html', 'night-relay-review.html', 'night-relay-playtest-pilot.js', 'high-tide-playtest-pilot.js', 'high-tide-playtest-routes.json'];
 const configFile = join(root, 'supabase', 'public-config.json');
 const savedConfig = existsSync(configFile) ? JSON.parse(readFileSync(configFile, 'utf8')) : {};
 const config = {
@@ -57,7 +57,7 @@ for (const file of [
 ]) copy(file);
 for (const file of ['boss.png', 'effects.png', 'chimera.png', 'atlas.json', 'README.md']) copy('assets/crown-ascendant-v1/' + file);
 for (const file of ['sprites.png', 'atlas.json', 'README.md']) copy('assets/tiara-head-v1/' + file);
-copy('assets/levels-v1/high-tide.png');
+for (const file of ['assets/levels-v1/high-tide.png', 'assets/levels-v1/railway-ruins.png', 'assets/levels-v1/seed-vault.png', 'assets/levels-v2']) copy(file);
 for (const file of ['props.png', 'props.json', 'landmarks.png', 'landmarks.json']) copy('assets/district-props-v1/' + file);
 copy('assets/enemies-v2/sprites.png');
 for (const [pack, ids, sheets] of [

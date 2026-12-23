@@ -121,7 +121,7 @@ test('a healthy host departure hint cannot kill a guest while SQL promotion is s
 test('legacy unqualified host end hints consult the server rather than ending an otherwise healthy admitted run',async()=>{
   const net=server(),{session:s,events}=await join(net,'guest');
   try{
-    s.receive('state',{v:1,proto:3,sid:'legacy-host-session',seq:1,end:true});await flush();assert.equal(s.closed,false);assert.equal(s.playing,true);assert.equal(net.calls.some(c=>c.action==='get'),true);assert.deepEqual(events.errors,[]);
+    s.receive('state',{v:1,proto:4,sid:'legacy-host-session',seq:1,end:true});await flush();assert.equal(s.closed,false);assert.equal(s.playing,true);assert.equal(net.calls.some(c=>c.action==='get'),true);assert.deepEqual(events.errors,[]);
   }finally{await s.leave();}
 });
 test('a genuine ended snapshot and host end packet still close guests and cannot reopen on resume',async()=>{
@@ -131,7 +131,7 @@ test('a genuine ended snapshot and host end packet still close guests and cannot
   const requests=net.calls.length;await guest.resume();await guest.poll(true);assert.equal(net.calls.length,requests);assert.equal(guest.channels.size,0);
 });
 test('an explicitly ended host closes a guest even if its final state transfer was lost',async()=>{
-  const net=server(),{session:s,events}=await join(net,'guest');s.receive('state',{v:1,proto:3,sid:'finished-host-session',seq:1,end:true,ended:true});await s.leaving;
+  const net=server(),{session:s,events}=await join(net,'guest');s.receive('state',{v:1,proto:4,sid:'finished-host-session',seq:1,end:true,ended:true});await s.leaving;
   assert.equal(s.closed,true);assert.equal(events.errors.length,1);assert.equal(s.channels.size,0);
 });
 test('a stale host stream requests bounded recovery and does not destroy a reserved membership on transport loss alone',async()=>{

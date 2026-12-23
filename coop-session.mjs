@@ -3,8 +3,8 @@ import { encodeFrame, CoopFrameReceiver, COOP_TRANSPORT_LIMITS } from './coop-tr
 
 const validLoadout = value => checkLoadout(value, HIDDEN_CLASS_IDS);
 
-// Choice forks must be consumed atomically by every potential host.
-const COOP_PROTOCOL = 3;
+// Every player must stand in the same garden map and follow the same light trail.
+const COOP_PROTOCOL = 4;
 const ROOM_RETRY_DELAYS = [1000, 2000, 4000, 8000, 10000];
 const transientRoomError = error => {
   const status = Number(error?.status), code = String(error?.code || '');

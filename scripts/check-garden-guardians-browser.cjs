@@ -22,26 +22,21 @@ async function checkNativeRoles(page,engineName,errors){
  await page.locator('iframe').screenshot({path:`guardian-browser-review/${engineName}-native-roles-phone.png`});
  assert.deepEqual(errors,[]);console.log(engineName,'all seven role bodies draw decoded original native sprites on phone OK');
 }
-async function checkMasterStages(page,engineName,errors){
+async function checkGardens(page,engineName,errors){
+ const maps=new Set();
  for(let stage=1;stage<=20;stage++){
   await page.goto(base+'/review.html?mode=layout'+stage+'&portrait=1');
   await page.waitForFunction(()=>document.querySelector('#status').dataset.guardian&&document.querySelector('iframe')?.contentWindow?.maxMasterMapObservation,{},{timeout:15000});
   const game=page.frames().find(f=>f!==page.mainFrame());
-  const observed=await game.evaluate(()=>window.maxMasterMapObservation()),layout=observed.layout;
-  assert.equal(observed.world,stage);assert.equal(layout.stage,stage);assert.equal(layout.master,true);
-  assert.equal(layout.source.fileKey,'TC0PHGMTCMR6im4hb3CSbF');assert.equal(layout.source.masterNodeId,'1433:22060');
-  assert.equal(layout.source.art,'assets/master-source-v1/map.png');
-  assert.deepEqual(layout.bounds,{x0:0,y0:0,x1:836,y1:561});
-  assert.deepEqual(layout.platforms,[{id:'master-ground',x:0,y:380,w:836,h:181,solid:true,art:true}]);
-  for(const key of ['routes','rewards','trials','bonuses','nodes','hazards','ladders','ponds'])assert.deepEqual(layout[key],[],key);
-  assert.deepEqual(layout.spots,{});assert.equal(layout.guardianSites,undefined);
-  for(const key of ['shrine','expedition','weather'])assert.equal(observed[key],null,key);
-  for(const key of ['encounters','loot','hazards','plants'])assert.equal(observed[key],0,key);
-  assert.ok(observed.seeds.every(seed=>seed.x>=0&&seed.x<=836&&!seed.guardianCache&&!seed.routeReward&&!seed.placeCache),'ordinary seeds stay within MASTER without retired campaign caches');
+  const observed=await game.evaluate(()=>window.maxMasterMapObservation()),layout=observed.layout,sites=layout.guardianSites;
+  assert.equal(observed.world,stage);assert.equal(layout.stage,stage);assert.ok(!layout.master,'garden '+stage+' has its own map');
+  assert.ok(layout.platforms.length>=15,'garden '+stage+' has ledges to climb');maps.add(JSON.stringify(layout.platforms.map(p=>[p.w,p.h])));
+  assert.equal(sites.length,3);assert.equal(new Set(sites.map(s=>s.id)).size,3);
+  assert.ok(sites.some(s=>s.id===observed.shrine.siteId&&s.x===observed.shrine.x&&s.y===observed.shrine.y),'garden '+stage+' keeps its guardian at one of its own courts');
   assert.deepEqual(errors,[]);
-  if(stage===1||stage===20)await page.locator('iframe').screenshot({path:`guardian-browser-review/${engineName}-master-${stage}-phone.png`});
+  await page.locator('iframe').screenshot({path:`guardian-browser-review/${engineName}-garden-${String(stage).padStart(2,'0')}-phone.png`});
  }
- console.log(engineName,'all twenty campaign stages use only the current empty MASTER geometry OK');
+ assert.equal(maps.size,20);console.log(engineName,'all twenty gardens open on their own map with ledges and a guardian court OK');
 }
 (async()=>{
  fs.mkdirSync('guardian-browser-review',{recursive:true});
@@ -55,8 +50,8 @@ async function checkMasterStages(page,engineName,errors){
    page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
    if(!process.argv.includes('--native-kits-only')){
    await checkNativeRoles(page,engineName,errors);
-   await checkMasterStages(page,engineName,errors);
-   if(process.argv.includes('--master-only'))continue;
+   await checkGardens(page,engineName,errors);
+   if(process.argv.includes('--gardens-only'))continue;
    for(let stage=1;stage<=20;stage++){
     await page.goto(base+'/review.html?mode='+(stage===20?'boss':'boss'+stage));
     if(stage===20)await page.waitForURL('**/crown-review.html?**');

@@ -282,13 +282,13 @@ test('ordinary six-hundred-plant sessions retain ten snapshots per second, and a
   } finally { await host.leave(); await guest.leave(); }
 });
 
-test('a guest refuses legacy hosts, including builds without atomic reward choices', async () => {
+test('a guest refuses legacy hosts, including builds without the garden maps', async () => {
   const { CoopSession } = await import('../coop-session.mjs');
-  for (const proto of [undefined, 1, 2]) {
+  for (const proto of [undefined, 1, 2, 3]) {
     const { host, guest, sent, received, errors } = sessions(CoopSession);
     try {
       host.tick({}, () => snapshot(1, 10).state); guest.receive('state', sent[0].payload);
-      assert.equal(sent[0].payload.proto, 3); assert.equal(received.length, 1);
+      assert.equal(sent[0].payload.proto, 4); assert.equal(received.length, 1);
       host.receive('guest', { v: 1, proto, seq: 1, sid: 'old-guest-build', actions: [] }); assert.equal(host.closed, false);
       guest.receive('state', { v: 1, proto, seq: 99, sid: 'old-host-build', state: snapshot(2, 10).state });
       assert.equal(received.length, 1); assert.deepEqual(errors, ['MAX was updated. Everyone in this garden needs to reload.']); assert.equal(guest.closed, true);

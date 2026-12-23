@@ -4,7 +4,7 @@ const { readFileSync, existsSync, readdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-test('the production build ships the current MASTER and exact native character assets without retired campaign maps', () => {
+test('the production build ships all twenty garden maps, the review MASTER and exact native character assets', () => {
   const root = join(__dirname, '..');
   execFileSync(process.execPath, ['scripts/build-static.cjs'], { cwd: root, stdio: 'pipe' });
   const pack = 'assets/characters-v2';
@@ -34,12 +34,16 @@ test('the production build ships the current MASTER and exact native character a
     }
   }
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
-  for (const retired of ['levels-data.js', 'scene-levels-data.js', 'level-scenes-data.js', 'level-scenes.js', 'turtle-garden-data.js', 'turtle-garden-art-data.js', 'turtle-garden-art.js', 'campaign-architecture.js', 'stage-expeditions.js', 'guardian-sites.js', 'levels-v1']) {
-    assert.equal(existsSync(join(root, 'dist', retired)), false, retired + ' is archived rather than published');
-    assert.ok(!scripts.some(script => script === retired || script.startsWith(retired + '/')), retired + ' is not imported');
+  const maps = ['levels-data.js', 'scene-levels-data.js', 'level-scenes-data.js', 'level-scenes.js', 'levels-v1/railway-ruins.js', 'turtle-garden-data.js', 'turtle-garden-art-data.js', 'turtle-garden-art.js', 'campaign-architecture.js', 'stage-expeditions.js', 'guardian-sites.js'];
+  for (const map of maps) {
+    assert.deepEqual(readFileSync(join(root, 'dist', map)), readFileSync(join(root, map)), map + ' ships byte-equal');
+    assert.ok(scripts.includes(map) || html.includes(`src='${map}'`), map + ' is imported');
   }
-  assert.equal(existsSync(join(root, 'dist/assets/levels-v2')), false);
-  assert.deepEqual(readdirSync(join(root, 'dist/assets/levels-v1')), ['high-tide.png']);
+  assert.deepEqual(readdirSync(join(root, 'dist/assets/levels-v1')).sort(), ['high-tide.png', 'railway-ruins.png', 'seed-vault.png']);
+  for (const map of maps) for (const [picture] of readFileSync(join(root, map), 'utf8').matchAll(/assets\/[\w./-]+\.png/g)) assert.ok(sprites[picture] || existsSync(join(root, 'dist', picture)), `${map} finds ${picture}`);
+  const rooms = readdirSync(join(root, 'assets/levels-v2')).filter(name => name.endsWith('.png'));
+  assert.equal(rooms.length, 24, 'twelve scene rooms ship a foreground and a backdrop each');
+  for (const room of rooms) assert.deepEqual(readFileSync(join(root, 'dist/assets/levels-v2', room)), readFileSync(join(root, 'assets/levels-v2', room)), room + ' ships byte-equal');
   for (const active of ['master-map-data.js', 'master-map.js', 'levels.js', 'stage-layout.js', 'high-tide-map.js', 'game-menu.js']) assert.ok(scripts.includes(active), active + ' is imported');
   for (const file of ['master-map-data.js', 'master-map.js', 'assets/master-source-v1/map.png', 'assets/levels-v1/high-tide.png']) assert.deepEqual(readFileSync(join(root, 'dist', file)), readFileSync(join(root, file)), file + ' ships byte-equal');
 });

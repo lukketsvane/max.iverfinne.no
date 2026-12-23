@@ -20,7 +20,7 @@
   const fixture=++serial,selectedClass=classes.value,selectedDifficulty=difficulty.value;
   [frame.width,frame.height]=sizes[viewport.value];status.textContent='Loading real Garden 20…';status.removeAttribute('data-state');
   document.querySelectorAll('#inputs [aria-pressed]').forEach(b=>b.setAttribute('aria-pressed','false'));
-  const setup='<script>(function(){const values=new Map([["max-fuglesprenger-rogue-intro-v6","1"]]);Object.defineProperty(window,"localStorage",{value:{getItem:key=>values.get(String(key))||null,setItem:(key,value)=>values.set(String(key),String(value)),removeItem:key=>values.delete(String(key)),clear:()=>values.clear()}});window.addEventListener("error",event=>parent.postMessage({type:"crown-error",serial:'+fixture+',message:event.message},'+JSON.stringify(origin)+'));})();<'+'/script>';
+  const setup='<script>window.MaxMasterRoom=true;(function(){const values=new Map([["max-fuglesprenger-rogue-intro-v6","1"]]);Object.defineProperty(window,"localStorage",{value:{getItem:key=>values.get(String(key))||null,setItem:(key,value)=>values.set(String(key),String(value)),removeItem:key=>values.delete(String(key)),clear:()=>values.clear()}});window.addEventListener("error",event=>parent.postMessage({type:"crown-error",serial:'+fixture+',message:event.message},'+JSON.stringify(origin)+'));})();<'+'/script>';
   const hook=`
     "MAX_REVIEW_FIXTURE_START";
     const reviewSerial=${fixture},reviewOrigin=${JSON.stringify(origin)};

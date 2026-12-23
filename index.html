@@ -8,8 +8,18 @@
 <script src="stage-layout.js"></script>
 <script src="tiles.js"></script>
 <script src="garden-places.js"></script>
+<script src="campaign-architecture.js"></script>
+<script src="stage-expeditions.js"></script>
+<script src="guardian-sites.js"></script>
+<script src="levels-v1/railway-ruins.js"></script>
+<script src="scene-levels-data.js"></script>
 <script src="high-tide-map.js"></script>
+<script src="levels-data.js"></script>
+<script src="turtle-garden-data.js"></script>
+<script src="turtle-garden-art.js"></script>
 <script src="levels.js"></script>
+<script src="level-scenes-data.js"></script>
+<script src="level-scenes.js"></script>
 <script src="master-map-data.js"></script>
 <script src="master-map.js"></script>
 <script src="native-art.js"></script>
@@ -301,10 +311,19 @@ function dryX(x) { var w = waterAt(x); return w ? w.cx + (x < w.cx ? -1 : 1) * (
 var activeStageLayout=null;
 var PICTURE_ART={};
 function masterMapFailure(message){var notice=document.createElement('p');notice.textContent=message;notice.setAttribute('role','alert');notice.style.cssText='color:#fff;padding:24px;font:16px system-ui';document.getElementById('stage').replaceChildren(notice);throw new Error(message);}
-function masterMapMode(){if(window.MaxLegacyMapFixtures||isolatedRelicMode())return false;if(!window.MaxMasterMapData||!window.MaxMasterMap)masterMapFailure('The required MASTER map source is unavailable. Reload the game.');return true;}
+// The flat Figma MASTER room is a neutral stage for combat reviews, which opt in.
+function masterMapMode(){if(!window.MaxMasterRoom||isolatedRelicMode())return false;if(!window.MaxMasterMapData||!window.MaxMasterMap)masterMapFailure('The required MASTER map source is unavailable. Reload the game.');return true;}
 function masterMapImage(){var src=window.MaxMasterMapData.art;return PICTURE_ART[src]||(PICTURE_ART[src]=loadImg(src));}
 function drawMasterMap(){ctx.fillStyle='#000';ctx.fillRect(0,0,IW,IH);var img=masterMapImage(),data=window.MaxMasterMapData;if(img.complete&&(!img.naturalWidth||img.naturalWidth!==data.width||img.naturalHeight!==data.height))masterMapFailure('The required MASTER map image is unavailable or invalid. Reload the game.');if(ready(img))ctx.drawImage(img,-camX,-camY);}
 function scenePicture(level){var d=window.MaxSceneLevels&&window.MaxSceneLevels.stages;return d&&d[level]||null;}
+// A garden's pictures are fetched one garden early, so nobody climbs into an empty room.
+function fetchGarden(level){
+  var d=scenePicture(level)||window.MaxPictureLevels&&window.MaxPictureLevels[level];
+  if(d)[d.art,d.backdrop&&d.backdrop.art].forEach(function(src){if(src&&!PICTURE_ART[src])PICTURE_ART[src]=loadImg(src);});
+  if(level===4&&!window.MaxTurtleArtData&&!PICTURE_ART.turtle){
+    PICTURE_ART.turtle=document.createElement('script');PICTURE_ART.turtle.src='turtle-garden-art-data.js';document.body.appendChild(PICTURE_ART.turtle);
+  }
+}
 function pictureLayout(level){
   var d=scenePicture(level)||window.MaxPictureLevels&&window.MaxPictureLevels[level];if(!d)return null;
   var o=levelOriginX(level),ax=Math.round(d.scene?o-d.entry.x:o+40),ay=Math.floor(terrainY(ax+d.entry.x))-d.entry.y,L={stage:level,seed:rogueRun.seed,origin:o,theme:'picture',kind:'picture',picture:d.id,ground:{x0:ax,x1:ax+d.w,y:ay+d.entry.y},platforms:[],routes:[],rewards:[],trials:[],bonuses:[],spots:{},nodes:[],hazards:[]};
@@ -343,7 +362,7 @@ function stageLayout(){
   }
   var level=worldLevel(),garden=window.MaxLevels.pick(level,rogueRun.seed),authoredWater=garden&&garden.ponds&&garden.ponds.length,authoredTerrain=garden&&garden.terrain&&garden.terrain.length,authoredScene=garden&&garden.masterSceneSourceKey;
   if(!activeStageLayout||activeStageLayout.stage!==level||activeStageLayout.seed!==rogueRun.seed||((authoredWater||activeStageLayout.ponds&&activeStageLayout.ponds.length)&&activeStageLayout.authoredPondSource!==garden)||((authoredTerrain||activeStageLayout.terrain&&activeStageLayout.terrain.length)&&activeStageLayout.authoredTerrainSource!==garden)||((authoredScene||activeStageLayout.masterSceneSourceKey)&&activeStageLayout.authoredSceneSource!==garden)){
-    activeStageLayout=null;
+    activeStageLayout=null;fetchGarden(level);fetchGarden(level+1);
     activeStageLayout=((level<=2||scenePicture(level))&&!(garden&&garden.replacePicture)&&pictureLayout(level))||(garden&&window.MaxLevels.build(garden,level,levelOriginX(level),surfaceY,waterAt,rogueRun.seed,{baseGround:baseSurfaceY,pondNear:naturalPondNear}))||window.MaxPlaces.furnish(window.MaxStageLayout.create(level,levelOriginX(level),surfaceY,waterAt,rogueRun.seed),surfaceY,waterAt);
     if(authoredWater)Object.defineProperty(activeStageLayout,'authoredPondSource',{value:garden});
     if(authoredTerrain)Object.defineProperty(activeStageLayout,'authoredTerrainSource',{value:garden});
@@ -474,7 +493,7 @@ var dodgeBuf = 0, dodgeDirection = 0;
 var touches = {}, moveId = null;
 var rattusHeldC=false,rattusHeldV=false;
 
-function takeExitPlant(){return masterMapMode()&&rogueRun.clearedWorld===worldLevel()&&!readInput().axis&&requestClimb(stalkAt(P.x,P.y-4,9),true);}
+function takeExitPlant(){return rogueRun.clearedWorld===worldLevel()&&!readInput().axis&&requestClimb(stalkAt(P.x,P.y-4,9),true);}
 function doJump(variable) {
   if(mechPlanted()||rattusPolicy().blockJump||cairnPolicy().blockJump||mycelPolicy().blockJump)return false;
   if(cairnPolicy().releaseOnJump)cairnReleaseBrace(true);
@@ -3997,7 +4016,7 @@ var PLANT_STEM=[
   ['#8f3634','#dc7470','#f29f9b'],['#740d1b','#d03946','#fc947c']
 ];
 var G_TOP=2.7, PLANT_MATURE_H=46;
-function plantTopH(){return masterMapMode()?128:Math.max(72,ANCHOR+10);}
+function plantTopH(){return 128;}
 function plantHeight(p){
   if(p.tideVine)return Math.max(0,Math.min(HIGH_TIDE.height,+p.tideHeight||0));
   var g=Math.max(0,p.growth),top=128;
@@ -4159,7 +4178,7 @@ function drawGardenPlots(t){
     if(p.guard>0){ctx.fillStyle='#8eb6b8';ctx.globalAlpha=Math.min(.8,p.guard*2);ctx.fillRect(sx-1,gy+2,3,1);ctx.globalAlpha=1;}
     if(p.dead){ctx.fillStyle='#51473a';ctx.fillRect(sx-1,gy-3,1,3);ctx.fillRect(sx,gy-2,2,1);continue;}
     ctx.globalAlpha=.42+.58*p.health;drawGrowingFigmaPlant(p,sx,gy,t);ctx.globalAlpha=1;
-    if(masterMapMode()&&(p.hit>0||p.health<.5)){
+    if(p.hit>0||p.health<.5){
       ctx.fillStyle='#172326';ctx.fillRect(sx-6,gy+4,13,3);
       ctx.fillStyle=p.health<.3?'#e58161':'#dfba73';ctx.fillRect(sx-5,gy+5,Math.ceil(11*p.health),1);
     }
@@ -6797,7 +6816,7 @@ function prepareNativeImage(image,name){
 async function prepareNativeArt(skin){
   if(!window.MaxNativeArt||typeof window.MaxNativeArt.ready!=='function')throw new Error('Game art is unavailable. Reload and try Play again.');
   var images=Object.keys(PEST_BIRDS).map(function(id){return [PEST_BIRDS[id].im,id];}).concat([[districtProps,'district props'],[districtLandmarks,'district landmarks']]);
-  if(!window.MaxLegacyMapFixtures)images.push([masterMapImage(),'MASTER map']);
+  if(window.MaxMasterRoom)images.push([masterMapImage(),'MASTER map']);
   var results=await Promise.allSettled([window.MaxNativeArt.ready(skin)].concat(images.map(function(pair){return prepareNativeImage(pair[0],pair[1]);})));
   var failures=results.map(function(result,i){return result.status==='rejected'?(i?images[i-1][1]:result.reason.message||'enemy atlases'):null;}).filter(Boolean);
   if(failures.length)throw new Error('Could not load garden art ('+failures.join(', ')+'). Try Play again.');
