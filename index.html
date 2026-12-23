@@ -1029,10 +1029,10 @@ function dodgeSweep(x0,y0,x1,y1){
 }
 
 var bloomT=0;
-function bloomSpring(q){
+function bloomSpring(q,dark,light){
   P.vy=-window.MaxPlaces.bloom.v;P.grounded=false;P.platform=null;P.coyote=0;P.held=false;P.airJumpUsed=false;P.land=0;
   q.hitAt=bloomT;setAnim('rise');puff(q.x,q.y,6,.45);
-  for(var f=0;f<5;f++)feathers.push({x:q.x+(f-2)*2,y:q.y-8,vx:(f-2)*14,vy:-20-f%2*12,c:f%2?'#72b6ff':'#d6eeff',life:.45,ph:f});
+  for(var f=0;f<5;f++)feathers.push({x:q.x+(f-2)*2,y:q.y-8,vx:(f-2)*14,vy:-20-f%2*12,c:f%2?dark||'#72b6ff':light||'#d6eeff',life:.45,ph:f});
   chime([392,587,784],.045,.045);
 }
 function updatePlayer(dt, inp) {
@@ -1125,6 +1125,7 @@ function physics(dt, inp) {
   if(P.pounce===1&&P.vy>=0)pounceDive();
   if(P.pounce===2&&Math.random()<dt*40)parts.push({x:P.x+(Math.random()-.5)*6,y:P.y-6-Math.random()*8,vx:(Math.random()-.5)*10,vy:-10-Math.random()*10,l:.4,m:.4,c:'96,128,78'});
   if (P.st === 'float' && P.vy > 30) P.vy = 30;
+  if (P.vy > 45 && lightsCarry()) P.vy = 45;
   if(motion){if(motion.overrideX)P.vx=motion.vx;if(motion.overrideY)P.vy=motion.vy;}
   var motionDistance=motion&&(motion.kind==='grapple'||motion.kind==='driving')?Math.min(Number.isFinite(motion.maxDistance)?Math.max(0,motion.maxDistance):Infinity,Number.isFinite(motion.remainingPath)?Math.max(0,motion.remainingPath):Infinity):Infinity;
   var movingDistance=Math.hypot(P.vx*dt,P.vy*dt);if(movingDistance>motionDistance&&movingDistance>0){P.vx*=motionDistance/movingDistance;P.vy*=motionDistance/movingDistance;}
@@ -1135,7 +1136,7 @@ function physics(dt, inp) {
   if(layout.hazards&&layout.hazards.length)pictureLava();
   if(rock){P.x=rock.x;P.y=rock.y;if(rock.wall)P.vx=0;if(rock.ceil&&P.vy<0)P.vy=0;if(P.vy>=0&&rock.top&&(runner||rock.step))P.platform=rock.top;}
 
-  var g = highTideMode()?rogueRun.survival.base+110:window.MaxLevels.floorAt(activeTerrainLayout(),P.x,P.y,surfaceY),landing=P.vy>=0?window.MaxStageLayout.landing(layout,oldX,oldY,P.x,P.y):null;
+  var g = highTideMode()?rogueRun.survival.base+110:window.MaxLevels.floorAt(activeTerrainLayout(),P.x,P.y,surfaceY),landing=P.vy>=0&&!lightsCarry()?window.MaxStageLayout.landing(layout,oldX,oldY,P.x,P.y):null;
   if(P.vy>=0&&rock&&rock.top&&(runner||rock.step)){var rockSupport=window.MaxStageLayout.support(layout,rock.top,P.x);if(rockSupport)g=Math.min(g,rockSupport.y);}
   if(landing&&landing.y<g){g=landing.y;P.platform=landing.id;}
   else if(P.platform&&P.grounded){
@@ -1154,7 +1155,7 @@ function physics(dt, inp) {
       P.land = imp > 160 ? 0.30 : 0.15;
       setAnim('land'); var wl = waterAt(P.x); if (wl&&g>wl.level+1) ripple(P.x, wl.level, 'splash'); else puff(P.x, g, imp > 160 ? 9 : 4, 0.5);
     }
-    P.grounded = true; P.rewardJump=false; P.airJumpUsed=false; P.y = g; P.vy = 0; P.coyote = 0.1;
+    P.grounded = true; P.rewardJump=false; P.airJumpUsed=false; P.carried=false; P.y = g; P.vy = 0; P.coyote = 0.1;
     if(!runner){if(slam)landPounce();else if(P.pounce)P.pounce=0;}
   } else if (P.grounded) {
     P.grounded = false; P.coyote = 0.1;P.platform=null;
@@ -1277,7 +1278,7 @@ function animate(dt) {
   else if((ownClass().id==='polge'||ownClass().id==='mech')&&P.skillPose>0&&sheet2Ready){setAnim(P.skillAnim);P.idleT=0;P.fidget=null;}
   else if (!P.grounded) {
     P.idleT = 0; P.fidget = null; P.land = 0;
-    setAnim(P.vy < -18 ? 'rise' : 'fall');
+    setAnim(P.vy < -18 ? 'rise' : lightsCarry() ? 'hang' : 'fall');
   } else if (P.tun > 0 && sheet2Ready) {
     if (P.anim !== 'crouch' || P.done) setAnim('squat');
     P.land = 0; P.idleT = 0; P.fidget = null;
@@ -5902,9 +5903,13 @@ function listenRun(){
   now.light=rogueRun.firefly?Object.assign({},rogueRun.firefly):null;now.ward=rogueRun.fireflyWard;
   heard=now;
   if(!b||b.run!==now.run||b.seed!==now.seed||b.world!==now.world||Math.abs(now.t-b.t)>1)return;
+  function burst(q){for(var i=0;i<10;i++)parts.push({x:q.x,y:q.y,vx:Math.cos(i*.628)*36,vy:Math.sin(i*.628)*26-12,l:.48,m:.48,c:i%2?'244,217,126':'163,212,165'});}
   if(b.light&&(now.ward||now.light&&now.light.step>b.light.step)){
-    chime(now.ward?[988,1175,1568]:[now.light.step===1?659:784],.07,.035);
-    for(var i=0;i<10;i++)parts.push({x:b.light.x,y:b.light.y,vx:Math.cos(i*.628)*36,vy:Math.sin(i*.628)*26-12,l:.48,m:.48,c:i%2?'244,217,126':'163,212,165'});
+    chime(now.ward?[988,1175,1568]:[now.light.step===1?659:784],.07,.035);burst(b.light);
+  }
+  if(b.light&&now.light&&(now.light.got|0)>(b.light.got|0)){
+    chime([[784,880,988,1175,1319,1568][Math.min(6,sparksCaught(now.light))-1]],.07,.035);
+    lightSparks(now.light).forEach(function(q){if(now.light.got&~b.light.got&q.bit)burst(q);});
   }
   if(now.ward&&!b.ward)pickupNotice={text:'Garden shield',count:3,life:1.7};
   if(b.ward&&!now.ward)pickupNotice={text:'Blocked',count:0,life:1};

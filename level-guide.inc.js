@@ -201,7 +201,7 @@ function guideWay(x,y){
 // One arrow: on the next step of the way, or at the edge of the screen it lies beyond. Anything alive is pointed at directly.
 function guideArrow(q,top){
   if(!q.target)return null;
-  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'?null:guideWay(x,y),step=way&&way.first,dir='down',sx,sy;
+  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'||q.id==='firefly'&&lightsCarry()?null:guideWay(x,y),step=way&&way.first,dir='down',sx,sy;
   function seen(){sx=Math.round(x-camX);sy=Math.round(y-camY);return sx>=7&&sx<=IW-7&&sy>=top&&sy<=IH-20;}
   if(seen()&&(!step||q.id!=='plant'&&q.id!=='summon')){
     // The shrine marks itself only up close; seen from further away it could be any altar.

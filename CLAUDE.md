@@ -672,6 +672,9 @@ Waves, gifts and lights:
 - `fireflyTrail()` lays the chase over ledges and ladders (`docs/design/light-trails.md`)
   and is computed again from seed, garden, wave and plant, never stored. The next
   wave, patrols and a roaming guardian wait during a chase.
+- The highest light throws its gardener up (`liftByLights`) and `P.carried` lets the
+  lights carry them until they land: sinking slowly and through ledges, unless down
+  is held (`lightsCarry`). `lightSparks()` hangs sparks along the way home.
 - Patrols stop after the last wave and once the guardian has fallen. The roaming
   guardian's clock also stands still in waves and in the guardian fight, and starts
   afresh at the victory, so a won garden leaves one full interval for the climb.

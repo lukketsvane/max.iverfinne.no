@@ -105,6 +105,95 @@ test('a teammate sees the same lights and finishes the climb after the host leav
   assert.equal(guest.rogueRun.fireflyWard, 1);
 });
 
+// At the highest light of a trail, one frame after it was caught.
+function catchTop(room, stage, wave, home) {
+  const { g } = room, trail = startTrail(room, stage, wave, home), top = trail.at(-2), f = g.rogueRun.firefly;
+  Object.assign(f, { step: trail.length - 2, x: top.x, y: top.y }); g.updateFirefly(0);
+  Object.assign(g.P, { x: top.x, y: top.y + 12, vy: -40, grounded: false, platform: null, coyote: 0 });
+  g.updateFirefly(dt); g.updateFirefly(dt);
+  return { top, soil: g.surfaceY(home) };
+}
+function fly({ h, g }, goal, seconds = 12) {
+  const P = g.P, seen = { sink: 0, high: P.y, time: 0 };
+  do {
+    const dx = goal() - P.x, axis = Math.abs(dx) < 3 ? 0 : Math.sign(dx);
+    h.advance(dt * 1000); g.updatePlayer(dt, { axis, top: 88 }); g.updateFirefly(dt);
+    seen.sink = Math.max(seen.sink, P.vy); seen.high = Math.min(seen.high, P.y); seen.time += dt;
+  } while (!P.grounded && seen.time < seconds);
+  return seen;
+}
+
+test('the highest light throws its gardener up, and the lights carry them home through the ledges', () => {
+  let flights = 0, home = 0;
+  for (const stage of GARDENS) {
+    const room = enter(stage), { g } = room, P = g.P;
+    for (const at of plantSpots(room, stage, 168)) {
+      const { top, soil } = catchTop(room, stage, 3, at), flight = fly(room, () => at);
+      flights++; if (!g.rogueRun.firefly && g.rogueRun.fireflyWard) home++;
+      assert.ok(flight.sink <= 45.01 || !g.rogueRun.firefly, `garden ${stage}: sinks slowly until the light is home`);
+      if (soil - top.y > 60) assert.ok(flight.time > 1.5, `garden ${stage} ${Math.round(at)}: a real flight, ${flight.time.toFixed(1)} s`);
+      assert.ok(!P.carried, 'and only one');
+    }
+  }
+  assert.ok(home / flights > .9, `steering home is enough: ${home} of ${flights}`);
+});
+
+test('holding down lets go of the lights', () => {
+  const stage = 10, room = enter(stage), { g, L } = room, P = g.P;
+  // Where a ladder starts under the light, holding down would take that instead.
+  const at = plantSpots(room, stage, 72).find(x => { const top = startTrail(room, stage, 3, x).at(-2); return g.surfaceY(x) - top.y > 100 && !L.ladders.some(q => Math.abs(q.x - top.x) < 16); });
+  const { soil } = catchTop(room, stage, 3, at);
+  g.heldDown = true;
+  const drop = fly(room, () => P.x);
+  assert.ok(drop.sink > 100 && P.platform && P.y < soil - 60, 'falls back onto a ledge under the light');
+  g.heldDown = false;
+  Object.assign(P, { y: P.y - 60, vy: 0, grounded: false, platform: null });
+  assert.ok(fly(room, () => P.x).sink > 100, 'after landing a fall is a fall again');
+});
+
+test('sparks on the way home reward steering and make the plant grow', () => {
+  const caught = f => { let n = 0; for (let b = f.got | 0; b; b &= b - 1) n++; return n; };
+  let offered = 0, straight = 0, steered = 0;
+  for (const stage of GARDENS) {
+    const room = enter(stage), { g } = room, P = g.P;
+    for (const at of plantSpots(room, stage, 168)) for (const steer of [false, true]) {
+      catchTop(room, stage, 2, at);
+      const f = g.rogueRun.firefly, sparks = g.lightSparks(f), plant = { id: 1, x: at, kind: 3, seed: 5, growth: .5, health: .7, moisture: .5, age: 0, dead: 0, hit: 0, pulse: 0 };
+      for (const q of sparks) assert.ok(q.y < f.y && q.y > f.ny - 52 && Math.abs(q.x - f.home) < 330, `garden ${stage}: along the way`);
+      g.gardenPlots.push(plant);
+      fly(room, () => (steer && sparks.find(q => !(f.got & q.bit) && q.y > P.y - 20) || { x: at }).x);
+      if (steer) { offered += sparks.length; steered += caught(f); } else straight += caught(f);
+      if (!g.rogueRun.firefly) assert.ok(Math.abs(plant.growth - .5 - .08 * caught(f)) < 1e-9, 'every spark is worth the same');
+    }
+  }
+  assert.ok(steered / offered > .85, `a steady hand catches them: ${steered} of ${offered}`);
+  assert.ok(straight / offered < .5, `flying straight does not: ${straight} of ${offered}`);
+});
+
+test('whoever caught the highest light brings it home, a teammate only once they are gone', () => {
+  const { ids, room, host, guest, sync } = pair(3), dry = { g: host, L: host.stageLayout(), S: enter(3).S };
+  const home = plantSpots(dry, 3, 72).find(x => host.surfaceY(x) - startTrail(dry, 3, 2, x).at(-2).y > 80);
+  const trail = startTrail(dry, 3, 2, home), top = trail.at(-2), at = q => ({ x: q.x, y: q.y + 12, vx: 0, vy: 0, grounded: false, st: 'free', wet: false, platform: null });
+  Object.assign(host.rogueRun.firefly, { step: trail.length - 2, x: top.x, y: top.y });
+  Object.assign(host.P, at(top)); sync(); Object.assign(guest.P, at(top));
+  guest.updateFirefly(dt); host.updateFirefly(dt); sync(); guest.updateFirefly(dt); host.updateFirefly(dt);
+  assert.ok(host.P.carried && host.P.vy < -200);
+  assert.ok(guest.P.carried && guest.P.vy < -200, 'a guest beside the light flies as well');
+  guest.P.carried = false; Object.assign(guest.P, at({ x: home, y: 0 }));
+  guest.rogueRun.firefly.step--; Object.assign(guest.rogueRun.firefly, top); guest.updateFirefly(dt); sync(); Object.assign(guest.P, at({ x: home, y: 0 })); guest.updateFirefly(dt);
+  assert.ok(!guest.P.carried && !guest.P.vy, 'one far from it does not');
+  assert.equal(host.rogueRun.firefly.by, 1);
+  assert.equal(JSON.stringify(guest.lightSparks(guest.rogueRun.firefly)), JSON.stringify(host.lightSparks(host.rogueRun.firefly)));
+  Object.assign(guest.P, at(trail.at(-1)));
+  host.coopInput(ids[1], { avatar: JSON.parse(JSON.stringify(guest.coopAvatar())), actions: [] });
+  Object.assign(host.coop.members[ids[1]].avatar, { x: home, y: trail.at(-1).y + 12 });
+  host.updateFirefly(dt);
+  assert.ok(host.rogueRun.firefly, 'waiting at the plant is not enough');
+  sync(); guest.coopRoster({ ...room, host: ids[1], members: [room.members[1]] });
+  Object.assign(guest.P, at(trail.at(-1))); guest.updateFirefly(dt);
+  assert.ok(!guest.rogueRun.firefly && guest.rogueRun.fireflyWard === 1, 'the one who is left finishes it');
+});
+
 test('a guest ignores a damaged chase', () => {
   const { host, guest, sync } = pair(6), home = host.levelOriginX(6);
   startTrail({ g: host }, 6, 2, home);

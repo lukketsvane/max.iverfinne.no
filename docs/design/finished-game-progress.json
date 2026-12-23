@@ -37,7 +37,7 @@
     "scope": "Twenty different garden maps, October shrines with December's gifts and chase, lights over ledges and ladders, a guide along reachable floors, three-act guardians, a quiet garden after the last wave, painted stairs that carry the feet, and pictures that are asked for again.",
     "evidence": [
       "tests/whole-run.test.cjs: one run through all twenty gardens, from the first seed to the Crown",
-      "tests/light-trail.test.cjs: real trails walked with real keys in every garden by the slowest gardener; a wider sweep walked 2,700 trails",
+      "tests/light-trail.test.cjs: real trails walked with real keys in every garden by the slowest gardener, and the flight home from the highest light with its sparks; a wider sweep walked 3,921 trails",
       "tests/guide-route.test.cjs and tests/level-guide.test.cjs: a gardener who follows only the arrow reaches the shrine",
       "tests/floor-steps.test.cjs and tests/scene-levels.test.cjs: painted stairs, rubble stairs, jumps against blocks and falls after a hit",
       "tests/guardian-acts.test.cjs: three acts, openings, strikes led off the plant and the limit per hit",

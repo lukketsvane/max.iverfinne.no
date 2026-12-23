@@ -29,19 +29,20 @@ function startTrail({ g }, stage, wave, home) {
   return g.fireflyTrail(g.rogueRun.firefly);
 }
 
-// Walks the trail with ordinary movement only: once heading straight back, and if that fails, stepping down first.
+// Walks the trail with ordinary movement only. The lights carry the gardener home; where rock is in the way, holding
+// down lets go of them and the walk goes straight back or steps down first.
 // Returns how much of each light's time was left, or where it stopped.
-function walkTrail(room, stage, wave, home) {
+function walkTrail(room, stage, wave, home, ways = ['sail', 'back', 'down']) {
   let result;
-  for (const stepDown of [false, true]) {
-    result = follow(room, startTrail(room, stage, wave, home), stepDown);
-    result.home = !room.g.rogueRun.firefly && room.g.rogueRun.fireflyWard === 1;
+  for (const way of ways) {
+    result = follow(room, startTrail(room, stage, wave, home), way);
+    result.home = !room.g.rogueRun.firefly && room.g.rogueRun.fireflyWard === 1; result.way = way;
     if (result.home) break;
   }
   return result;
 }
 
-function follow({ h, g, L, S }, trail, stepDown) {
+function follow({ h, g, L, S }, trail, way) {
   const last = trail.length - 1, stands = trail.map((q, i) => ({ x: q.x, y: q.y + (i === last - 1 && last ? 36 : 14) })), P = g.P, spare = [];
   const floorHere = () => { const ledge = S.at(L, P.x, P.y, 1); return g.walkFloor(P.x, ledge ? ledge.y : g.bodyFloorY(P.x, P.y), 200); };
   const ladders = [], launched = [];
@@ -50,7 +51,7 @@ function follow({ h, g, L, S }, trail, stepDown) {
   const frame = (axis, up = 0) => {
     h.advance(dt * 1000); total += dt;
     const before = g.rogueRun.firefly && { ...g.rogueRun.firefly };
-    g.heldUp = up < 0; g.heldDown = up > 0; g.heldL = axis < 0; g.heldR = axis > 0;
+    g.heldUp = up < 0; g.heldDown = up > 0 || !up && way !== 'sail' && !P.grounded && done(last - 1); g.heldL = axis < 0; g.heldR = axis > 0;
     g.updatePlayer(dt, { axis, top: 48 });
     g.updateFirefly(dt);
     if (before && (!g.rogueRun.firefly || g.rogueRun.firefly.step !== before.step)) spare.push(+(before.left / before.limit).toFixed(2));
@@ -74,10 +75,12 @@ function follow({ h, g, L, S }, trail, stepDown) {
       if (!points.length && ledge) return { at: i, spare, total, why: 'no launch' };
       if (ledge) {
         const launch = points.reduce((a, b) => gap(b) - gap(a) < -.01 || Math.abs(gap(b) - gap(a)) < .01 && Math.abs(b.x - P.x) < Math.abs(a.x - P.x) ? b : a);
-        for (let n = 0; n < 4 && !(P.grounded && Math.abs(P.y - to.y) < 7); n++) {
+        // The highest light throws whoever jumps through it, so there is no landing to wait for.
+        const thrown = () => i === last - 1 && done(i);
+        for (let n = 0; n < 4 && !thrown() && !(P.grounded && Math.abs(P.y - to.y) < 7); n++) {
           if (!walkTo(launch.x)) break;
           launched[i] = P.y; jump(toward(to.x));
-          until(() => P.grounded, () => frame(Math.abs(P.x - to.x) > Math.min(6, ledge.w / 3) ? toward(to.x) : 0), 3);
+          until(() => thrown() || P.grounded, () => frame(Math.abs(P.x - to.x) > Math.min(6, ledge.w / 3) ? toward(to.x) : 0), 3);
         }
         if (!done(i) && !(P.grounded && Math.abs(P.y - to.y) < 7)) return { at: i, spare, total, why: 'missed hop' };
       }
@@ -85,6 +88,14 @@ function follow({ h, g, L, S }, trail, stepDown) {
     if (!done(i) && !walkTo(to.x, () => done(i) || P.grounded && Math.abs(P.x - to.x) < 2)) return { at: i, spare, total, why: 'walk' };
     for (let n = 0; n < 3 && !done(i); n++) { jump(0); until(() => done(i) || P.grounded, () => frame(toward(to.x)), 2); }
     if (!done(i)) return { at: i, spare, total, why: 'light' };
+  }
+  if (way === 'sail') {
+    for (let n = 0; n < 8 && !done(last); n++) {
+      const x = stands[last].x + [0, 5, -5][n % 3];
+      walkTo(x, () => done(last) || P.grounded && Math.abs(P.x - x) < 2, 12);
+      if (!done(last)) { jump(0); until(() => done(last) || P.grounded, () => frame(toward(x)), 8); }
+    }
+    return { at: last, spare, total, why: done(last) ? '' : 'sail home' };
   }
   // Step off an end of any ledge that is above the next stand: the nearer open one first, then the other.
   const descend = y => { for (let n = 0; n < 6 && !done(last) && P.y < y - 4; n++) {
@@ -98,7 +109,7 @@ function follow({ h, g, L, S }, trail, stepDown) {
     descend(stands[i].y);
     const down = i ? stands[i - 1] : stands[last];
     if (ladders[i] && !ride(ladders[i], 1)) return { at: last, spare, total, why: 'ladder home' };
-    if (stepDown && launched[i] !== undefined) { descend(launched[i]); if (homeFloor()) break; }
+    if (way === 'down' && launched[i] !== undefined) { descend(launched[i]); if (homeFloor()) break; }
     if (!walkTo(down.x, () => done(last) || P.grounded && Math.abs(P.x - down.x) < 2)) return { at: last, spare, total, why: 'way home' };
   }
   if (!done(last) && !homeFloor()) descend(stands[last].y);
