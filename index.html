@@ -6835,7 +6835,7 @@ function prepareNativeImage(image,name){
 async function prepareNativeArt(skin){
   if(!window.MaxNativeArt||typeof window.MaxNativeArt.ready!=='function')throw new Error('Game art is unavailable. Reload and try Play again.');
   // Without its map a garden would silently be another one than the host's.
-  if(['MaxPictureLevels','MaxSceneLevels','MaxLevelData','MaxTurtleGarden','MaxLevels','MaxPlaces','MaxExpeditions','MaxGuardianSites'].some(function(id){return !window[id];}))throw new Error('Some gardens did not load. Reload and try Play again.');
+  if(['MaxStageLayout','MaxPictureLevels','MaxSceneLevels','MaxLevelData','MaxTurtleGarden','MaxLevels','MaxPlaces','MaxExpeditions','MaxGuardianSites'].some(function(id){return !window[id];}))throw new Error('Some gardens did not load. Reload and try Play again.');
   var images=Object.keys(PEST_BIRDS).map(function(id){return [PEST_BIRDS[id].im,id];}).concat([[districtProps,'district props'],[districtLandmarks,'district landmarks']]);
   if(window.MaxMasterRoom)images.push([masterMapImage(),'MASTER map']);
   var results=await Promise.allSettled([window.MaxNativeArt.ready(skin)].concat(images.map(function(pair){return prepareNativeImage(pair[0],pair[1]);})));

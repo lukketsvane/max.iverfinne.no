@@ -90,7 +90,8 @@ test('a chase says follow until the high light is near, and a gift left behind d
   g.gardenWave = 1; g.gardenRaidT = 16; g.tSec = 0; g.IW = 130; P.x = 0;
   g.gardenPlots = [plot({ x: 0, growth: .5, moisture: .9 })];
   const f = g.rogueRun.firefly = { step: 0, count: 2, left: 5, limit: 5, x: 140, y: -60, nx: 0, ny: -14 };
-  assert.match(g.levelGuideObjective().text, /^FOLLOW THE LIGHT +1\/2$/);
+  assert.equal(g.levelGuideObjective().text, 'LIGHTS FOR A SHIELD', 'first it says what they are for');
+  f.left = 3; assert.match(g.levelGuideObjective().text, /^FOLLOW THE LIGHT +1\/2$/);
   f.x = 10; assert.match(g.levelGuideObjective().text, /^FOLLOW THE LIGHT/, 'no jump from here reaches a light that high above');
   f.y = P.y - 36; assert.match(g.levelGuideObjective().text, /^JUMP FOR IT/);
   f.step = 1; f.x = 90; assert.match(g.levelGuideObjective().text, /^BRING IT HOME/);

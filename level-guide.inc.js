@@ -89,7 +89,7 @@ function gardenObjective(){
   var time=Math.ceil(gardenRaidT);
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
   var f=rogueRun.firefly;
-  if(f)return {id:'firefly',text:(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2&&Math.abs(f.x-P.x)<24&&P.y-f.y<50?'JUMP FOR IT':'FOLLOW THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
+  if(f)return {id:'firefly',text:!f.step&&f.limit-f.left<2?'LIGHTS FOR A SHIELD':(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2&&Math.abs(f.x-P.x)<24&&P.y-f.y<50?'JUMP FOR IT':'FOLLOW THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
   var choice=rewardGuideObjective();
   if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
   if(last)return shrineObjective(control);
@@ -239,10 +239,6 @@ function drawLevelGuide(boonCount){
   var q=levelGuideObjective();if(!q||warp)return;
   growGuideMap();
   var rows=Math.ceil(boonCount/8),top=safeTopArt()+15+Math.max(0,rows-1)*11;
-  if(q.id==='summon'&&stageLayout().master&&Math.floor(tSec)%6<2){
-    var prize=runLoot.find(function(item){return !item.choiceGroup&&(!item.owner||coop&&item.owner===coop.me)&&offersFireflies(item);});
-    if(prize)q={id:'prize',text:'3 LIGHTS FOR A SHIELD',target:prize,ink:'#f5d25a'};
-  }
   drawGuideTarget(q,top);
   if(rogueRun.choice||kitTouch&&kitTouch.kit||climb&&climb.exit||P.st==='float'||seedDown()||seedReviveNearby())return;
   if(q.id==='choice'){
@@ -260,7 +256,7 @@ function drawLevelGuide(boonCount){
   }
   if(q.id==='exit')text=exitStalk()&&stalkInReach(exitStalk())?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text='NEXT WAVE IN '+Math.ceil(gardenRaidT);
-  if((q.id==='seed'||q.id==='prize'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
+  if((q.id==='seed'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
   var bounds=drawGuideLabel(text,IW/2,top+2,q.ink);
   if(worldBanner>0&&secretWord())drawGuideLabel(secretWord(),IW/2,bounds.y+bounds.h+5);
   if(q.id==='calling'||q.id==='firefly'){

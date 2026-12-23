@@ -57,6 +57,8 @@ test('until the picture is there its floors, ladders and ground are drawn plain,
     Object.assign(L.art.img, { complete: true, naturalWidth: L.art.w }); drawn.length = 0; g.drawPlatforms(0);
     assert.ok(!drawn.some(soil));
     for (const p of ledges) assert.ok(!drawn.some(q => q[0] === p.x - L.art.x && q[1] === p.y - L.art.y && q[2] === p.w), `garden ${stage}: ledge ${p.id} is in the picture`);
+    const rungs = q => drawn.filter(r => r[2] > 10 && Math.abs(r[0] - (q.x - L.art.x)) <= 8 && r[1] >= q.top - L.art.y && r[1] < q.bottom - L.art.y).length;
+    if (stage === 2) assert.ok(rungs(L.ladders.find(q => q.x === L.art.x + 648)) > 5, 'the picture shows an empty lift shaft, so its ladder is drawn');
   }
 });
 
@@ -64,7 +66,7 @@ test('Play says so when a garden map did not arrive, instead of growing another 
   const h = loadGame({ __pictures: true, __scenes: true }), said = /Some gardens did not load\. Reload/;
   h.window.MaxNativeArt = { ready: async () => { throw new Error('checked later'); } };
   await assert.rejects(h.game.prepareNativeArt('tide'), error => !said.test(error.message));
-  for (const id of ['MaxPictureLevels', 'MaxSceneLevels', 'MaxLevelData', 'MaxTurtleGarden', 'MaxLevels', 'MaxPlaces', 'MaxExpeditions', 'MaxGuardianSites']) {
+  for (const id of ['MaxStageLayout', 'MaxPictureLevels', 'MaxSceneLevels', 'MaxLevelData', 'MaxTurtleGarden', 'MaxLevels', 'MaxPlaces', 'MaxExpeditions', 'MaxGuardianSites']) {
     const kept = h.window[id]; h.window[id] = null;
     await assert.rejects(h.game.prepareNativeArt('tide'), said, id); h.window[id] = kept;
   }
