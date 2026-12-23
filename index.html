@@ -319,10 +319,17 @@ function scenePicture(level){var d=window.MaxSceneLevels&&window.MaxSceneLevels.
 // A garden's pictures are fetched one garden early, so nobody climbs into an empty room.
 function fetchGarden(level){
   var d=scenePicture(level)||window.MaxPictureLevels&&window.MaxPictureLevels[level];
-  if(d)[d.art,d.backdrop&&d.backdrop.art].forEach(function(src){if(src&&!PICTURE_ART[src])PICTURE_ART[src]=loadImg(src);});
-  if(level===4&&!window.MaxTurtleArtData&&!PICTURE_ART.turtle){
-    PICTURE_ART.turtle=document.createElement('script');PICTURE_ART.turtle.src='turtle-garden-art-data.js';document.body.appendChild(PICTURE_ART.turtle);
-  }
+  if(d)[d.art,d.backdrop&&d.backdrop.art].forEach(function(src){if(src)gardenPicture(src);});
+  if(level===4&&!window.MaxTurtleArtData&&!PICTURE_ART.turtle)turtlePicture();
+}
+// What does not arrive is asked for again, so a gap in the connection never leaves a garden unseen.
+function gardenPicture(src){
+  var img=PICTURE_ART[src];if(img)return img;
+  img=PICTURE_ART[src]=loadImg(src);img.onerror=function(){setTimeout(function(){img.src=src;},4000);};return img;
+}
+function turtlePicture(){
+  var s=PICTURE_ART.turtle=document.createElement('script');s.src='turtle-garden-art-data.js';
+  s.onerror=function(){setTimeout(turtlePicture,4000);};document.body.appendChild(s);
 }
 function pictureLayout(level){
   var d=scenePicture(level)||window.MaxPictureLevels&&window.MaxPictureLevels[level];if(!d)return null;
@@ -331,13 +338,13 @@ function pictureLayout(level){
     L.scene=true;L.pictureSites=d.sites;L.campaign=Object.assign({},window.MaxStageLayout.profile(level),{title:d.title});
     L.bounds={x0:ax,y0:ay,x1:ax+d.w,y1:ay+d.h};
     L.topSurface=ay+Math.min.apply(null,(d.ledges||[]).map(function(b){return b[1];}).concat(d.ground.map(function(q){return q[2];})));
-    L.backdrop={img:PICTURE_ART[d.backdrop.art]||(PICTURE_ART[d.backdrop.art]=loadImg(d.backdrop.art)),w:d.backdrop.w,h:d.backdrop.h};
+    L.backdrop={img:gardenPicture(d.backdrop.art),w:d.backdrop.w,h:d.backdrop.h};
     L.ground.steps=d.ground.map(function(q){return [ax+q[0],ax+q[1],ay+q[2]];});
     d.ground.forEach(function(q,i){var a=d.ground[i-1];if(!a||Math.abs(q[2]-a[2])<=6)return;var high=q[2]<a[2];L.platforms.push({id:'w'+i,x:ax+(high?q[0]:a[1]-6),y:ay+Math.min(q[2],a[2]),w:6,h:Math.abs(q[2]-a[2]),depth:6,route:1,style:'stone',solid:true});});
     L.platforms.push({id:'room-west',x:ax-8,y:ay-480,w:8,h:d.h+960,depth:6,route:1,style:'stone',solid:true},{id:'room-east',x:ax+d.w,y:ay-480,w:8,h:d.h+960,depth:6,route:1,style:'stone',solid:true});
     L.pools=(d.pools||[]).map(function(q,i){return {id:level+':pool:'+i,scene:true,b:'scene:'+i,cx:ax+(q[0]+q[1])/2,hw:(q[1]-q[0])/2,bank:0,depth:Math.max(2,sceneGroundY(L.ground,ax+(q[0]+q[1])/2)-(ay+q[2])),level:ay+q[2],pop:true,deco:[],df:true};});
   }
-  L.art={img:PICTURE_ART[d.art]||(PICTURE_ART[d.art]=loadImg(d.art)),x:ax,y:ay,w:d.w,h:d.h};
+  L.art={img:gardenPicture(d.art),x:ax,y:ay,w:d.w,h:d.h};
   d.blocks.forEach(function(b,i){L.platforms.push({id:'r'+i,x:ax+b[0],y:ay+b[1],w:b[2],h:b[3],depth:6,route:1,style:'stone',solid:true});});
   L.platforms.push({id:'base',x:ax,y:ay+d.h-2,w:d.w,h:90,depth:6,route:1,style:'stone',solid:true,draw:d.h-d.entry.y<=12});
   (d.ledges||[]).forEach(function(b,i){L.platforms.push({id:'l'+i,x:ax+b[0],y:ay+b[1],w:b[2],depth:4,route:1,style:'branch',art:true});});
@@ -379,7 +386,7 @@ function bodyFloorY(x,y){return window.MaxLevels.floorAt(activeTerrainLayout(),x
 function playerSupportY(x,y){var L=stageLayout(),p=window.MaxStageLayout.at(L,x,y,4);return p?p.y:highTideMode()?rogueRun.survival.base+110:window.MaxLevels.floorAt(activeTerrainLayout(),x,y,surfaceY);}
 function playerWetAt(x,y){var p=waterAt(x);return !!(p&&y>p.level+1);}
 var TILES=window.MaxTiles?{img:loadImg(window.MaxTiles.src),pieces:window.MaxTiles.pieces}:null;
-function drawPlatforms(t){if(masterMapMode())return;var L=stageLayout(),a=L.art,presentation=!isolatedRelicMode()&&window.MaxLevelScenes?window.MaxLevelScenes.presentation(L,surfaceY):L;if(!isolatedRelicMode()&&window.MaxTurtleArt)presentation=window.MaxTurtleArt.presentation(presentation);if(a&&a.img.complete&&a.img.naturalWidth)ctx.drawImage(a.img,Math.round(a.x-camX),Math.round(a.y-camY));if(isolatedRelicMode()||!window.MaxTurtleArt||!window.MaxTurtleArt.drawSupports(ctx,presentation,camX,camY,IW,IH,TILES))window.MaxStageLayout.draw(ctx,presentation,camX,camY,IW,IH,TILES);window.MaxPlaces.draw(ctx,L,camX,camY,IW,IH,t,placeTaken);drawLadders(L);window.MaxPlaces.drawBlooms(ctx,L,camX,camY,IW,IH,t,function(q){return q.hitAt!=null&&bloomT-q.hitAt<.22?1:0;});}
+function drawPlatforms(t){if(masterMapMode())return;var L=stageLayout(),a=L.art,presentation=!isolatedRelicMode()&&window.MaxLevelScenes?window.MaxLevelScenes.presentation(L,surfaceY):L;if(!isolatedRelicMode()&&window.MaxTurtleArt)presentation=window.MaxTurtleArt.presentation(presentation);if(a&&ready(a.img))ctx.drawImage(a.img,Math.round(a.x-camX),Math.round(a.y-camY));else if(a){presentation=Object.assign({},presentation,{art:null});if(L.scene)drawGround();}if(isolatedRelicMode()||!window.MaxTurtleArt||!window.MaxTurtleArt.drawSupports(ctx,presentation,camX,camY,IW,IH,TILES))window.MaxStageLayout.draw(ctx,presentation,camX,camY,IW,IH,TILES);window.MaxPlaces.draw(ctx,L,camX,camY,IW,IH,t,placeTaken);drawLadders(L);window.MaxPlaces.drawBlooms(ctx,L,camX,camY,IW,IH,t,function(q){return q.hitAt!=null&&bloomT-q.hitAt<.22?1:0;});}
 function drawLevelScene(layer){if(isolatedRelicMode()||masterMapMode())return;var L=stageLayout();if(window.MaxLevelScenes)window.MaxLevelScenes.draw(ctx,L,camX,camY,IW,IH,surfaceY,layer,TILES);if(window.MaxTurtleArt)window.MaxTurtleArt.draw(ctx,L,camX,camY,IW,IH,layer);}
 function sceneRoomCamera(L){
   var b=L.bounds,minX=b.x0,maxX=b.x1-IW,minY=Math.min(b.y0,(L.topSurface!=null?L.topSurface:b.y0)-safeTopArt()-34),maxY=b.y1-IH;
@@ -407,7 +414,8 @@ function levelSceneCamera(){
 }
 function drawLadders(L){
   if(!isolatedRelicMode()&&window.MaxTurtleArt&&window.MaxTurtleArt.drawLadders(ctx,L,camX,camY,IW,IH))return;
-  (L.ladders||[]).forEach(function(q){if(q.art)return;var x=Math.round(q.x-camX),top=Math.round(q.top-camY),bottom=Math.round(q.bottom-camY),w=Math.min(7,Math.round((q.w||14)/2));if(x+w<0||x-w>IW||bottom<0||top>IH)return;
+  var painted=!L.art||ready(L.art.img);
+  (L.ladders||[]).forEach(function(q){if(q.art&&painted)return;var x=Math.round(q.x-camX),top=Math.round(q.top-camY),bottom=Math.round(q.bottom-camY),w=Math.min(7,Math.round((q.w||14)/2));if(x+w<0||x-w>IW||bottom<0||top>IH)return;
     rect(x-w,top,2,bottom-top,'#665239');rect(x+w-1,top,2,bottom-top,'#665239');
     for(var y=top+3;y<bottom;y+=7){rect(x-w,y,w*2+1,2,'#a38655');rect(x-w+1,y+2,w*2-1,1,'#493d30');}
   });
@@ -4244,6 +4252,8 @@ function stalkAt(wx,wy,maxD){
   }
   return best;
 }
+// The exit plant can be taken hold of from its soil, a step beside it or any ledge it grows past.
+function stalkInReach(p){var up=surfaceY(p.x)-P.y;return P.grounded&&!playerWetAt(P.x,P.y)&&Math.abs(P.x-p.x)<9&&up>=-6&&up<cloudHeight()-40;}
 function canPlantClimb(classId){if(highTideMode())return true;return window.MaxClasses.canClimb?window.MaxClasses.canClimb(classId):false;}
 function plantClimbHeight(p){return p.growth<.1?3:Math.max(3,plantHeight(p));}
 function plantClimbReady(p){return !!(p&&!p.dead&&p.health>0&&(p.tideVine||p.stalk||plantClimbHeight(p)>=128*.5));}
@@ -4252,8 +4262,6 @@ function plantClimbAt(x,y,range){
   gardenPlots.forEach(function(p){
     if(!plantClimbReady(p))return;
     var gy=surfaceY(p.x),height=plantClimbHeight(p);
-// The exit plant can be taken hold of from its soil, a step beside it or any ledge it grows past.
-function stalkInReach(p){var up=surfaceY(p.x)-P.y;return P.grounded&&!playerWetAt(P.x,P.y)&&Math.abs(P.x-p.x)<9&&up>=-6&&up<cloudHeight()-40;}
     if(y>gy+4||y<gy-height-4)return;
     var stem=p.tideVine&&highTideMode()?highTideRoutePoint(Math.max(0,gy-y)).x:p.x+plantLean(p,Math.max(0,gy-y),tSec),dx=Math.abs(stem-x);
     if(dx<distance){best=p;distance=dx;}
@@ -6808,6 +6816,8 @@ function prepareNativeImage(image,name){
 }
 async function prepareNativeArt(skin){
   if(!window.MaxNativeArt||typeof window.MaxNativeArt.ready!=='function')throw new Error('Game art is unavailable. Reload and try Play again.');
+  // Without its map a garden would silently be another one than the host's.
+  if(['MaxPictureLevels','MaxSceneLevels','MaxLevelData','MaxTurtleGarden','MaxLevels','MaxPlaces','MaxExpeditions','MaxGuardianSites'].some(function(id){return !window[id];}))throw new Error('Some gardens did not load. Reload and try Play again.');
   var images=Object.keys(PEST_BIRDS).map(function(id){return [PEST_BIRDS[id].im,id];}).concat([[districtProps,'district props'],[districtLandmarks,'district landmarks']]);
   if(window.MaxMasterRoom)images.push([masterMapImage(),'MASTER map']);
   var results=await Promise.allSettled([window.MaxNativeArt.ready(skin)].concat(images.map(function(pair){return prepareNativeImage(pair[0],pair[1]);})));

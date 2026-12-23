@@ -104,7 +104,7 @@ async function nativeBody(calls, atlasFile, label, { allowEmpty = false, enemy }
   return pixels.hash;
 }
 async function gameWithArt(art) {
-  const h = loadGame({ __randomSeed: 4242 }), g = h.game, ctx = context();
+  const h = loadGame({ __randomSeed: 4242, __pictures: true, __scenes: true }), g = h.game, ctx = context();
   g.resetRogueRun('NATIVE COVERAGE', { difficulty: 'medium' }); g.ctx = ctx; g.camX = g.camY = 0; g.floatKrek = []; g.runHazards = [];
   h.window.MaxNativeArt = { ...art, drawEnemy(...args) { const result = art.drawEnemy(...args); if (result) ctx.clips.push(result.clip); return result; } };
   for (const bird of Object.values(g.PEST_BIRDS)) {
