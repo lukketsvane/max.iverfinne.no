@@ -150,7 +150,7 @@ async function checkController(page,game,engine,results){
   results.push('Actual gamepad polling: Tend + Fan refills on both controller layouts without Circuit/cast/gardening side effects; releasing restores Tend and bare Fan still fires');
 }
 async function checkPair(context,page,guest,engine,results){
-  const hostPage=await context.newPage();await hostPage.goto(base+'/review.html?mode=layout1&class=polge&portrait=1');const host=await ready(hostPage),ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'];
+  const hostPage=await context.newPage();await hostPage.goto(base+'/review.html?mode=class-kits&class=polge&portrait=1');const host=await ready(hostPage),ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'];
   for(const [frame,isHost] of [[host,true],[guest,false]])await frame.evaluate(({ids,isHost})=>{
     window.__mechPending=[];window.__mechBrowser.begin({host:isHost,user:{id:ids[isHost?0:1]},room:{id:'mech-browser',host:ids[0],members:ids.map((id,i)=>({id,slot:i+1,ready:true}))},loadouts:{[ids[0]]:{classId:'polge',skinId:'polge'},[ids[1]]:{classId:'mech',skinId:'tide'}},action(type,data){window.__mechPending.push({id:window.__mechPending.length+1,type,...data});return true;},tick(){},fail(reason){throw Error(reason);}});window.__mechBrowser.reviewSeed();window.__mechBrowser.arrange('empty');
   },{ids,isHost});

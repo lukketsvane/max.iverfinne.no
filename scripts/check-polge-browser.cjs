@@ -156,7 +156,7 @@ async function testKit(page,game,engineName,upgraded){
   return {label,results,damage};
 }
 async function testFriendlyPair(context,page,guest,engineName){
-  const hostPage=await context.newPage();await hostPage.goto(base+'/review.html?mode=layout1&class=mech&portrait=1');
+  const hostPage=await context.newPage();await hostPage.goto(base+'/review.html?mode=class-kits&class=mech&portrait=1');
   const host=await ready(hostPage),ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'];
   for(const [frame,isHost] of [[host,true],[guest,false]])await frame.evaluate(({ids,isHost})=>{
     window.__polgePending=[];
