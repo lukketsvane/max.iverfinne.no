@@ -775,13 +775,17 @@
     return scene;
   }
 
+  var near = null;
   function draw(ctx, layout, camX, camY, width, height, t, tiles, ground, wet) {
     var scene = buildScene(layout, ground, wet);
     if (!scene.ops.length) return scene;
     var cx = Math.round(camX), cy = Math.round(camY), readyTiles = tiles && tiles.img && tiles.img.complete && tiles.img.naturalWidth > 0 && tiles.pieces;
+    // Thousands of pieces, a few hundred in view: look only through those nearby until the camera has moved on.
+    if (!near || near.scene !== scene || near.width !== width || near.height !== height || Math.abs(cx - near.x) > 64 || Math.abs(cy - near.y) > 64)
+      near = { scene: scene, width: width, height: height, x: cx, y: cy, ops: scene.ops.filter(function (o) { return o.x + o.w > cx - 64 && o.y + o.h > cy - 64 && o.x < cx + width + 64 && o.y < cy + height + 64; }) };
     ctx.save(); ctx.imageSmoothingEnabled = false;
-    for (var i = 0; i < scene.ops.length; i++) {
-      var op = scene.ops[i], x = op.x - cx, y = op.y - cy;
+    for (var i = 0; i < near.ops.length; i++) {
+      var op = near.ops[i], x = op.x - cx, y = op.y - cy;
       if (x + op.w <= 0 || y + op.h <= 0 || x >= width || y >= height) continue;
       ctx.globalAlpha = op.alpha;
       if (op.kind === 'rect') { ctx.fillStyle = op.color; ctx.fillRect(x, y, op.w, op.h); }

@@ -209,8 +209,14 @@ function mound(x) {
   }
   return m;
 }
+// The bare ground never changes, so the height of a whole pixel is worked out once.
+var groundX = new Float64Array(4096).fill(NaN), groundH = new Float64Array(4096);
 function baseSurfaceY(x) {
-  return -(fbm(x * 0.0016, 3) * 34 + vn(x * 0.0072 + 13.2) * 13 + vn(x * 0.026 + 4.4) * 4 + mound(x) - 24);
+  var i = x & 4095;
+  if (groundX[i] === x) return groundH[i];
+  var y = -(fbm(x * 0.0016, 3) * 34 + vn(x * 0.0072 + 13.2) * 13 + vn(x * 0.026 + 4.4) * 4 + mound(x) - 24);
+  if (x === Math.round(x)) { groundX[i] = x; groundH[i] = y; }
+  return y;
 }
 
 var POND_B = 760, pondCache = {};
@@ -6015,14 +6021,13 @@ function drawGround() {
     groundPat.setTransform(new DOMMatrix([1, 0, 0, 1, -(((cxr % 12) + 12) % 12), -(((cyr % 12) + 12) % 12)]));
     fill = groundPat;
   }
-  for (var sx = 0; sx < IW; sx++) {
-    var wx = cxr + sx;
+  for (var sx = 0, end; sx < IW; sx = end) {
     var iy = Math.round(surf[sx + 5]) - cyr;
+    for (end = sx + 1; end < IW && Math.round(surf[end + 5]) - cyr === iy;) end++;
     if (iy > IH) continue;
     var y0 = Math.max(0, iy);
-    ctx.fillStyle = fill; ctx.fillRect(sx, y0, 1, IH - y0);
-    if (iy >= 0) { rect(sx, iy, 1, 1, C.gLit); rect(sx, iy + 1, 1, 1, C.gTop); }
-
+    ctx.fillStyle = fill; ctx.fillRect(sx, y0, end - sx, IH - y0);
+    if (iy >= 0) { rect(sx, iy, end - sx, 1, C.gLit); rect(sx, iy + 1, end - sx, 1, C.gTop); }
   }
 }
 
@@ -6108,11 +6113,11 @@ function soilTint(id){
   return 'rgba(83,70,43,.055)';
 }
 function drawBiomeSoil(t){
-  var cx=Math.round(camX),cy=Math.round(camY),lastId='',col='';
-  for(var sx=0;sx<IW;sx++){
-    var wx=cx+sx,gy=Math.round(surf[sx+5])-cy,id=biomeAt(wx).id;
-    if(id!==lastId){lastId=id;col=soilTint(id);ctx.fillStyle=col;}
-    if(gy<IH)ctx.fillRect(sx,Math.max(0,gy+2),1,IH-Math.max(0,gy+2));
+  var cx=Math.round(camX),cy=Math.round(camY);
+  for(var sx=0,end;sx<IW;sx=end){
+    var gy=Math.round(surf[sx+5])-cy,id=biomeAt(cx+sx).id;
+    for(end=sx+1;end<IW&&Math.round(surf[end+5])-cy===gy&&biomeAt(cx+end).id===id;)end++;
+    if(gy<IH){ctx.fillStyle=soilTint(id);ctx.fillRect(sx,Math.max(0,gy+2),end-sx,IH-Math.max(0,gy+2));}
   }
   var b0=Math.floor((camX-12)/13),b1=Math.floor((camX+IW+12)/13);
   for(var b=b0;b<=b1;b++){
