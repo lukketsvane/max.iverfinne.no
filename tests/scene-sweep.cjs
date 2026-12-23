@@ -7,7 +7,11 @@ function exploreScene(g, layout, { classId = 'bulwark', hz = HZ_DEFAULT, limit =
   for (const dir of [-1, 0, 1]) for (const hold of fast ? [.22, 1] : [.1, .22, 1]) actions.push({ jump: dir, hold });
   for (const dir of [-1, 1]) for (const late of fast ? [.25] : [.12, .25, .4]) actions.push({ jump: 0, hold: 1, late, dir });
   for (const dir of [-1, 1]) for (const stop of fast ? [.1, .2] : [.1, .2]) actions.push({ jump: dir, hold: 1, stop });
-  for (const q of ladders) for (const dir of [-1, 1]) actions.push({ ladder: q, dir });
+  for (const q of ladders) for (const dir of [-1, 1]) {
+    actions.push({ ladder: q, dir });
+    // A gardener can also step off at a landing the ladder passes.
+    for (const p of layout.platforms) if (!p.solid && p.y > q.top && p.y < q.bottom && q.x >= p.x && q.x <= p.x + p.w) for (const side of [-1, 1]) actions.push({ ladder: q, dir, stop: p.y, side });
+  }
   Object.assign(g.rogueRun, { classId, traits: { feathers: 0, dew: 0, embers: 0 } });
   g.P.classId = classId; g.rogueRun.perks.spring = 0; g.rogueRun.perks.stride = 0; g.floatKrek = []; g.gardenPlots = [];
   const win = { x0: art.x - 40, x1: art.x + art.w + 40, y0: art.y - 40, y1: layout.ground.y + Math.max(20, ...(layout.ground.steps || []).map(q => q[2])) + 20 };
@@ -42,14 +46,16 @@ function exploreScene(g, layout, { classId = 'bulwark', hz = HZ_DEFAULT, limit =
     if (a.dir < 0) g.heldUp = true; else g.heldDown = true;
     let frames = 0;
     for (let k = 0; k < hz * ((q.bottom - q.top) / 48 + 2); k++) {
-      g.updatePlayer(DT, { axis: 0, top: 48 }); touch();
+      const off = a.stop && frames && (a.dir < 0 ? g.P.y < a.stop - 1 : g.P.y > a.stop - 5 && g.P.y < a.stop);
+      if (off) g.heldUp = g.heldDown = false;
+      g.updatePlayer(DT, { axis: off ? a.side : 0, top: 48 }); touch();
       if (g.P.st === 'ladder') frames++;
       if (out()) { g.heldUp = g.heldDown = false; return null; }
       if (frames && g.P.grounded) break;
     }
     g.heldUp = g.heldDown = false;
     if (!frames || !g.P.grounded) return null;
-    climbed.add(q.id + (a.dir < 0 ? ':up' : ':down'));
+    if (!a.stop) climbed.add(q.id + (a.dir < 0 ? ':up' : ':down'));
     return { x: g.P.x, y: g.P.y, platform: g.P.platform };
   }
   function simulate(s, a) {

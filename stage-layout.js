@@ -92,11 +92,19 @@
     return layout;
   }
   function inside(p, x, pad) { return x >= p.x - pad && x <= p.x + p.w + pad; }
-  // A painted floor may run on across a ledge that starts up to 6 px higher. In places such a ledge hangs over a doorway.
+  // A floor runs on across a ledge up to 6 px higher or lower; in painted rooms two ledges that meet are also a stair, up to 14 px.
+  // In places such a ledge hangs over a doorway.
   function support(layout, id, x) {
-    var from = layout.platforms.find(function (p) { return p.id === id; });
+    var from = layout.platforms.find(function (p) { return p.id === id; }), best = null, stair = layout.ground && layout.ground.steps ? 14 : 6;
     if (!from || inside(from, x, FOOT)) return from || null;
-    return layout.platforms.find(function (p) { return !p.solid && !p.place && p.y < from.y && from.y - p.y <= 6 && inside(p, x, FOOT); }) || null;
+    layout.platforms.forEach(function (p) {
+      var rise = from.y - p.y, meets = Math.min(Math.abs(p.x - from.x - from.w), Math.abs(p.x + p.w - from.x)) <= FOOT;
+      if (p.solid || p.place || !rise || Math.abs(rise) > (meets ? stair : 6) || !inside(p, x, FOOT)) return;
+      // Where it runs on both ways, up comes first; then the smaller step.
+      var better = !best || (rise > 0) !== (best.y < from.y) ? !best || rise > 0 : Math.abs(rise) < Math.abs(from.y - best.y);
+      if (better) best = p;
+    });
+    return best;
   }
   function at(layout, x, y, tolerance) {
     var best = null, distance = tolerance == null ? 4 : tolerance;

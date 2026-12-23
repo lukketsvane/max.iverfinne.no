@@ -44,6 +44,36 @@ test('a painted floor that rises a few pixels carries every walking gardener onw
   for (const [stage, count] of Object.entries(steps)) assert.ok(count > 0, `garden ${stage} still has a floor that rises in small steps`);
 });
 
+// Painted stairs: two ledges whose ends meet, one 7–14 px higher than the other.
+function stairs({ L, S, g }) {
+  const found = [], ps = L.platforms.filter(p => !p.solid);
+  for (const low of ps) for (const high of ps) for (const dir of [1, -1]) {
+    const rise = low.y - high.y, gap = dir > 0 ? high.x - (low.x + low.w) : low.x - (high.x + high.w), edge = dir > 0 ? low.x + low.w : low.x;
+    if (rise >= 7 && rise <= 14 && Math.abs(gap) <= 3 && !S.solid(L, edge - dir * 6, low.y, edge + dir * 6, high.y) && low.y < g.surfaceY(edge) - 4) found.push({ low, high, dir, edge });
+  }
+  return found;
+}
+
+test('painted stairs are walked up and down, without a fall', () => {
+  let count = 0;
+  for (const classId of ['mech', 'bulwark', 'herbalist', 'runner', 'polge']) for (const stage of [3, 7, 8, 9, 10, 12, 13, 15, 17, 18, 19]) {
+    const room = enter(stage, classId), { h, g, L } = room, all = stairs(room);
+    assert.ok(all.length, `garden ${stage} has painted stairs`);
+    for (const { low, high, dir, edge } of all) for (const up of [true, false]) for (const top of [48, 88]) {
+      const from = up ? low : high, to = up ? high : low, way = up ? dir : -dir, where = `garden ${stage}, ${classId}: ${from.id} ${up ? 'up' : 'down'} to ${to.id} at ${top}`;
+      Object.assign(g.P, { x: edge - way * Math.min(10, from.w / 2), y: from.y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, coyote: .1, ladderId: null, platform: from.id });
+      for (let t = 0; t < .6 && g.P.platform === from.id; t += dt) {
+        h.advance(dt * 1000); g.updatePlayer(dt, { axis: way, top });
+        assert.ok(g.P.grounded, `${where} leaves the ground`);
+      }
+      // Several floors may meet here: up comes first, then the smaller step.
+      const next = L.platforms.find(p => p.id === g.P.platform), step = from.y - next.y; count++;
+      assert.ok(g.P.y === next.y && step !== 0 && Math.abs(step) <= 14 && (step > 0 || !up) && (step > 0 !== up || Math.abs(step) <= Math.abs(from.y - to.y)), `${where} arrives on ${next.id}`);
+    }
+  }
+  assert.ok(count > 1000);
+});
+
 test('a gardener who stops at the very edge of a rock block can jump or falls off, never hangs in between', () => {
   for (const classId of ['mech', 'herbalist', 'runner']) {
     const { h, g, L, S } = enter(5, classId), stops = [];

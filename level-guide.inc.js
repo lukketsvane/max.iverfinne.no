@@ -114,8 +114,10 @@ function levelGuideObjective(){
 // The floors of a garden and every hop, ladder and drop between them, mapped outward from the gardener a little each
 // frame. A straight arrow ends at walls and gaps; this one points at the next step of a way that can be walked.
 var guideMap={layout:null,floors:[]},GUIDE_RANGE=1400,GUIDE_RISE=24;
+// On a stair the lower and the upper ledge overlap, so a floor is also known by its ledge.
 function guideFloor(x,y){
-  return guideMap.floors.findIndex(function(f){var q=f.path[guideSpot(f,x)];return Math.abs(q.x-x)<=4&&Math.abs(q.y-y)<=6;});
+  var ledge=window.MaxStageLayout.at(stageLayout(),x,y,1);
+  return guideMap.floors.findIndex(function(f){return f.path.slice(guideSpot(f,x-12),guideSpot(f,x+12)+1).some(function(q){return Math.abs(q.y-y)<=6&&Math.abs(q.x-x)<=(ledge&&q.on===ledge.id?12:4);});});
 }
 function guideSpot(f,x){return Math.max(0,Math.min(f.path.length-1,Math.round((x-f.path[0].x)/2)));}
 function guideWalk(f,x0,x1){return Math.abs(f.path[guideSpot(f,x0)].cost-f.path[guideSpot(f,x1)].cost);}
@@ -134,7 +136,8 @@ function addGuideWay(q,x,y,ladder){
 function guideHop(q,x,y){
   var S=window.MaxStageLayout,L=guideMap.layout,rise=q.y-y,top=Math.min(q.y,y)-1,hit;
   if(x!==roomX(x)||Math.abs(x-L.origin)>GUIDE_RANGE||rise>GUIDE_RISE||Math.abs(x-q.x)>Math.min(28,S.reach(0,rise)-3))return false;
-  hit=S.solid(L,q.x,top,x,top);return !(hit&&hit.wall)&&jumpRoom(q.x,q.y,Math.max(0,rise));
+  for(var at=q.x,to;at!==x;at=to){to=at+Math.max(-6,Math.min(6,x-at));hit=S.solid(L,at,top,to,top);if(hit&&hit.wall)return false;}
+  return jumpRoom(q.x,q.y,Math.max(0,rise));
 }
 function mapGuideLedge(f,p){
   var path=f.path,best=null;
@@ -147,7 +150,11 @@ function mapGuideLedge(f,p){
   if(best)addGuideWay(best.q,best.x,p.y);
 }
 function mapGuideEnds(f){
-  (guideMap.layout.ladders||[]).forEach(function(q){[[q.bottom,q.top],[q.top,q.bottom]].forEach(function(e){if(guideFloor(q.x,e[0])===guideMap.done)addGuideWay({x:q.x,y:e[0]},q.x,e[1],true);});});
+  // A ladder is got on and off at both ends and at every landing it passes.
+  (guideMap.layout.ladders||[]).forEach(function(q){
+    var stops=[q.bottom,q.top];guideMap.layout.platforms.forEach(function(p){if(!p.solid&&p.y>q.top&&p.y<q.bottom&&q.x>=p.x&&q.x<=p.x+p.w)stops.push(p.y);});
+    stops.forEach(function(y){if(guideFloor(q.x,y)===guideMap.done)stops.forEach(function(to){if(to!==y)addGuideWay({x:q.x,y:y},q.x,to,true);});});
+  });
   [-1,1].forEach(function(side){
     var q=f.path[side<0?0:f.path.length-1],seen=[];
     for(var d=8;d<=28;d+=4){

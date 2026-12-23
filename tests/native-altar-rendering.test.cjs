@@ -18,7 +18,7 @@ function fixture(loaded = true) {
     P: { x: 80, y: 40 }, rogueRun: { seed: 7 }, gardenPlots: [], gardenSeeds: 3,
     camX: 10.4, camY: -2.6, IW: 130, IH: 282,
     rect: (...args) => rectangles.push(args), drawBossWord: (...args) => labels.push(args), drawArrow: (...args) => arrows.push(args),
-    drawGuideLabel: (...args) => labels.push(args.slice(0, 3)), disc() {}, coopSize: () => 1,
+    drawGuideLabel: (...args) => labels.push(args.slice(0, 3)), disc() {}, coopSize: () => 1, liveBoss: () => null,
   };
   vm.runInNewContext(readFileSync(path.join(__dirname, '../run-director.inc.js'), 'utf8'), g);
   Object.assign(g, { runLoot: [], runEncounters: [], floatKrek: [], stageWeather: null,
@@ -42,11 +42,11 @@ function gameplay(g) {
 test('campaign shrine uses native idle/lit art at the same soil anchor and retains planting/summoning cues', () => {
   const f = fixture(), { g } = f, x = Math.round(g.bossEvent.x - g.camX), y = Math.round(g.bossEvent.y - g.camY);
   let before = gameplay(g); g.drawBossEvent(0); nativeAltar(f, false, x, y);
-  assert.deepEqual(f.labels.map(args => args[0]), ['PLANT']); assert.equal(f.arrows[0][2], 'down');
+  assert.deepEqual(f.labels.map(args => args[0]), ['PLANT']); assert.equal(f.arrows.length, 0, 'the guide arrow already leads to a court without a plant');
   assert.equal(f.rectangles.some(args => args[2] === 19 && args[3] === 3), false, 'ready PNG replaces the old flat shrine body');
   assert.equal(gameplay(g), before);
   g.gardenPlots = [{ x: 80.2, growth: .2, health: 1, dead: false }]; f.clear(); before = gameplay(g);
-  g.drawBossEvent(0); nativeAltar(f, true, x, y); assert.deepEqual(f.labels.map(args => args[0]), ['TEND']); assert.equal(gameplay(g), before);
+  g.drawBossEvent(0); nativeAltar(f, true, x, y); assert.deepEqual(f.labels.map(args => args[0]), ['TEND']); assert.equal(f.arrows[0][2], 'down'); assert.equal(gameplay(g), before);
   g.runEncounters = [{ active: true, done: false }]; f.clear(); g.drawBossEvent(0);
   assert.deepEqual(f.labels.map(args => args[0]), ['TRIAL ACTIVE']); nativeAltar(f, true, x, y);
   g.bossEvent.status = 'active'; f.clear(); g.drawBossEvent(0); nativeAltar(f, false, x, y); assert.equal(f.labels.length, 0);
