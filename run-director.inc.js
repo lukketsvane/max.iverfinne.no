@@ -846,6 +846,16 @@ function moveEnemyTo(k,x,y,dt,speed){
   var sp=speed*(1+raidPressure()*.035)*Math.pow(.86,(coop?coopTeamPerks():rogueRun.perks).slow||0)*(k.glue>0?.2:1);
   k.vx+=(dx/d*sp-k.vx)*Math.min(1,dt*3);k.vy+=(dy/d*sp-k.vy)*Math.min(1,dt*3);var wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wet;k.y+=k.vy*dt*wet;return d;
 }
+// Where a pest keeps its distance from a plant: on its own side, but only as far out as the rock leaves a clear line.
+function standoff(k,x,dx,dy){
+  var L=stageLayout(),side=k.x<x?-1:1,s=k.stand;
+  if(!s||s.layout!==L||s.plant!==x||s.side!==side){
+    var rock=window.MaxStageLayout.inRock,top=surfaceY(x)-12,d=0,at=function(d){return {x:x+side*d,y:top-(dy-12)*d/dx};};
+    for(;d<dx;d+=2){var q=at(d+8);if(rock(L,q.x,q.y-3)||rock(L,q.x,q.y+3))break;}
+    s=k.stand=at(Math.min(d,dx));s.layout=L;s.plant=x;s.side=side;
+  }
+  return s;
+}
 function cancelPestDive(k){
   if(k.diveHazard){runHazards=runHazards.filter(function(h){return h.id!==k.diveHazard||h.tell<=0;});}
   k.diveHazard=0;k.divePhase=0;k.diveT=0;k.warnedAttack=false;k.diveCool=2.8;
@@ -922,8 +932,8 @@ function updateEnemyRole(k,dt){
   if(k.kind===4){
     var target=pickKrekTarget(k);if(!target)return false;
     k.target=target;
-    var side=k.x<target.x?-1:1;
-    if(moveEnemyTo(k,target.x+side*34,surfaceY(target.x)-24,dt,14)<7){
+    var hover=standoff(k,target.x,34,24);
+    if(moveEnemyTo(k,hover.x,hover.y,dt,14)<7){
       if(k.windup>0){k.windup=Math.max(0,k.windup-dt);if(k.windup===0){
         enemyHazard(k,'spore',target.x,15,1.15,.8,k.x,k.y);k.volley=(k.volley||0)+1;k.bite=2.25;
         if(worldLevel()>=8&&stageCombatProfile().volley&&k.volley%2===0){
@@ -945,14 +955,14 @@ function updateEnemyRole(k,dt){
       k.bite=2.8;
       return true;
     }
-    moveEnemyTo(k,rootAnchor+(k.x<rootAnchor?-1:1)*58,surfaceY(rootAnchor)-30,dt,13);
+    var post=standoff(k,rootAnchor,58,30);moveEnemyTo(k,post.x,post.y,dt,13);
     return true;
   }
   if(k.kind===10){
     var driest=null,dry=2;
     gardenPlots.forEach(function(p){if(!p.dead&&p.health>0&&p.moisture<dry){dry=p.moisture;driest=p;}});
     if(!driest)return false;
-    var dd=moveEnemyTo(k,driest.x+(k.x<driest.x?-1:1)*28,surfaceY(driest.x)-20,dt,16);
+    var perch=standoff(k,driest.x,28,20),dd=moveEnemyTo(k,perch.x,perch.y,dt,16);
     k.draining=dd<34;
     if(k.draining){
       var drain=dt*runDamageScale()*plantProtection(driest,false);driest.moisture=Math.max(0,driest.moisture-drain*.055);

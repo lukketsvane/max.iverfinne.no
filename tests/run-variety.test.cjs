@@ -37,6 +37,21 @@ test('an armoured pest drops its front guard only while a hit from behind stagge
   assert.equal(hit(1), guarded);
 });
 
+test('a pest that keeps its distance from a plant never settles inside the rock beside it', () => {
+  for (const [stage, at] of [[2, 132], [6, 260], [16, -592]]) {
+    const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: 42 }), g = h.game, S = h.window.MaxStageLayout;
+    g.resetRogueRun('ROCK', { classId: 'polge' }); g.rogueRun.seed = 1; g.rogueRun.world = stage; g.activeStageLayout = null;
+    const L = g.stageLayout(), x = g.levelOriginX(stage) + at, y = g.surfaceY(x), p = plot({ id: 1, x, growth: .9, moisture: .9 });
+    for (const kind of [4, 9, 10]) for (const side of [1, -1]) {
+      const k = g.makeKrek(side, false, kind); Object.assign(k, { x: x + side * 70, y: y - 34, raid: true });
+      g.floatKrek = [k]; g.gardenPlots = [p]; g.runHazards = [];
+      for (let t = 0; t < 20; t += .05) { k.bite = 9; p.health = 1; p.moisture = .9; g.updateKrek(.05); }
+      assert.ok(Math.abs(k.x - x) < 64, `garden ${stage}, kind ${kind} stays with the plant`);
+      assert.ok(!S.inRock(L, k.x, k.y), `garden ${stage}, kind ${kind} rests ${Math.round(k.x - x)},${Math.round(k.y - y)} from the plant`);
+    }
+  }
+});
+
 test('new roles arrive on the next selection, live crowds stay mixed and successive selections differ', () => {
   const { game: g } = fresh();
   const first = Array.from({ length: 4 }, () => g.nextRunEnemyKind());
