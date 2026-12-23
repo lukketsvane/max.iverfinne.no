@@ -4388,6 +4388,12 @@ function warpCover(){
   if(!warp)return 0;var t=warp.t;
   if(t<.8)return t/.8;if(t<2.2)return 1;return Math.max(0,1-(t-2.2));
 }
+// Teammates float down onto their place at the entry, from as high as the rock above it allows.
+function arrivalY(x){
+  var L=stageLayout(),y=surfaceY(x),up=80;
+  while(up>24&&window.MaxStageLayout.solid(L,x,y-up,x,y-up))up-=4;
+  return y-up;
+}
 function enterLevel(n,ascenderId,physicalAscent){
   if(singleSeedMode())return;
   if(coopGuest()||!Number.isInteger(n)||n<1||n>RUN_STAGES||rogueRun.ended)return;
@@ -4408,13 +4414,13 @@ function enterLevel(n,ascenderId,physicalAscent){
   climb=null;climbGoal=null;task=null;holdWater=null;crows.length=0;
   rogueRun.ascenderId=typeof ascenderId==='string'?ascenderId:'';
   var x=levelOriginX(n),ownAscended=!!ascenderId&&(!coop||ascenderId===coop.me),ownSlot=coop&&coop.members[coop.me]?coop.members[coop.me].slot:1,ownX=x+(ownSlot-1)*12;
-  var entryGarden=!masterMapMode()&&window.MaxLevels.pick(n,rogueRun.seed);if(masterMapMode()||entryGarden&&entryGarden.terrain&&entryGarden.terrain.length)stageLayout();
+  stageLayout(); // The new garden's own ground, before anyone is put on it.
   P.x=ownX;P.vx=0;P.vy=0;P.airJumpUsed=false;P.coyote=0;P.face=1;P.wet=false;P.platform=null;P.climbRegrab=0;P.climbIgnoreId=null;
   if(ownAscended){P.y=surfaceY(ownX);P.grounded=true;P.st='free';setAnim('idle');worldBanner=4;}
-  else{P.y=surfaceY(ownX)-80;P.grounded=false;P.st='float';setAnim('hang');}
+  else{P.y=arrivalY(ownX);P.grounded=false;P.st='float';setAnim('hang');}
   if(coop&&coop.host)coopMembers().forEach(function(m){
     var sx=x+(m.slot-1)*12,ascended=!!ascenderId&&m.id===ascenderId;
-    m.avatar=Object.assign(coopAvatar(),{world:n,classId:m.classId,skin:m.skin,x:sx,y:ascended?surfaceY(sx):surfaceY(sx)-80,st:ascended?'free':'float',grounded:ascended});
+    m.avatar=Object.assign(coopAvatar(),{world:n,classId:m.classId,skin:m.skin,x:sx,y:ascended?surfaceY(sx):arrivalY(sx),st:ascended?'free':'float',grounded:ascended});
     m.last=performance.now();m.draw=null;m.dodge=null;m.braceUntil=0;m.airTop=null;m.landAt=0;
   });
   relocateSligos();

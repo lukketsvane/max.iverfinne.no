@@ -139,3 +139,70 @@ test('guests adopt the host run seed before reading the garden, so every client 
   host.enterLevel(7);sync();games.forEach(h=>assert.equal(JSON.stringify(h.game.stageLayout()),JSON.stringify(host.stageLayout())));
   const state=JSON.parse(JSON.stringify(host.coopCapture()));state.seed='x';games[1].game.coopState(state);assert.equal(games[1].game.rogueRun.seed,host.rogueRun.seed);
 });
+
+test('a friend who joins or comes back in a later garden stands beside the host for everybody', () => {
+  const kits = ['polge', 'mech', 'runner', 'bulwark', 'herbalist'];
+  for (const [stage, classId, returning] of [[2, kits[0]], [3, kits[1]], [3, kits[2]], [6, kits[3]], [12, kits[4]], [3, kits[0], true], [6, kits[2], true]]) {
+    const label = `${classId} ${returning ? 'reloads' : 'joins'} in garden ${stage}`, member = i => ({ id: ids[i], slot: i + 1, ready: true, classId: i ? classId : 'sligo' });
+    const start = (i, members) => {
+      const h = loadGame({ __pictures: true, __scenes: true }), network = { host: !i, user: { id: ids[i] }, room: { id: 'room', host: ids[0], members }, loadouts: { [ids[i]]: { classId: member(i).classId } }, action() { return true; }, tick() {}, fail(reason) { throw Error(reason); } };
+      h.game.beginCoop(network); return h;
+    };
+    const both = [member(0), member(1)], h = start(0, returning ? both : [member(0)]), host = h.game, copy = o => JSON.parse(JSON.stringify(o));
+    host.rogueRun.clearedWorld = stage - 1; host.enterLevel(stage, ids[0], true);
+    const x = host.levelOriginX(stage) + 40; Object.assign(host.P, { x, y: host.surfaceY(x), st: 'free', grounded: true });
+    if (returning) host.coop.members[ids[1]].left = true;
+    // This picture of the garden was on its way before the host heard of the friend.
+    const early = copy(host.coopCapture()), j = start(1, both), guest = j.game, me = () => host.coop.members[ids[1]];
+    const send = () => { h.advance(66); j.advance(66); host.coopInput(ids[1], { avatar: copy(guest.coopAvatar()), actions: [] }); };
+    host.coopRoster({ id: 'room', host: ids[0], members: both }); host.coopJoin(ids[1], { classId });
+    guest.coopState(early); send();
+    assert.equal(guest.rogueRun.world, stage, label); assert.ok(Math.abs(guest.P.x - host.levelOriginX(stage)) < 40, `${label}: waits at the entry of the team's garden`);
+    guest.coopState(copy(host.coopCapture())); send();
+    const apart = () => Math.hypot(me().avatar.x - guest.P.x, me().avatar.y - guest.P.y);
+    assert.equal(guest.rogueRun.world, stage, label); assert.ok(apart() < 4, `${label}: the host has the friend ${Math.round(apart())} px from where the friend stands`);
+    assert.ok(Math.abs(guest.P.x - host.P.x) < 60, `${label}: ${Math.round(guest.P.x - host.P.x)} px from the host`);
+    j.key('keydown', 'ArrowRight'); const from = guest.P.x;
+    for (let i = 0; i < 24; i++) { j.tick(33); h.tick(33); host.floatKrek = []; if (i % 2) { host.coopInput(ids[1], { avatar: copy(guest.coopAvatar()), actions: [] }); guest.coopState(copy(host.coopCapture())); } }
+    assert.ok(guest.P.x > from + 8, `${label}: the friend can walk`); assert.ok(apart() < 12, `${label}: and the host sees it, ${Math.round(apart())} px apart`);
+  }
+});
+
+test('teammates float straight down to their places in every garden, also under the low roof of garden 5', () => {
+  const members = ids.map((id, i) => ({ id, slot: i + 1, ready: true, classId: ['mech', 'polge', 'bulwark', 'runner'][i] })), copy = o => JSON.parse(JSON.stringify(o));
+  const games = ids.map((id, i) => { const h = loadGame({ __pictures: true, __scenes: true }); h.game.beginCoop({ host: !i, user: { id }, room: { id: 'room', host: ids[0], members }, loadouts: {}, action() { return true; }, tick() {}, fail(reason) { throw Error(reason); } }); return h; });
+  const [first, ...rest] = games, host = first.game;
+  for (let stage = 2; stage <= 20; stage++) {
+    host.rogueRun.clearedWorld = stage - 1; host.enterLevel(stage, ids[0], true); rest.forEach(h => h.game.coopState(copy(host.coopCapture())));
+    for (let i = 0; i < 110; i++) {
+      games.forEach(h => h.advance(33)); rest.forEach(h => h.game.updatePlayer(1 / 30, { axis: 0, top: 0 }));
+      if (i % 3 === 0) rest.forEach((h, n) => host.coopInput(ids[n + 1], { avatar: copy(h.game.coopAvatar()), actions: [] }));
+    }
+    rest.forEach((h, n) => {
+      const P = h.game.P, seen = host.coop.members[ids[n + 1]].avatar, label = `garden ${stage}, place ${n + 2}`;
+      // A block's edge may nudge a teammate aside; none may be thrown out of the way.
+      assert.ok(Math.abs(P.x - host.levelOriginX(stage) - (n + 1) * 12) < 8, `${label}: ended ${Math.round(P.x - host.levelOriginX(stage))} px from the entry`);
+      assert.equal(P.grounded, true, label); assert.ok(Math.hypot(P.x - seen.x, P.y - seen.y) < 2, `${label}: the host lost sight of the teammate`);
+    });
+  }
+});
+
+test('a joining friend is never put behind a wall or inside rock, wherever the host stands', () => {
+  const both = [0, 1].map(i => ({ id: ids[i], slot: i + 1, ready: true, classId: 'mech' })), h = loadGame({ __pictures: true, __scenes: true }), g = h.game, S = h.window.MaxStageLayout, bad = []; let tried = 0;
+  g.beginCoop({ host: true, user: { id: ids[0] }, room: { id: 'room', host: ids[0], members: both }, loadouts: {}, action() { return true; }, tick() {}, fail(reason) { throw Error(reason); } });
+  const seat = g.coop.members[ids[1]];
+  for (let stage = 1; stage <= 20; stage++) {
+    g.rogueRun.seed = 1; g.rogueRun.world = stage; g.activeStageLayout = null; const L = g.stageLayout(), o = g.levelOriginX(stage), spots = [], b = L.bounds;
+    for (let x = b ? b.x0 + 5 : o - 400; x < (b ? b.x1 - 4 : o + 400); x += 17) spots.push([x, g.surfaceY(x)]);
+    if (b) spots.push([b.x1 - 5, g.surfaceY(b.x1 - 5)]);
+    for (const p of L.platforms) if (p.id !== 'base' && !/^room/.test(p.id)) spots.push([p.x + 2, p.y], [p.x + p.w / 2, p.y], [p.x + p.w - 2, p.y]);
+    for (const [x, y] of spots) {
+      if (S.solid(L, x, y, x, y) || b && (x < b.x0 + 4 || x > b.x1 - 4)) continue; // Nobody can stand here.
+      for (const slot of [2, 3, 4]) {
+        Object.assign(g.P, { x, y }); seat.slot = slot; g.coopJoin(ids[1], { classId: 'mech' }); const a = seat.avatar; tried++;
+        if (b && (a.x < b.x0 + 4 || a.x > b.x1 - 4) || S.solid(L, a.x, a.y, a.x, a.y) || Math.abs(a.x - x) > 36) bad.push(`garden ${stage}, host at ${Math.round(x - o)},${Math.round(y)}, place ${slot}: ${Math.round(a.x - o)},${Math.round(a.y)}`);
+      }
+    }
+  }
+  assert.ok(tried > 5000, `${tried} places`); assert.deepEqual(bad.slice(0, 6), [], `${bad.length} of ${tried} joins`);
+});

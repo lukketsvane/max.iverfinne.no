@@ -3,7 +3,7 @@ function coopGuest(){return !!(coop&&!coop.host);}
 function coopAction(type,data){return !!(coopGuest()&&coop.network.action(type,Object.assign({},data,{world:worldLevel()})));}
 function coopMembers(){return coop?Object.values(coop.members).filter(function(m){return !m.left;}):[];}
 function coopSize(){return coop?coopMembers().length:1;}
-function coopAvatar(){var a={world:worldLevel(),classId:rogueRun.classId,skin:P.skin,x:P.x,y:P.y,vx:P.vx,vy:P.vy,face:P.face,anim:P.anim,frame:P.frame,st:P.st,pounce:rogueRun.classId==='runner'?P.pounce||0:0,rattleMove:P.pounce===1?'salto':P.pounce===2?'splits':P.rattlePose>0?P.rattleMove:'',rattlePose:P.rattlePose||0,rattleClock:P.rattleClock||0,motionName:P.motionName||'',motionTime:P.motionTime||0,motionInput:!!P.motionInput,ladderId:P.st==='ladder'?P.ladderId:null,grounded:P.grounded,wet:!!P.wet,dodging:P.dodgeT>0,lampLit:P.lampLit,exitClimb:!!(climb&&climb.exit),bracing:P.brace>0,curled:P.tun>0,sligoId:P.sligoId||1,sligoMass:sligoMass(P),evo:sligoEvo(),reviveHeld:(lastSeedMode()||campaignDamageMode())&&seedHeld(),tideTend:highTideMode()&&seedHeld(),relayTend:nightRelayMode()&&!!(heldDown||heldSpace||swipeDown),gardenTend:!relicRunMode()&&P.st!=='ladder'&&!!(heldDown||heldSpace||swipeDown)};if(rogueRun.classId==='herbalist')a.mycelInput=coopMycelRequest();return a;}
+function coopAvatar(){var a={place:coop&&coop.members[coop.me]?coop.members[coop.me].place|0:0,world:worldLevel(),classId:rogueRun.classId,skin:P.skin,x:P.x,y:P.y,vx:P.vx,vy:P.vy,face:P.face,anim:P.anim,frame:P.frame,st:P.st,pounce:rogueRun.classId==='runner'?P.pounce||0:0,rattleMove:P.pounce===1?'salto':P.pounce===2?'splits':P.rattlePose>0?P.rattleMove:'',rattlePose:P.rattlePose||0,rattleClock:P.rattleClock||0,motionName:P.motionName||'',motionTime:P.motionTime||0,motionInput:!!P.motionInput,ladderId:P.st==='ladder'?P.ladderId:null,grounded:P.grounded,wet:!!P.wet,dodging:P.dodgeT>0,lampLit:P.lampLit,exitClimb:!!(climb&&climb.exit),bracing:P.brace>0,curled:P.tun>0,sligoId:P.sligoId||1,sligoMass:sligoMass(P),evo:sligoEvo(),reviveHeld:(lastSeedMode()||campaignDamageMode())&&seedHeld(),tideTend:highTideMode()&&seedHeld(),relayTend:nightRelayMode()&&!!(heldDown||heldSpace||swipeDown),gardenTend:!relicRunMode()&&P.st!=='ladder'&&!!(heldDown||heldSpace||swipeDown)};if(rogueRun.classId==='herbalist')a.mycelInput=coopMycelRequest();return a;}
 function coopMemberAvatar(m){return (coopActor?m.id===coopActor.id:m.id===coop.me)?P:m.avatar;}
 function coopCleanAvatar(a){
   if(!a||!['x','y','vx','vy','world'].every(function(k){return Number.isFinite(a[k])&&Math.abs(a[k])<1e7;})||!Object.hasOwn(ANIM,a.anim))return null;
@@ -119,10 +119,15 @@ function coopJoin(id,kit){
   if(!coop||!coop.host)return false;
   var roomMember=coop.network.room.members.find(function(m){return m.id===id;}),m=coop.members[id];if(!roomMember)return false;
   if(!m||m.classId!==window.MaxClasses.clean(kit.classId)){m=coop.members[id]=Object.assign(coopMember(id,roomMember.slot,kit,{}),{place:m?m.place|0:0});coopPlace(m);}
-  else if(m.avatar.world!==worldLevel())coopPlace(m);
+  else if(kit!==m||m.avatar.world!==worldLevel())coopPlace(m);
   m.left=false;m.last=performance.now();if(kit!==m){m.ack=null;m.trust=true;}m.dodge=null;coopNextChoice(m);return true;
 }
-function coopPlace(m){if(nightRelayMode()){relayPlace(m);return;}if(highTideMode()&&placeHighTideMember(m))return;var x=P.x+((m.slot||2)-1)*12;m.avatar=Object.assign(coopAvatar(),{classId:m.classId,skin:m.skin,x:x,y:playerSupportY(x,surfaceY(x)),st:'free',grounded:true,wet:false});m.place=(m.place|0)+1;relocateSligoMember(m);}
+function coopPlace(m){
+  if(nightRelayMode()){relayPlace(m);return;}if(highTideMode()&&placeHighTideMember(m))return;
+  // Beside the host, or on the host's own spot when a wall or rock is in the way.
+  var x=P.x+((m.slot||2)-1)*12,y=playerSupportY(x,surfaceY(x));if(x!==roomX(x)||window.MaxStageLayout.solid(stageLayout(),x,y,x,y)){x=P.x;y=P.y;}
+  m.avatar=Object.assign(coopAvatar(),{classId:m.classId,skin:m.skin,x:x,y:y,st:'free',grounded:true,wet:false});m.place=(m.place|0)+1;relocateSligoMember(m);
+}
 function coopRoster(room){
   if(!coop)return;
   var wasHost=coop.host;coop.host=room.host===coop.me;coop.network.room=room;
@@ -283,6 +288,8 @@ function coopRunnerObserve(m,before,after,now){
 function coopInput(id,packet){
   if(!coop||!coop.host)return;var m=coop.members[id];if(!m||m.left&&!coopJoin(id,m))return;
   var a=coopCleanAvatar(packet.avatar),now=performance.now(),accepted=false,before=m.avatar;
+  // Sent before the player saw where the host last put them; only a step away does it still count.
+  if(a&&Number.isInteger(packet.avatar.place)&&packet.avatar.place!==(m.place|0)&&Math.hypot(a.x-m.avatar.x,a.y-m.avatar.y)>24)a=null;
   if(a){a.classId=m.classId;a.skin=m.skin;if(m.classId!=='runner')a.pounce=0;}
   if(a&&m.classId==='mech'){
     var planted=engineerState(m);
@@ -646,6 +653,13 @@ function coopCapture(){
     pests:capturedPests,bombs:bombs.map(function(b){return Object.assign(coopPlain(b),{perks:coopPlain(b.perks||{})});}),
     birds:crows.map(coopPlain),fauna:smallFauna.map(coopPlain),effects:booms.slice(-30).map(coopPlain),weather:coopPlain(worldWeather),robots:robots,robot:companion?coopPlain(companion.state):null,members:members,acks:acks};
 }
+function coopArrive(s){
+  task=null;climb=null;warp=null;holdWater=null;clearRunInput();P.platform=null;stageLayout();
+  P.x=levelOriginX(s.world)+(coop.members[coop.me].slot-1)*12;P.vx=P.vy=0;P.airJumpUsed=false;hazardHits={};
+  if(s.ascender===coop.me){P.y=surfaceY(P.x);P.grounded=true;P.st='free';setAnim('idle');worldBanner=4;}
+  else{P.y=arrivalY(P.x);P.grounded=false;P.st='float';setAnim('hang');}
+  started=false;
+}
 function coopState(s){
   if(!coop||coop.host||!s||!Number.isInteger(s.world)||s.world<1||s.world>RUN_STAGES||!Array.isArray(s.members)||s.members.length>4)return;
   if(!['plants','garden','seedsOnGround','pests','bombs','birds','fauna'].every(function(k){return Array.isArray(s[k])&&s[k].length<=(k==='garden'?20000:200)&&s[k].every(function(o){return o&&typeof o==='object';});}))return;
@@ -792,7 +806,8 @@ function coopState(s){
     else if(P.brace>0&&q.braceTag===P.braceTag)P.brace=Math.min(P.brace,Math.max(0,+q.braceLeft||0));
     else if(P.tun>0&&q.braceTag===P.braceTag){var tunLeft=Math.max(0,+q.tunLeft||0);if(tunLeft>0)P.tun=Math.min(P.tun,tunLeft);else endTun();}
   });
-  if(ids.indexOf(coop.me)<0)return;
+  // Not on the host's list yet: wait at the entry of the team's garden until the host names a place.
+  if(ids.indexOf(coop.me)<0){if(previousWorld!==s.world)coopArrive(s);return;}
   Object.keys(coop.members).forEach(function(id){coop.members[id].left=ids.indexOf(id)<0;});
   if(typeof mycelRestorePestEvents==='function')floatKrek.forEach(function(k){var old=previousMycelPests.find(function(p){return p.combatId&&p.combatId===k.combatId;});if(old){k.mycelCloudEvents=(Array.isArray(k.mycelCloudEvents)?k.mycelCloudEvents:[]).concat(old.mycelCloudEvents||[]);k.mycelBloomEvents=(Array.isArray(k.mycelBloomEvents)?k.mycelBloomEvents:[]).concat(old.mycelBloomEvents||[]);}Object.assign(k,coopMycelPest(k));k.crownMotionT=Number.isFinite(k.crownMotionT)?Math.max(0,Math.min(3.1,k.crownMotionT)):Math.max(0,Math.min(3.1,(k.attackDuration||0)-(k.attackT||0)));});
   if(previousWorld!==s.world)beginAscentPresentation(previousWorld,s.world,presentAscent);
@@ -808,14 +823,8 @@ function coopState(s){
     });
     companion=coop.members[coop.me].companion||null;
   }
-  if(previousWorld!==s.world){
-    task=null;climb=null;warp=null;holdWater=null;clearRunInput();P.platform=null;
-    P.x=levelOriginX(s.world)+(coop.members[coop.me].slot-1)*12;P.vx=P.vy=0;P.airJumpUsed=false;hazardHits={};
-    if(s.ascender===coop.me){P.y=surfaceY(P.x);P.grounded=true;P.st='free';setAnim('idle');worldBanner=4;}
-    else{P.y=surfaceY(P.x)-80;P.grounded=false;P.st='float';setAnim('hang');}
-    started=false;
-  }
-  if(placed){task=climb=warp=holdWater=null;Object.assign(P,{x:placed.x,y:placed.y,vx:0,vy:0,st:'free',grounded:placed.grounded,platform:null});setAnim('idle');}
+  if(previousWorld!==s.world)coopArrive(s);
+  if(placed){task=climb=warp=holdWater=null;if(Math.abs(placed.x-P.x)>IW)started=false;Object.assign(P,{x:placed.x,y:placed.y,vx:0,vy:0,st:'free',grounded:placed.grounded,platform:playerSupportId(placed.x,placed.y)});setAnim('idle');}
   if(runnerCorrected&&!placed&&previousWorld===s.world){task=climb=warp=holdWater=null;var correctedStomp=wrestlerState(coop.members[coop.me]).stompPhase;Object.assign(P,{x:runnerCorrected.x,y:runnerCorrected.y,vx:runnerCorrected.vx,vy:runnerCorrected.vy,grounded:runnerCorrected.grounded,st:runnerCorrected.st,pounce:correctedStomp===1||correctedStomp===2?correctedStomp:0,platform:playerSupportId(runnerCorrected.x,runnerCorrected.y)});P.rattusMotionObserved=P.rattusCancelledCasts=null;coop.members[coop.me].runnerObserved=null;}
   if(mycelCorrected&&!placed&&previousWorld===s.world){task=climb=warp=holdWater=null;Object.assign(P,{x:mycelCorrected.x,y:mycelCorrected.y,vx:mycelCorrected.vx,vy:mycelCorrected.vy,grounded:mycelCorrected.grounded,st:'free',platform:mycelCorrected.platform,airJumpUsed:mycelCorrected.airJumpUsed,mycelAppliedLaunchSerial:mycelCorrected.castSerial});P.mycelMotionObserved=P.mycelCancelledCasts=null;}
   var mine=coop.members[coop.me];rogueRun.classId=P.classId=mine.classId;rogueRun.skinId=P.skin=mine.skin;rogueRun.perks=mine.perks;rogueRun.traits=mine.traits;
