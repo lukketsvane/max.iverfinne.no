@@ -263,7 +263,7 @@ export class CoopSession {
     if (this.closed) return;
     if (sender === 'state') packet = this.frameReceiver.receiveFragment(sender, packet);
     if (this.closed || !packet || packet.v !== 1 || !Number.isSafeInteger(packet.seq) || !validToken(packet.sid)) return;
-    if (packet.proto !== COOP_PROTOCOL) { if (sender === 'state' && !this.host) this.fail('MAX was updated. Everyone in this garden needs to reload.'); return; }
+    if (packet.proto !== COOP_PROTOCOL) { if (sender === 'state' && !this.host) this.fail('MAX was updated. Everyone must reload.'); return; }
     const stream = sender + ':' + packet.sid;
     if (packet.seq <= (this.received.get(stream) || 0)) return;
     if (JSON.stringify(packet).length > (sender === 'state' ? COOP_TRANSPORT_LIMITS.MAX_FRAME_BYTES : COOP_TRANSPORT_LIMITS.MAX_INPUT_BYTES)) return;

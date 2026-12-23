@@ -50,6 +50,7 @@ function pixelButton(text, action, className) { return pixelText(button('', acti
 function message(text, error = false) {
   if (!status) return;
   status.textContent = text; status.dataset.error = String(error); status.hidden = false;
+  if (error) status.scrollIntoView?.({ block: 'nearest' });
 }
 function cancelPlayIntent() {
   if (!playIntent) return;

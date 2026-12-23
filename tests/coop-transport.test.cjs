@@ -291,7 +291,7 @@ test('a guest refuses legacy hosts, including builds without the garden maps', a
       assert.equal(sent[0].payload.proto, 4); assert.equal(received.length, 1);
       host.receive('guest', { v: 1, proto, seq: 1, sid: 'old-guest-build', actions: [] }); assert.equal(host.closed, false);
       guest.receive('state', { v: 1, proto, seq: 99, sid: 'old-host-build', state: snapshot(2, 10).state });
-      assert.equal(received.length, 1); assert.deepEqual(errors, ['MAX was updated. Everyone in this garden needs to reload.']); assert.equal(guest.closed, true);
+      assert.equal(received.length, 1); assert.deepEqual(errors, ['MAX was updated. Everyone must reload.']); assert.equal(guest.closed, true);
     } finally { await host.leave(); await guest.leave(); }
   }
 });

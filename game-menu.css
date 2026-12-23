@@ -27,7 +27,7 @@
 .max-menu label{display:block;margin-bottom:18px;color:#c1cebf;font-size:11px}
 .max-menu .max-menu-foot{border-top:1px solid var(--line);margin:24px 0 0;padding-top:16px;font-size:10px;color:#8da6aa}
 .max-menu .max-status{margin:14px 0 0;font-size:11px;color:#bacbb7}
-.max-menu[data-screen="play"] .max-status{display:block!important;height:18px;min-height:18px;margin:8px 0 0;overflow:hidden}
+.max-menu[data-screen="play"] .max-status{display:block!important;min-height:18px;margin:8px 0 0}
 .max-menu .max-status:empty{display:none}
 .max-menu .max-status[data-error="true"]{color:#f0b9a1}
 .max-invite:has(.max-status:not(:empty)){margin-bottom:16px}
