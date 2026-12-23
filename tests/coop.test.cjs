@@ -237,3 +237,34 @@ test('a guest wades as steadily as anyone alone, also as Rattus and with a slow 
   }
   assert.ok(times.runner <= times.polge + 4, JSON.stringify(times));
 });
+
+test('a climber reaches the next garden also when the host leaves on the way or misses the request', () => {
+  for (const how of ['the host leaves before the top', 'the host leaves with the request', 'one packet is refused']) {
+    const { games, sync, send } = team(['mech', 'polge'], 2), host = games[0].game, guest = games[1].game;
+    const p = plot({ id: 77, x: host.P.x, stalk: true, growth: 4, health: 1, moisture: 1 });
+    host.gardenPlots = [p]; host.rogueRun.clearedWorld = 1; sync();
+    Object.assign(guest.P, { x: p.x, y: guest.surfaceY(p.x), st: 'free', grounded: true, wet: false, platform: null });
+    assert.equal(guest.requestClimb(guest.gardenPlots[0], true), true);
+    let refused = 0, led = false;
+    const lead = () => { led = true; games[1].network.host = true; guest.coopRoster({ ...games[1].network.room, host: ids[1], members: [games[1].network.room.members[1]] }); };
+    for (let i = 0; i < 700 && guest.rogueRun.world === 1; i++) {
+      games.forEach(h => h.advance(50)); guest.updatePlayer(.05, { axis: 0, top: 48 });
+      const asked = games[1].pending.some(a => a.type === 'travel');
+      if (led) continue;
+      if (how === 'the host leaves before the top' && i === 20 || how === 'the host leaves with the request' && asked) { games[1].pending.length = 0; lead(); continue; }
+      if (how === 'one packet is refused' && asked && !refused) { refused++; host.coopInput(ids[1], { avatar: { ...guest.coopAvatar(), x: 99999 }, actions: games[1].pending.splice(0) }); }
+      else send(1, games[1].pending);
+      sync();
+    }
+    assert.equal(guest.rogueRun.world, 2, how); assert.equal(guest.P.st, 'free', how);
+  }
+});
+
+test('whoever takes over a garden in which nobody has planted yet can still plant there', () => {
+  const { games, sync } = team(['mech', 'polge'], 2), host = games[0].game, guest = games[1].game;
+  guest.rogueRun.plantedThisWorld = true; // Led an earlier garden, or landed beside a plant there.
+  host.rogueRun.clearedWorld = 1; host.enterLevel(2, ids[0], true); sync();
+  guest.P.st = 'free'; games[1].network.host = true; guest.coopRoster({ ...games[1].network.room, host: ids[1], members: [games[1].network.room.members[1]] });
+  for (let i = 0; i < 20; i++) guest.updateGardenFun(.05);
+  assert.equal(guest.rogueRun.world, 2); assert.equal(guest.rogueRun.ended, false);
+});

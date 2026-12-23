@@ -656,7 +656,7 @@ function coopCapture(){
     birds:crows.map(coopPlain),fauna:smallFauna.map(coopPlain),effects:booms.slice(-30).map(coopPlain),weather:coopPlain(worldWeather),robots:robots,robot:companion?coopPlain(companion.state):null,members:members,acks:acks};
 }
 function coopArrive(s){
-  task=null;climb=null;warp=null;holdWater=null;clearRunInput();P.platform=null;stageLayout();
+  task=null;climb=null;warp=null;holdWater=null;clearRunInput();P.platform=null;rogueRun.plantedThisWorld=false;stageLayout();
   P.x=levelOriginX(s.world)+(coop.members[coop.me].slot-1)*12;P.vx=P.vy=0;P.airJumpUsed=false;hazardHits={};
   if(s.ascender===coop.me){P.y=surfaceY(P.x);P.grounded=true;P.st='free';setAnim('idle');worldBanner=4;}
   else{P.y=arrivalY(P.x);P.grounded=false;P.st='float';setAnim('hang');}

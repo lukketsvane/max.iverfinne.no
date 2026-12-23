@@ -4284,7 +4284,7 @@ function requestClimb(p,exitRequested){
     if(!p.stalk||rogueRun.clearedWorld!==worldLevel()||worldLevel()>=RUN_STAGES)return false;
     var onPlant=moss&&P.st==='climb'&&climb&&climb.p===p&&plantClimbAt(P.x,P.y,10)===p;
     if(!stalkInReach(p)&&!onPlant)return false;
-    if(onPlant){climb.exit=true;climb.downArmed=false;climb.boost=0;climb.reachedTop=false;climb.travelQueued=false;spawnExitSeeds(p);return true;}
+    if(onPlant){climb.exit=true;climb.downArmed=false;climb.boost=0;climb.reachedTop=false;spawnExitSeeds(p);return true;}
     return beginClimb(p,true);
   }
   if(plantClimbAt(P.x,P.y,10)!==p||playerWetAt(P.x,P.y))return false;
@@ -4308,7 +4308,7 @@ function beginClimb(p,exitMode){
   if(ownClass().id==='bulwark')cairnInterrupt('climb');
   task=null;holdWater=null;climbGoal=null;jumpBuf=0;
   var gy=surfaceY(p.x);
-  climb={p:p,plantId:p.id,exit:!!exitMode,side:P.x<=p.x?-1:1,v:30,t:0,boost:0,gy:gy,ph:0,downArmed:false,reachedTop:false,travelQueued:false};
+  climb={p:p,plantId:p.id,exit:!!exitMode,side:P.x<=p.x?-1:1,v:30,t:0,boost:0,gy:gy,ph:0,downArmed:false,reachedTop:false};
   P.st='climb';P.grounded=false;P.platform=null;P.vx=0;P.vy=0;P.land=0;P.fidget=null;P.airJumpUsed=false;P.dodgeT=0;cancelPounce();
   P.y=Math.min(P.y,gy-1);setAnim('climb');
   if(exitMode)spawnExitSeeds(p);
@@ -4363,12 +4363,10 @@ function updateClimb(dt,inp){
   if(Math.random()<dt*2.5)parts.push({x:P.x+(Math.random()-.5)*8,y:P.y-8-Math.random()*10,vx:(Math.random()-.5)*10,vy:6+Math.random()*10,l:1.1,m:1.1,c:'96,128,78'});
   if(c.exit&&h>=cloudHeight()-2){
     P.y=c.gy-cloudHeight();c.v=0;
-    if(!c.reachedTop){
-      c.reachedTop=true;chime([392,523,659,784,1047,1319],.075,.05);
-      if(coopGuest()){
-        c.travelQueued=!!coopAction('travel',{plantId:p.id,top:true});
-      }else enterLevel(worldLevel()+1,coop?coop.me:'local',true);
-    }
+    if(!c.reachedTop){c.reachedTop=true;c.askIn=0;chime([392,523,659,784,1047,1319],.075,.05);}
+    // A guest asks again until the garden changes: the host may miss the request or leave with it.
+    if(!coopGuest())enterLevel(worldLevel()+1,coop?coop.me:'local',true);
+    else if((c.askIn-=dt)<=0){c.askIn=1;coopAction('travel',{plantId:p.id,top:true});}
     return;
   }
 }
