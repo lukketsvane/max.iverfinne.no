@@ -119,7 +119,8 @@ function coopJoin(id,kit){
   if(!coop||!coop.host)return false;
   var roomMember=coop.network.room.members.find(function(m){return m.id===id;}),m=coop.members[id];if(!roomMember)return false;
   if(!m||m.classId!==window.MaxClasses.clean(kit.classId)){m=coop.members[id]=Object.assign(coopMember(id,roomMember.slot,kit,{}),{place:m?m.place|0:0});coopPlace(m);}
-  else if(kit!==m||m.avatar.world!==worldLevel())coopPlace(m);
+  // Coming back starts over on their own device, so the host says where they stand. Night Relay keeps the body it knows.
+  else if(kit!==m&&!nightRelayMode()||m.avatar.world!==worldLevel())coopPlace(m);
   m.left=false;m.last=performance.now();if(kit!==m){m.ack=null;m.trust=true;}m.dodge=null;coopNextChoice(m);return true;
 }
 function coopPlace(m){
