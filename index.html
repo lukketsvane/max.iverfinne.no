@@ -3511,7 +3511,7 @@ function resetRogueRun(reason,selection){
   selectedPerk=null;resultAtlasReady=false;clearRunInput();task=null;bombs.length=0;
   climb=null;climbGoal=null;warp=null;P.st='free';P.lampLit=0;P.dodgeCool=0;P.secondaryCool=0;P.skillCool=0;P.utilityCool=P.mechWindup=P.mechFanT=0;bombCool=0;setAnim('idle');
   P.x=levelOriginX(keepWorld);P.y=masterMapMode()?window.MaxMasterMapData.spawn.y:surfaceY(P.x);P.vx=P.vy=0;P.airJumpUsed=false;P.grounded=true;P.coyote=.1;started=false;
-  resetSligoLife();runDropId=0;hazardId=0;initRunStage();
+  secrets.world=wonders.world=0;resetSligoLife();runDropId=0;hazardId=0;initRunStage();
 
   saveGarden();
 }
@@ -3823,7 +3823,7 @@ function updateSeedPickups(dt){
   }
 }
 function levelSpots(L,key){var v=L&&L.spots&&L.spots[key];return !v?[]:Array.isArray(v)?v:[v];}
-function digSpots(){var L=stageLayout(),w=worldLevel();return levelSpots(L,'dig').map(function(s,i){var id='dig:'+w+':'+i;return {id:id,x:s.x,y:s.y,dug:!!seedCollected[id]};});}
+function digSpots(){if(singleSeedMode())return [];var L=stageLayout(),w=worldLevel();return levelSpots(L,'dig').map(function(s,i){var id='dig:'+w+':'+i;return {id:id,x:s.x,y:s.y,dug:!!seedCollected[id]};});}
 function digSeeds(d){return {id:d.id+':s',placeCache:true,x:d.x,y:d.y-8,amount:Math.max(1,seedCount(2)),fall:false,ph:d.x};}
 function digBlast(x,y,context){
   if(coopGuest()||!runActive)return 0;var n=0;

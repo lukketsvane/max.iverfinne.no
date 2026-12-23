@@ -63,3 +63,19 @@ test('late snapshots and host handoff preserve the active wave, seed, plant and 
   assert.equal(q.gardenRaidActive,true);q.coopRoster({...room,host:ids[1],members:[room.members[1]]});q.updateLastSeed(.01);
   assert.equal(q.gardenWave,before.wave);assert.equal(q.rogueRun.survival.remaining,before.remaining);assert.equal(q.gardenSeeds,0);assert.equal(q.seedVital().hp,before.hp);assert.equal(q.gardenPlots[0].id,before.plant);
 });
+test('Last Seed keeps nothing of the garden run before it: no puzzle, meeting, event or free boon',()=>{
+  const {game:g}=loadGame({__pictures:true,__scenes:true,__randomSeed:7});
+  g.resetRogueRun('NEW',{classId:'mech'});g.updateSecrets(0);g.updateWonders(0);
+  Object.assign(g.wonders,{pz:'crack',pzx:g.P.x,pzy:g.surfaceY(g.P.x),pzd:0,en:'statue',enx:g.P.x+30,eny:g.surfaceY(g.P.x+30),enq:'bomb',end:0,ens:0});g.secrets.event='fog';
+  g.resetRogueRun('NEW',{classId:'mech',mode:'last-seed'});
+  const seeds=g.seedPickups.length,boon=!!g.rogueRun.choice,level=g.rogueRun.level;
+  g.wonderBlast(g.P.x,g.P.y);g.wonderBlast(g.P.x+30,g.P.y);
+  assert.equal(g.wonders.pzd,0);assert.equal(g.wonders.end,0);assert.equal(g.seedPickups.length,seeds);assert.equal(!!g.rogueRun.choice,boon);assert.equal(g.rogueRun.level,level);
+  assert.notEqual(g.wonders.world,g.rogueRun.world,'nothing left to draw');assert.notEqual(g.secrets.world,g.rogueRun.world,'no fog from the last garden');
+});
+test('Last Seed has no cracked soil: its seed could not be picked up',()=>{
+  const {game:g}=loadGame({__pictures:true,__scenes:true,__randomSeed:7});
+  g.resetRogueRun('NEW',{classId:'mech'});assert.ok(g.digSpots().length,'the garden itself has a dig spot');const {x,y}=g.digSpots()[0];
+  g.resetRogueRun('NEW',{classId:'mech',mode:'last-seed'});assert.equal(g.digSpots().length,0);
+  g.digBlast(x,y-4);assert.equal(g.seedPickups.filter(q=>/^dig:/.test(q.id)).length,0);
+});
