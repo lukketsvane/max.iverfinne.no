@@ -4598,7 +4598,7 @@ function updateGardenFun(dt){
       gardenRaidT=Math.min(gardenRaidT,openingRaidT());roundLastSecond=-1;
       return;
     }
-    gardenRaidT-=dt;
+    if(!rogueRun.firefly)gardenRaidT-=dt;
     var warning=Math.ceil(gardenRaidT);
     if(warning>0&&warning<=3&&warning!==roundLastSecond){
       roundLastSecond=warning;
@@ -4649,7 +4649,7 @@ function updateGardenFun(dt){
     grantRogueXP(runReward(2+(perfect?1:0)));
     var speed=Math.max(0,70-Math.floor(runElapsed/15));
     gardenAction(130+gardenWave*22+(perfect?180:0)+speed,30+(perfect?12:0),perfect?'PERFECT':'CLEAR');
-    if(masterMapMode())dropRaidReward();
+    dropRaidReward();
     if(gardenWave>=FINAL_WAVE){grantRogueLevel();gardenRaidT=masterMapMode()?0:9999;return;}
     gardenRaidT=Math.max(12,22-raidPressure()*.3);
     saveGarden();

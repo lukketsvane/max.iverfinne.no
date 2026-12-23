@@ -201,9 +201,38 @@ function dropRunItem(type,x,y,owner){
   var item={id:++runDropId,type:type,x:x,y:y==null?surfaceY(x)-10:y,owner:owner||'',ph:Math.random()*6.28};
   runLoot.push(item);return item;
 }
+function roomX(x){var b=stageLayout().bounds;return b?Math.max(b.x0+12,Math.min(b.x1-12,x)):x;}
+// Every 2 px of dry, open floor a gardener can walk to from a spot without a jump.
+function walkFloor(cx,floor,range){
+  var L=stageLayout(),path=[];
+  [-2,2].forEach(function(step){
+    for(var x=cx+Math.max(0,step),px=cx,y=floor;Math.abs(x-cx)<=range;px=x,x+=step){
+      var ledge=window.MaxStageLayout.at(L,x,y,6),next=ledge?ledge.y:bodyFloorY(x,y),wall=window.MaxStageLayout.solid(L,px,y,x,next);
+      if(x!==roomX(x)||Math.abs(next-y)>6||playerWetAt(x,next)||wall&&(wall.x-x)*step<0)break;
+      y=next;path.push({x:x,y:y});
+    }
+  });
+  return path;
+}
+function jumpRoom(x,y,rise){return !window.MaxStageLayout.solid(stageLayout(),x,y-rise,x,y-rise)&&combatLineClear(x,y-12,x,y-rise-20);}
+// The parts of such a floor where a jump straight up is clear and lands back on it.
+function jumpSpots(cx,floor,range){
+  var path=walkFloor(cx,floor,range),xs=path.map(function(q){return q.x;}),lo=Math.min.apply(null,xs)+8,hi=Math.max.apply(null,xs)-8;
+  return path.filter(function(q){return q.x>=lo&&q.x<=hi&&!ladderAt(q.x,q.y-38,12)&&jumpRoom(q.x,q.y,26);});
+}
+// Three jump-high spots along one such floor, or null where they do not fit.
+function giftSpots(cx,floor){
+  var spots=jumpSpots(cx,floor,104),fork=null;
+  function near(x,lo,hi){return spots.reduce(function(best,q){return q.x>=lo&&q.x<=hi&&(!best||Math.abs(q.x-x)<Math.abs(best.x-x))?q:best;},null);}
+  spots.forEach(function(c){
+    var left=near(c.x-46,c.x-60,c.x-28),right=near(c.x+46,c.x+28,c.x+60);
+    if(left&&right&&(!fork||Math.abs(c.x-cx)<Math.abs(fork[0].x-cx)))fork=[c,left,right];
+  });
+  return fork&&fork.map(function(q){return {x:q.x,y:q.y-38};});
+}
 function dropRaidReward(){
-  if(coopGuest()||!masterMapMode()||gardenWave<1||gardenWave>FINAL_WAVE)return;
-  var world=worldLevel(),bit=1<<(gardenWave-1),group=world+':'+gardenWave,data=window.MaxMasterMapData;
+  if(coopGuest()||gardenWave<1||gardenWave>FINAL_WAVE)return;
+  var world=worldLevel(),bit=1<<(gardenWave-1),group=world+':'+gardenWave;
   runPlayers().forEach(function(a){
     var p=nearestGardenPlot(a.p.x);if(!p)return;
     var holder=a.member||rogueRun;
@@ -211,15 +240,15 @@ function dropRaidReward(){
     if(holder.rewardWaves&bit)return;
     holder.rewardWaves=(holder.rewardWaves||0)|bit;
     // Walk beneath any gift without taking it, then jump to make the choice.
-    // Clamping the whole fork keeps three separate targets inside the map.
-    var center=window.MaxMasterMap.x(data,a.p.x,58);
+    // A cramped ledge or water sends the whole fork back to the plant.
+    var x=roomX(a.p.x),home=roomX(p.x),soil=bodyFloorY(x,a.p.y),ledge=window.MaxStageLayout.landing(stageLayout(),x,a.p.y-1,x,soil);
+    var fork=giftSpots(x,ledge?ledge.y:soil)||giftSpots(home,surfaceY(home))||[0,-46,46].map(function(dx){return {x:roomX(home+dx),y:surfaceY(roomX(home+dx))-38};});
     ['feathers','dew','embers'].forEach(function(type,index){
-      var x=window.MaxMasterMap.x(data,center+(index===1?-46:index===2?46:0),12);
-      var reward=dropRunItem(type,x,surfaceY(x)-38,a.member&&a.member.id);
+      var reward=dropRunItem(type,fork[index].x,fork[index].y,a.member&&a.member.id);
       if(!reward)return;
       reward.choiceGroup=group;reward.choiceWorld=world;reward.choiceWave=gardenWave;
       reward.choiceArmed=false;
-      if(!rogueRun.fireflyWard){reward.wave=gardenWave;reward.home=p.x;}
+      if(!rogueRun.fireflyWard){reward.wave=gardenWave;reward.home=home;}
     });
   });
 }
@@ -230,7 +259,7 @@ function armRunChoices(member){
   runLoot.forEach(function(q){if(q.choiceGroup&&q.choiceWorld===worldLevel()&&(q.owner||'')===owner)q.choiceArmed=true;});
 }
 function offersFireflies(item){
-  return item.wave&&item.wave===gardenWave&&masterMapMode()&&!gardenRaidActive&&!bossEvent&&
+  return item.wave&&item.wave===gardenWave&&!gardenRaidActive&&(!bossEvent||bossEvent.status==='ready')&&
     !((rogueRun.fireflyClaims||0)&(1<<(item.wave-1)))&&
     rogueRun.clearedWorld!==worldLevel()&&(gardenWave===FINAL_WAVE||gardenRaidT>=8);
 }
@@ -247,8 +276,49 @@ function claimRunItem(item,member,jump){
   if(!offersFireflies(item))return true;
   rogueRun.fireflyClaims=(rogueRun.fireflyClaims||0)|(1<<(item.wave-1));
   runLoot.forEach(function(q){if(q.wave===gardenWave)delete q.wave;});
-  var data=window.MaxMasterMapData,side=item.home<data.width/2?1:-1,x=window.MaxMasterMap.x(data,item.home+side*72,12);
-  rogueRun.firefly={world:worldLevel(),wave:gardenWave,home:item.home,side:side,step:0,left:8,x:x,y:surfaceY(x)-14};
+  rogueRun.firefly={world:worldLevel(),wave:gardenWave,home:item.home,step:0,x:item.x,y:item.y};
+  lightFirefly(rogueRun.firefly);
+  return true;
+}
+// The lights lead from the plant one short hop, step or ladder at a time and then home; later waves lead further.
+function fireflyTrail(f){
+  var L=stageLayout(),S=window.MaxStageLayout,homeY=surfaceY(f.home),turn=rogueRun.seed+f.world*7+f.wave*3,walked=[],climbed=[],best=0;
+  function open(x,y){
+    return x===roomX(x)&&Math.abs(x-f.home)<=280&&homeY-y<=280&&!playerWetAt(x,y)&&!S.solid(L,x,y,x,y)&&jumpRoom(x,y,16)&&
+      !walked.some(function(q){return Math.abs(q.x-x)<=2&&Math.abs(q.y-y)<=2;});
+  }
+  (function climb(x,y,path,way){
+    if(way>best){best=way;climbed=path;}
+    var floor=walkFloor(x,y,180).map(function(q){return {x:q.x,y:q.y,w:0};}),next=[];
+    walked=walked.concat(floor);
+    L.platforms.forEach(function(p){
+      var px=Math.round(p.x+p.w/2);
+      if(p.w>=12&&p.w<=120&&open(px,p.y)&&floor.some(function(q){return q.y-p.y>=8&&S.hopable(0,q,p)&&!S.solid(L,q.x,p.y,q.x,p.y);}))next.push({x:px,y:p.y});
+    });
+    (L.ladders||[]).forEach(function(q){
+      if(q.bottom-q.top>=8&&open(q.x,q.top)&&floor.some(function(p){return Math.abs(p.x-q.x)<=4&&Math.abs(p.y-q.bottom)<=6;}))next.push({x:q.x,y:q.top});
+    });
+    if(!next.length)[-1,1].forEach(function(side){
+      var end=floor.reduce(function(a,b){return (b.x-a.x)*side>0?b:a;},{x:x,y:y}),sx=end.x+side*12,sy=bodyFloorY(sx,end.y-19);
+      if(Math.abs(end.x-x)<176&&Math.abs(sy-end.y)<=19&&open(sx,sy))next.push({x:sx,y:sy});
+    });
+    for(var i=0;i<next.length&&best<70*f.wave;i++){var q=next[(i+turn)%next.length];climb(q.x,q.y,path.concat(q),way+Math.abs(q.x-x)+Math.abs(q.y-y));}
+  })(f.home,homeY,[],0);
+  var trail=climbed.map(function(q,i){return {x:q.x,y:q.y-(i<climbed.length-1?14:36)};});
+  if(!trail.length){
+    // No ledge within a hop: run along the longer side of the plant's own floor and jump at its end.
+    var sides=[-1,1].map(function(side){return jumpSpots(f.home,homeY,104+turn%17).filter(function(q){return (q.x-f.home)*side>=0;});});
+    var run=sides[sides[0].length===sides[1].length?turn%2:sides[0].length>sides[1].length?0:1];
+    if(run.length)trail=[run[Math.min(36,run.length>>1)],run[run.length-1]].map(function(q,i){return {x:q.x,y:q.y-(i?36:14)};});
+  }
+  return trail.concat({x:f.home,y:homeY-14});
+}
+// Lights the current step of the trail; false once the last light is home.
+function lightFirefly(f){
+  var trail=fireflyTrail(f),light=trail[f.step],next=trail[f.step+1]||light;
+  if(!light)return false;
+  f.limit=f.left=3+(Math.abs(light.x-f.x)+Math.abs(light.y-f.y))/30;
+  f.count=trail.length;f.x=light.x;f.y=light.y;f.nx=next.x;f.ny=next.y;
   return true;
 }
 function updateFirefly(dt){
@@ -263,18 +333,13 @@ function updateFirefly(dt){
     return Math.hypot(a.p.x-f.x,a.p.y-12-f.y)<12;
   });
   if(!caught)return;
-  if(++f.step===1){
-    f.x+=f.side*(32+(rogueRun.seed+f.world*7+f.wave*3)%17);
-    f.y=surfaceY(f.x)-36;
-  }else if(f.step===2){
-    f.x=f.home;f.y=surfaceY(f.home)-14;
-  }else{
-    rogueRun.firefly=null;rogueRun.fireflyWard=1;
-    gardenPlots.forEach(function(p){
-      if(p.dead||p.health<=0)return;
-      p.health=clamp01(p.health+.18);p.moisture=clamp01(p.moisture+.25);p.pulse=1.5;
-    });
-  }
+  f.step++;
+  if(lightFirefly(f))return;
+  rogueRun.firefly=null;rogueRun.fireflyWard=1;
+  gardenPlots.forEach(function(p){
+    if(p.dead||p.health<=0)return;
+    p.health=clamp01(p.health+.18);p.moisture=clamp01(p.moisture+.25);p.pulse=1.5;
+  });
 }
 function blockWithFireflies(p){
   if(!rogueRun.fireflyWard||p.dead||p.health<=0||coopGuest())return false;
@@ -702,13 +767,14 @@ function updateHazardContact(){
 function updateRunDirector(dt){
   if(nightRelayMode())return;
   if(highTideMode()||lastSeedMode()||masterMapMode()){updateRunLoot();updateFirefly(dt);updateRunHazards(dt);return;}
-  updateRunLoot();updateEncounters(dt);updateExpedition(dt);updateStageWeather(dt);updateOverstay(dt);updateRunHazards(dt);
+  updateRunLoot();updateFirefly(dt);updateEncounters(dt);updateExpedition(dt);updateStageWeather(dt);updateOverstay(dt);updateRunHazards(dt);
 }
 function updateOverstay(dt){
   if(coopGuest()||relicRunMode()||!runActive||rogueRun.ended||runIsPaused()||worldLevel()===20||warp||climb&&climb.exit)return;
   var profiles={easy:[240,100],medium:[110,55],hard:[90,45],insane:[70,35]},limits=profiles[rogueRun.difficulty]||profiles.medium;
   var o=rogueRun.overstay;
   if(!o||o.stage!==worldLevel())o=rogueRun.overstay={stage:worldLevel(),count:0,at:limits[0],pending:false,tell:0};
+  if(rogueRun.firefly)o.at+=dt;
   if(rogueRun.worldElapsed<o.at||bossEvent&&bossEvent.status==='active'||floatKrek.filter(function(k){return k.overstay&&k.hp>0;}).length>=3||floatKrek.length>=MAX_ACTIVE_ENEMIES)return;
   if(!o.pending){
     var ingress={active:true,guardsRemaining:1,guardIndex:o.count,type:'nest',x:P.x,y:P.y};warnEncounterGuard(ingress);
@@ -1240,12 +1306,15 @@ function drawRunItem(type,x,y,bright){
 function drawFireflies(t){
   var f=rogueRun.firefly,gold='#f5d25a',cream='#fbf4cf';
   if(f){
+    // The light after this one waits dimly, so the next hop can be planned.
+    var nx=Math.round(f.nx-camX),ny=Math.round(f.ny-camY);
+    if(f.step<f.count-1){disc(nx,ny,4,'rgba(245,210,90,.14)');rect(nx-1,ny-1,2,2,'#a08a48');}
     var x=Math.round(f.x-camX),y=Math.round(f.y-camY+Math.sin(t*5)*1.5),wing=Math.sin(t*18)>0?1:0;
     disc(x,y,9,'rgba(245,210,90,.16)');disc(x,y,5,'rgba(245,210,90,.30)');
     rect(x-2,y-2,5,5,'#4c3c22');rect(x-1,y-2,3,5,gold);rect(x-2,y-1,5,3,gold);
     rect(x-1,y-1,3,3,cream);rect(x-4,y-2-wing,3,1+wing,'#bbebd7');rect(x+2,y-2-wing,3,1+wing,'#bbebd7');
     for(var i=0;i<f.step;i++){
-      var a=t*4+i*Math.PI;
+      var a=t*4+i*2*Math.PI/f.step;
       rect(x+Math.round(8*Math.cos(a))-1,y+Math.round(6*Math.sin(a))-1,2,2,cream);
     }
   }

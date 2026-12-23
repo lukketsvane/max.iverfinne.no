@@ -493,7 +493,7 @@
       if (p.optional) { ctx.fillStyle = '#c3cdcd'; ctx.fillRect(x + Math.floor(p.w / 2), y - 3, 1, 1); }
     });
   }
-  var api = { solid: solid, inRock: inRock, create: create, theme: theme, profile: profile, landing: landing, support: support, at: at, draw: draw, foot: FOOT, move: MOVE, reach: reach, reachable: reachable };
+  var api = { solid: solid, inRock: inRock, create: create, theme: theme, profile: profile, landing: landing, support: support, at: at, draw: draw, foot: FOOT, move: MOVE, reach: reach, hopable: hopable, reachable: reachable };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.MaxStageLayout = api;
 })(typeof window === 'object' ? window : globalThis);

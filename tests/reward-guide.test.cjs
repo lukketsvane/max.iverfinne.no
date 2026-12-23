@@ -40,7 +40,7 @@ test('reward choice alternates with guardian guidance and yields to the real rai
   g.gardenRaidT = 16; g.gardenRaidActive = true;
   assert.equal(g.levelGuideObjective().id, 'raid');
   g.gardenRaidActive = false;
-  g.rogueRun.firefly = { step: 0, left: 8, x: 240, y: 366 };
+  g.rogueRun.firefly = { step: 0, count: 3, left: 8, limit: 8, x: 240, y: 366, nx: 270, ny: 344 };
   assert.equal(g.levelGuideObjective().id, 'firefly');
 });
 

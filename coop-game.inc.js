@@ -678,10 +678,10 @@ function coopState(s){
   runLoot=Array.isArray(s.loot)?s.loot.slice(0,200).map(coopPlain):[];
   runLoot.forEach(function(q){if(pendingChoices.some(function(p){return p.choiceGroup===q.choiceGroup&&p.owner===q.owner;}))q.claiming=true;});
   var trail=s.firefly;
-  rogueRun.firefly=trail&&trail.world===s.world&&trail.wave===s.wave&&masterMapMode()&&[0,1,2].includes(trail.step)&&
-    Math.abs(trail.side)===1&&trail.left>0&&trail.left<=8&&[trail.x,trail.y,trail.home].every(Number.isFinite)?coopPlain(trail):null;
-  rogueRun.fireflyWard=s.fireflyWard===1&&masterMapMode()?1:0;
-  rogueRun.fireflyClaims=masterMapMode()?(s.fireflyClaims|0)&7:0;
+  rogueRun.firefly=trail&&trail.world===s.world&&trail.wave===s.wave&&Number.isInteger(trail.step)&&trail.step>=0&&trail.step<trail.count&&trail.count<=40&&
+    trail.left>0&&trail.left<=trail.limit&&trail.limit<=60&&[trail.x,trail.y,trail.nx,trail.ny,trail.home].every(Number.isFinite)?coopPlain(trail):null;
+  rogueRun.fireflyWard=s.fireflyWard===1?1:0;
+  rogueRun.fireflyClaims=(s.fireflyClaims|0)&7;
   runExpedition=s.expedition&&s.expedition.stage===s.world?coopPlain(s.expedition):null;
   bossEvent=s.bossEvent&&s.bossEvent.stage===s.world?coopPlain(s.bossEvent):null;
   rogueRun.overstay=s.overstay&&s.overstay.stage===s.world?coopPlain(s.overstay):null;
