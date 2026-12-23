@@ -29,6 +29,14 @@ test('a run introduces seven roles in its first minute and all ten within two as
   assert.equal(seen.size, 10); assert.equal(seen.has(8), false);
 });
 
+test('an armoured pest drops its front guard only while a hit from behind staggers it', () => {
+  const { game: g } = fresh(), k = g.makeKrek(1, false, 5), hit = side => { const hp = k.hp; g.damagePest(k, 1, k.x + side * k.face * 10); return hp - k.hp; };
+  Object.assign(k, { x: g.P.x, y: g.P.y - 14, hp: 1000, maxHp: 1000 }); g.floatKrek = [k];
+  const guarded = hit(1); hit(-1); assert.ok(k.flee > 0); assert.equal(hit(1), guarded * 4);
+  for (let i = 0; i < 60 && k.flee > 0; i++) g.updateKrek(1 / 60);
+  assert.equal(hit(1), guarded);
+});
+
 test('new roles arrive on the next selection, live crowds stay mixed and successive selections differ', () => {
   const { game: g } = fresh();
   const first = Array.from({ length: 4 }, () => g.nextRunEnemyKind());
@@ -98,14 +106,6 @@ test('Easy retains its opening grace, low pressure and later rat gates while gai
   for (let world = 1; world <= 20; world++) { const w = g.makeStageWeather(world); assert.notEqual(w.type, 'drought'); assert.notEqual(w.next, 'drought'); }
 });
 
-test('Last Seed starts with four roles, adds caster and shield in wave two and introduces every non-rat role by wave five', () => {
-  const { game: g } = fresh('medium', 'last-seed'), seen = new Map();
-  g.gardenPlots = []; g.gardenSeeds = 1; g.plantGardenSeed(g.P.x);
-  for (let i = 0; i < 1800 && g.gardenWave <= 5; i++) {
-    g.updateRunCompetition(.1); g.updateLastSeed(.1);
-    for (const k of [...g.floatKrek]) { (seen.get(g.gardenWave) || seen.set(g.gardenWave, new Set()).get(g.gardenWave)).add(k.kind); g.damagePest(k, 100000, k.x - k.face * 10); }
-  }
-  assert.equal(seen.get(1).size, 4);
 test('patrols come between waves, then leave the garden quiet after the last one and once its guardian has fallen', () => {
   const after = (wave, cleared) => {
     const { game: g } = fresh(); g.initRunStage();
@@ -119,6 +119,14 @@ test('patrols come between waves, then leave the garden quiet after the last one
   assert.deepEqual(after(1, true), { patrols: false, roaming: true });
 });
 
+test('Last Seed starts with four roles, adds caster and shield in wave two and introduces every non-rat role by wave five', () => {
+  const { game: g } = fresh('medium', 'last-seed'), seen = new Map();
+  g.gardenPlots = []; g.gardenSeeds = 1; g.plantGardenSeed(g.P.x);
+  for (let i = 0; i < 1800 && g.gardenWave <= 5; i++) {
+    g.updateRunCompetition(.1); g.updateLastSeed(.1);
+    for (const k of [...g.floatKrek]) { (seen.get(g.gardenWave) || seen.set(g.gardenWave, new Set()).get(g.gardenWave)).add(k.kind); g.damagePest(k, 100000, k.x - k.face * 10); }
+  }
+  assert.equal(seen.get(1).size, 4);
   assert.ok(seen.get(2).has(4)); assert.ok(seen.get(2).has(5));
   assert.ok(seen.get(3).has(6)); assert.ok(seen.get(4).has(9)); assert.ok(seen.get(4).has(10)); assert.ok(seen.get(5).has(11));
   assert.equal(new Set([...seen.values()].flatMap(s => [...s])).size, 10);

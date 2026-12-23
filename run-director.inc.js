@@ -628,7 +628,7 @@ function enemyKind(){
 }
 function damagePest(k,amount,x,build,context){
   if(coopGuest()||!k||k.hp<=0)return false;
-  var frontal=k.kind===5&&!k.flee&&(x-k.x)*k.face>=-1;
+  var frontal=k.kind===5&&!(k.flee>0)&&(x-k.x)*k.face>=-1;
   var factor=frontal?.25:1;
   if(k.guardianStage&&k.exposed<=0){
     if(k.pattern==='shell'&&(x-k.x)*k.face>=0){factor*=.3;k.shellHits=(k.shellHits||0)+1;if(k.shellHits>=2){k.shellHits=0;openGuardian(k,3.4);}}

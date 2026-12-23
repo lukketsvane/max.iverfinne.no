@@ -76,7 +76,7 @@ function polgeContact(aim,reach,kind){
   }).sort(function(a,b){return enemyDistance(a,c.x,c.y)-enemyDistance(b,c.x,c.y);})};
 }
 function polgeGuarded(k){
-  return k.kind===5&&!k.flee&&(P.x-k.x)*(k.face||1)>=-1||k.guardianStage&&k.exposed<=0&&(k.pattern==='shell'&&(P.x-k.x)*(k.face||1)>=0||['wick','spindle','choir','engine'].indexOf(k.pattern)>=0&&(k.nodes||[]).some(function(n){return n.hp>0;}));
+  return k.kind===5&&!(k.flee>0)&&(P.x-k.x)*(k.face||1)>=-1||k.guardianStage&&k.exposed<=0&&(k.pattern==='shell'&&(P.x-k.x)*(k.face||1)>=0||['wick','spindle','choir','engine'].indexOf(k.pattern)>=0&&(k.nodes||[]).some(function(n){return n.hp>0;}));
 }
 function polgeRecover(hit,b){
   if(!hit||!b.raincoat)return;
