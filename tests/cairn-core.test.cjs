@@ -27,7 +27,7 @@ test('primary reach/front/LOS and every-third action resource do not scale with 
  const wall=fresh(),w=wall.game,s=w.cairnState(),target=pest(w);w.stageLayout().platforms.push({id:'wall',x:w.P.x+8,y:w.P.y-30,w:2,h:40,solid:true});hit(wall,target);close(target.hp,100);assert.equal(s.contactRemainder,0);
 });
 test('heavy ram, elite and guardian contacts take damage without hard windup or charge interruption',()=>{
- for(const fields of [{kind:11,chargeT:.46},{elite:true},{guardianStage:8,pattern:'dash'},{boss:true,finalBoss:false}]){const h=fresh(),g=h.game,k=pest(g,{...fields,windup:.6,vx:30,vy:0});hit(h,k);assert.ok(k.hp<100);assert.equal(k.windup,.6);assert.equal(k.flee,0);assert.equal(k.vx,30);if(fields.chargeT)assert.equal(k.chargeT,.46);}
+ for(const fields of [{kind:11,chargeT:.46},{elite:true},{guardianStage:8,pattern:'dash',phase:1},{boss:true,finalBoss:false}]){const h=fresh(),g=h.game,k=pest(g,{...fields,windup:.6,vx:30,vy:0});hit(h,k);assert.ok(k.hp<100);assert.equal(k.windup,.6);assert.equal(k.flee,0);assert.equal(k.vx,30);if(fields.chargeT)assert.equal(k.chargeT,.46);}
 });
 test('airborne third is denied unpaid, first two can jump during accepted startup, expiry returns to sweep',()=>{
  const h=fresh(),g=h.game,k=pest(g);g.rogueRun.cairn=g.cairnRestoreState({combo:2,comboT:2.4,primaryWorld:g.rogueRun.world});const q=g.cairnState();g.P.grounded=false;assert.equal(g.cairnPrimaryWorld(k,1),false);assert.equal(q.primaryCool,0);assert.equal(q.primarySerial,0);assert.equal(g.classAttackCooldown()>.7,true);

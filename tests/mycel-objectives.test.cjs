@@ -55,7 +55,7 @@ test('a wrong echo note retains its authored penalty and gives no useful Bloom c
 
 test('guardian seals behind actual stone cannot trigger node or core contact', () => {
   const { g, layout } = fresh(), k = g.makeKrek(1, false, 0);
-  Object.assign(k, { x: 32, y: -52, hp: 100, maxHp: 100, guardianStage: 1, pattern: 'wick', exposed: 0, nodes: [{ x: 32, y: -52, hp: 1, kind: 'wick' }] });
+  Object.assign(k, { x: 32, y: -52, hp: 100, maxHp: 100, guardianStage: 1, phase: 1, pattern: 'wick', exposed: 0, nodes: [{ x: 32, y: -52, hp: 1, kind: 'wick' }] });
   g.floatKrek = [k]; wall(layout);
   const blocked = context(g); g.guardianBlast(0, -52, 48, blocked);
   assert.equal(k.nodes[0].hp, 1); assert.equal(k.hp, 100); assert.equal(blocked.useful, false);

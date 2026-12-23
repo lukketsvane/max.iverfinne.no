@@ -52,7 +52,7 @@ test('one run plants, defends, wakes the shrine and climbs through all twenty ga
     const exit = g.gardenPlots.find(p => p.stalk && !p.dead);
     assert.ok(exit, `garden ${stage} grows its way out`);
     put(exit.x, g.surfaceY(exit.x));
-    until('climbs out of the garden', 20, () => g.rogueRun.world === stage + 1, () => { fight(); if (P.st === 'free' && P.grounded && frames % 10 === 0) hold('ArrowUp'); });
+    until('climbs out of the garden', 20, () => g.rogueRun.world === stage + 1, () => { fight(); if (P.st !== 'climb' && P.grounded && frames % 10 === 0) hold('ArrowUp'); });
   }
   assert.equal(g.runWon, true);
 });

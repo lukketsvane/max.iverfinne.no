@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadGame } = require('./game-harness.cjs');
+const { loadGame, fell } = require('./game-harness.cjs');
 
 const data = {
   width: 836, height: 561, spawn: { x: 31, y: 380 },
@@ -278,8 +278,9 @@ test('all twenty guardian fights connect through physical climbs on the same bou
     assert.ok(k.x > 0 && k.x < data.width && Math.abs(k.x - plant.x) >= 70);
     assert.equal(g.runWon, false);
     h.tick(16);
-    g.damagePest(k, 100000, k.x);
-    if (stage === 20) {
+    if (stage < 20) fell(g, k);
+    else {
+      g.damagePest(k, 100000, k.x);
       assert.equal(k.phase, 2);
       for (let phase = 2; phase <= 4; phase++) {
         for (let i = 0; i < 32; i++) g.updateHollowCrown(k, .05);
@@ -431,7 +432,7 @@ test('MASTER host and guest share movement, planting and the same bounded stage 
   sync();
   assert.equal(guest.liveBoss().bossId, 'sprout-sentinel');
   assert.equal(guest.bossEvent.plantId, guest.gardenPlots[0].id);
-  host.damagePest(host.liveBoss(), 10000, host.P.x);
+  fell(host, host.liveBoss());
   sync();
   guest.heldDown = false;
   const skip = { ...guest.coopAvatar(), st: 'climb', exitClimb: true, y: 120 };

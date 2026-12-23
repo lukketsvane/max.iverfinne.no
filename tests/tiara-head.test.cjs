@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadGame, plot } = require('./game-harness.cjs');
+const { loadGame, plot, fell } = require('./game-harness.cjs');
 
 function fresh(difficulty = 'medium', classId = 'polge') {
   const h = loadGame({ __randomSeed: 42 }), g = h.game;
@@ -103,7 +103,7 @@ test('low-health jump adds two warning lanes and keeps the full recovery interva
 test('defeating Tiara cancels her strikes and opens the ordinary physical ascent', () => {
   const h = fresh(), { g, k } = h;
   begin(h, 'jump'); tick(h, k.windup + k.attackDuration + .03); assert.ok(g.runHazards.length);
-  g.damagePest(k, 100000, g.P.x, {});
+  fell(g, k);
   assert.equal(g.rogueRun.bossDefeated, true); assert.equal(g.bossEvent.status, 'defeated');
   assert.equal(g.runHazards.filter(q => q.guardianStage === 10).length, 0);
   assert.equal(g.floatKrek.includes(k), false); assert.equal(g.rogueRun.world, 10, 'victory never teleports the team');
@@ -150,7 +150,7 @@ test('a lethal Cairn counter clears the boss before any landing shock can be cre
   Object.assign(g.P, { x: k.x + 12, y: g.surfaceY(k.x + 12), st: 'free', grounded: true, wet: false, face: -1 });
   assert.equal(g.useClassUtility(), true);
   k.hp = .001; k.cool = 0; g.updateStageBoss(k, .01);
-  Object.assign(k, { windup: 0, attackT: .01, headMotionT: k.attackDuration - .01, headAimX: k.x });
+  Object.assign(k, { windup: 0, attackT: .01, headMotionT: k.attackDuration - .01, headAimX: k.x, phase: 3, exposed: .1 });
   g.updateStageBoss(k, .01);
   assert.ok(k.hp <= 0); assert.equal(g.floatKrek.includes(k), false); assert.equal(g.rogueRun.bossDefeated, true);
   assert.equal(g.runHazards.length, 0, 'victory cannot leave ghost landing strikes');

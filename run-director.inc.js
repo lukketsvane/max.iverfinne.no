@@ -626,18 +626,32 @@ function raidBudget(active){
 function enemyKind(){
   return waveEnemyKind(Math.floor(Math.random()*24));
 }
+// A garden's own guardian fights three acts, like the Crown. Its health holds at each notch on the bar until a hit lands
+// in an opening; that hit ends the act and closes the guard again.
+function guardianActs(k){return k.guardianStage>0&&!k.tideBoss&&k.bossId!=='hollow-crown';}
+function guardianNotch(k){return k.maxHp*(3-k.phase)/3;}
+function guardianHeld(k){return guardianActs(k)&&k.exposed<=0&&k.hp<=guardianNotch(k)+k.maxHp*.021;}
+function enemyHpAfter(k,damage){
+  if(k.bossId==='hollow-crown')return hollowCrownDamage(k,damage);
+  var notch=guardianNotch(k),hp=k.hp-damage;
+  if(!guardianActs(k)||hp>notch)return hp;
+  if(k.exposed<=0)return Math.min(k.hp,notch+k.maxHp*.02);
+  k.exposed=0;k.cool=Math.min(k.cool,.8);return notch;
+}
+// While a garden guardian is awake one hit takes at most a third of a plant or a gardener: three acts must leave time to answer.
+function guardianFightHit(damage,full){return bossEvent&&bossEvent.status==='active'&&bossEvent.stage<RUN_STAGES?Math.min(damage,full/3):damage;}
 function damagePest(k,amount,x,build,context){
   if(coopGuest()||!k||k.hp<=0)return false;
   var frontal=k.kind===5&&!(k.flee>0)&&(x-k.x)*k.face>=-1;
   var factor=frontal?.25:1;
   if(k.guardianStage&&k.exposed<=0){
-    if(k.pattern==='shell'&&(x-k.x)*k.face>=0){factor*=.3;k.shellHits=(k.shellHits||0)+1;if(k.shellHits>=2){k.shellHits=0;openGuardian(k,3.4);}}
+    if(k.pattern==='shell'&&(x-k.x)*k.face>=0){factor*=.3;k.shellHits=(k.shellHits||0)+1;if(k.shellHits===2)openGuardian(k,3.4);}
     if(['wick','spindle','choir','engine'].includes(k.pattern)&&(k.nodes||[]).some(function(n){return n.hp>0;}))factor*=.45;
     if(k.pattern==='echo'&&k.windup>0){openGuardian(k,3.4);if(context)context.useful=true;gardenPlots.forEach(function(p){if(!p.dead&&Math.abs(p.x-k.x)<110)combatPlotRestore(p,.05,.1,context);});}
   }
   if(k.boss&&k.exposed>0)factor*=2;
   var damage=amount*factor*runPlayerPower()/runDurabilityScale(k);
-  var beforeHp=k.hp;k.hp=k.bossId==='hollow-crown'?hollowCrownDamage(k,damage):k.hp-damage;k.flash=1;if(context&&k.hp<beforeHp)context.useful=true;
+  var beforeHp=k.hp;k.hp=enemyHpAfter(k,damage);k.flash=1;if(context&&k.hp<beforeHp)context.useful=true;
   if(k.bossId==='moon-moth'&&k.healing&&k.windup>0){k.healing=false;if(k.guardianStage&&!k.tideBoss)openGuardian(k,3.4);else{k.windup=0;k.exposed=k.guardianStage?2.2:1.4;k.cool=k.exposed+.8;}}
   if(build&&build.emberStacks>=3){k.burn=1.6;k.burnRate=.35;mycelSetBurnCause(k,context);}
   if(!(build&&build.cairnExactStagger)&&!(context&&context.skipHitStagger)&&!k.boss&&!frontal&&(k.divePhase===1||isRat(k)&&k.windup>0||k.healing||!(k.hitStaggerCooldown>0))){staggerKrek(k,.42);k.hitStaggerCooldown=Math.min(3,Math.max(0,runElapsed)/180);}
@@ -710,7 +724,7 @@ function updateRunHazards(dt){
       if(highTideMode()&&h.tide&&!h.absorbed){var mother=highTidePlant(),tip=highTideTip();if(mother&&h.power>0&&Math.abs(tip.x-h.x)<h.r&&Math.abs(tip.y-h.y)<20){highTideDamagePlant(mother,.06*h.power,false,{source:h,kind:'hazard',pointX:tip.x,pointY:tip.y,accepted:true});}}
       if(!highTideMode()&&!h.absorbed&&!rootAbsorb(h))gardenPlots.forEach(function(p){if(h.power>0&&!p.dead&&Math.abs(p.x-h.x)<h.r&&Math.abs(surfaceY(p.x)-h.y)<20){
         if(blockWithFireflies(p))return;
-        p.health=clamp01(p.health-.12*h.power*runDamageScale()*plantProtection(p,false));
+        p.health=clamp01(p.health-guardianFightHit(.12*h.power*runDamageScale(),1)*plantProtection(p,false));
         p.moisture=Math.max(0,p.moisture-.07);p.hit=1;
         if(p.health<=.01)plantFalls(p);
       }});
@@ -992,8 +1006,11 @@ function makeStageBoss(stage,roaming){
   return k;
 }
 function guardianAimX(k,x){return Number.isFinite(k.courtLeft)&&Number.isFinite(k.courtRight)?Math.max(k.courtLeft+8,Math.min(k.courtRight-8,x)):x;}
+// It goes for a gardener on its court's ground; only an empty court turns it on the plant.
 function guardianTarget(k){
   if(!Number.isFinite(k.courtX))return pickKrekTarget(k);
+  var near=guardianActs(k)?guardianPlayers(k).filter(function(a){return !seedDown(a.member)&&a.p.x>=k.courtLeft&&a.p.x<=k.courtRight&&Math.abs(a.p.y-surfaceY(a.p.x))<40;}):[];
+  if(near.length)return near.map(function(a){return a.p;}).sort(function(a,b){return Math.abs(a.x-k.x)-Math.abs(b.x-k.x);})[0];
   var local=gardenPlots.filter(function(p){return guardianCourtPlant(p,k);});
   local.sort(function(a,b){return Math.abs(a.x-k.x)-Math.abs(b.x-k.x);});
   return local[0]||null;
@@ -1019,6 +1036,7 @@ function openGuardian(k,seconds){
 function guardianCoreHit(k,context){
   openGuardian(k,3.4);
   damagePest(k,k.maxHp*.08*runDurabilityScale(k)/(2*runPlayerPower()),k.x,undefined,context);
+  if(k.hp>0)openGuardian(k,3.4);
   chime([523,784,1047],.07,.025);
 }
 function resetGuardianNodes(k){
@@ -1154,7 +1172,8 @@ function updateGardenGuardian(k,dt){
   var anchor=updateBossCombat(k,dt,'guardian');if(anchor===null)return;
   var players=guardianPlayers(k),a=players[k.attack%players.length].p;
   if(k.nodes&&k.nodes.every(function(n){return n.hp<=0;}))resetGuardianNodes(k);
-  beginEnemyWarning(k);k.attack++;k.tell=k.windup=(rogueRun.difficulty==='easy'?1.45:1.15);k.attackDuration=.42;k.settleT=0;
+  // Every attack leaves the glass shell to crack anew.
+  beginEnemyWarning(k);k.attack++;k.tell=k.windup=(rogueRun.difficulty==='easy'?1.45:1.15);k.attackDuration=.42;k.settleT=0;k.shellHits=0;
   var aim=guardianAimX(k,k.attack%2?anchor:Math.max(anchor-96,Math.min(anchor+96,a.x))),dir=aim<k.x?-1:1;
   k.face=dir;k.landX=aim;k.chargeV=dir*(k.pattern==='dash'?145:112);
   var power=.5+Math.min(.35,k.guardianStage*.015),extra=k.phase>1?1:0;

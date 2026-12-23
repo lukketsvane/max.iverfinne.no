@@ -205,4 +205,9 @@ function plot(overrides = {}) {
   };
 }
 
-module.exports = { loadGame, plot };
+// A garden guardian falls in three acts, each ended by a hit into an opening.
+function fell(g, k) {
+  for (; k.hp > 0; k.phase++) { k.exposed = 1; g.damagePest(k, 1e6, k.x); if (k.phase > 3) throw new Error('the guardian outlived its last act'); }
+}
+
+module.exports = { loadGame, plot, fell };
