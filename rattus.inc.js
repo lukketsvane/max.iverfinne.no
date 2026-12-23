@@ -56,7 +56,9 @@ function rattusRefreshMotion(member,now){
   if(q.stompPhase===1||q.stompPhase===2)q.stompAge=Math.min(30,Math.max(q.stompAge,(now-c.stomp)/1000));
   // A correction can retain the last accepted ascent pose past its legal peak.
   // Expire ascent permission without inventing movement, airtime or an apex.
-  if(!coopGuest()&&q.stompPhase===1&&!q.stompAirStart&&q.stompAge>=Math.max(0,-q.stompLaunchVY/GRAV)){
+  // A teammate takes off only when the accepted stomp has reached their screen, and packets arrive unevenly.
+  var remote=member&&coop&&member.id!==coop.me;
+  if(!coopGuest()&&q.stompPhase===1&&!q.stompAirStart&&q.stompAge>=(remote&&!q.stompSeenAir?1:Math.max(0,-q.stompLaunchVY/GRAV)+(remote?.1:0))){
     if(q.stompSeenAir)q.stompPhase=2;else rattusCancelMotion(member,'unobserved-ascent');
   }
   return q;
@@ -180,6 +182,8 @@ function rattusDrivingReleaseWorld(aim,startTag,now){
 function rattusStompWorld(skillTag){
   var member=rattusMember();if(!rattusCanAct()||rattusPhasePolicy().lockStomp||bombCool>0||P.dodgeT>0||member&&member.dodge&&member.dodge.expires>performance.now())return false;
   var q=wrestlerState();if(q.specialCool>0)return false;
+  // Under a roof that touches the head there is no take-off, so no landing would ever end the stomp.
+  var roof=P.grounded&&window.MaxStageLayout.solid(stageLayout(),P.x,P.y,P.x,P.y-1);if(roof&&roof.ceil&&roof.y>P.y-1e-6)return false;
   q.stompStartTag=Number.isSafeInteger(skillTag)&&skillTag>0&&skillTag<=1e9?skillTag:++rattusSerial;q.stompSerial=++rattusSerial;q.stompWorld=worldLevel();q.stompSample=q.momentum;q.stompSpent=Math.min(50,q.momentum);q.momentum-=q.stompSpent;q.specialCool=8*Math.pow(.88,Math.min(3,rogueRun.perks.tailwind||0));q.stompOriginX=P.x;q.stompOriginY=q.apexY=P.y;q.stompSeenAir=q.stompConsumed=q.stompRewarded=q.stompRiseUsed=q.stompAge=0;q.stompAirStart=!P.grounded||climb||P.st==='climb'||P.st==='ladder'?1:0;q.stompPress=q.pressReady&&rattusTimerRemaining(q,'pressT')>0?1:0;q.pressReady=q.pressT=0;
   q.stompLaunchVY=q.stompAirStart?0:Math.max(-500,JUMP_V*ownClass().jump*(1+.06*Math.min(4,rogueRun.perks.spring||0))*featherJump()*1.1);q.stompRiseLimit=q.stompAirStart?0:Math.min(300,q.stompLaunchVY*q.stompLaunchVY/(2*GRAV)+2);q.stompPhase=q.stompAirStart?2:1;
   q.latchPhase=q.drivePhase=0;q.anchorKind='';task=holdWater=null;
@@ -225,13 +229,16 @@ function rattusMovement(member,before,after,dt,context){
   if(q.latchPhase&&q.latchLight){q.releaseVX=Math.max(-180,Math.min(180,Number.isFinite(after.vx)?after.vx:0));q.releaseVY=Math.max(-500,Math.min(500,Number.isFinite(after.vy)?after.vy:0));}
   if(kind==='latch'||kind==='grapple'){
     if(!q.latchPhase||q.latchLight||context.serial!==q.latchSerial||q.latchWorld!==worldLevel())return false;
-    if(distance>Math.min(96-q.latchTravel,180*dt)+1e-6)return false;
+    if(distance>Math.min(96-q.latchTravel,180*(dt+(context.source==='network'?.1:0)))+1e-6)return false;
     q.latchTravel+=distance;q.latchLastX=after.x;q.latchLastY=after.y;q.releaseVX=Math.max(-180,Math.min(180,Number.isFinite(after.vx)?after.vx:(after.x-before.x)/dt));q.releaseVY=Math.max(-500,Math.min(500,Number.isFinite(after.vy)?after.vy:(after.y-before.y)/dt));
     if(authority&&distance>1e-7){q.momentum=Math.min(100,q.momentum+30*Math.min(dt,distance/180));q.movementIdle=0;rattusMoved.set(q,(rattusMoved.get(q)||0)+dt);if(q.latchTravel>=4){rattusSetTimer(q,'grappleT',3);q.grappleSerial=q.latchSerial;}}
     if(q.latchTravel>=96-1e-7||context.source==='physics'&&distance<1e-7&&q.latchAge>.025)q.latchPhase=0;
   }else if(kind==='drive'||kind==='driving'){
     if(q.drivePhase!==2||context.serial!==q.driveSerial||q.driveWorld!==worldLevel())return false;
-    if(distance>Math.min(q.driveLimit-q.driveTravel,180*dt)+1e-6)return false;
+    // Packets of a teammate arrive unevenly; their drive counts from its own first step.
+    var network=context.source==='network',first=network&&!q.driveTravel&&distance>1e-7;
+    if(distance>Math.min(q.driveLimit-q.driveTravel,180*(dt+(network?.1:0)))+1e-6)return false;
+    if(first){q.driveAge=Math.min(q.driveAge,dt);rattusClocks.get(q).drive=context.clock-q.driveAge*1000;}
     q.driveTravel+=distance;q.driveLastX=after.x;q.driveLastY=after.y;q.releaseVX=Math.max(-180,Math.min(180,Number.isFinite(after.vx)?after.vx:0));q.releaseVY=Math.max(-500,Math.min(500,Number.isFinite(after.vy)?after.vy:0));
     if(authority&&distance>1e-7)rattusDriveContact(member,q,before,after);
     if(q.driveTravel>=q.driveLimit-1e-7||context.source==='physics'&&distance<1e-7&&q.driveAge>.025){q.drivePhase=0;rattusSetTimer(q,'driveRecoveryT',.2*Math.pow(.88,Math.min(3,rattusPerks(member).tailwind||0)));}
@@ -239,8 +246,12 @@ function rattusMovement(member,before,after,dt,context){
     if((q.stompPhase!==1&&q.stompPhase!==2)||context.serial!==q.stompSerial||q.stompWorld!==worldLevel()||q.stompConsumed)return false;
     var rise=Math.max(0,before.y-after.y);if(rise>q.stompRiseLimit-q.stompRiseUsed+1e-6||after.y<q.stompOriginY-q.stompRiseLimit-1e-6)return false;
     q.stompRiseUsed+=rise;q.apexY=Math.min(q.apexY,after.y);
-    if(!before.grounded&&before.y<playerSupportY(before.x,before.y)-1e-6||!after.grounded&&after.y<playerSupportY(after.x,after.y)-1e-6)q.stompSeenAir=1;
-    if(q.stompPhase===1&&after.vy>=0)q.stompPhase=2;
+    if(!q.stompSeenAir&&(!before.grounded&&before.y<playerSupportY(before.x,before.y)-1e-6||!after.grounded&&after.y<playerSupportY(after.x,after.y)-1e-6)){
+      q.stompSeenAir=1;
+      // A teammate's flight counts from their own take-off, not from the moment the host accepted it.
+      if(context.source==='network'&&q.stompPhase===1){q.stompAge=Math.max(0,Math.min(q.stompAge,(after.vy-q.stompLaunchVY)/GRAV));rattusClocks.get(q).stomp=context.clock-q.stompAge*1000;q.stompOriginX=before.x;q.stompOriginY=before.y;}
+    }
+    if(q.stompPhase===1&&q.stompSeenAir&&after.vy>=0)q.stompPhase=2;
   }else if(authority&&(kind==='sprint'||kind==='walk')&&context.sprinting&&after.grounded&&distance>1e-7){
     var threshold=RUN_V*window.MaxClasses.get('runner').speed*(1+.06*Math.min(4,rattusPerks(member).stride||0))*.8,speed=Math.abs(after.x-before.x)/dt;
     if(speed>threshold){q.momentum=Math.min(100,q.momentum+20*dt);q.movementIdle=0;rattusMoved.set(q,(rattusMoved.get(q)||0)+dt);}

@@ -197,3 +197,39 @@ test('the first validated Driving segment after rejection can contact once while
   advance(110);send([],at(36));assert.ok(q.driveTravel>firstTravel&&q.driveTravel>=36);assert.ok(target.hp<50,'validated resumed sweep resolves its genuine target contact');assert.equal(q.driveRewarded,1);assert.equal(q.momentum,40);const hp=target.hp;
   advance(110);send([],at(54));assert.equal(target.hp,hp);assert.equal(q.momentum,40,'a repeated target cannot give another cast reward');
 });
+
+// One guest over a connection with a delay and unevenly arriving packets, 15 of them a second each way.
+function lagged(delay,jitter,prepare,act,seconds=1.6){
+  const step=1/60,p=party(),{host,guest,member,peers,send,sync,advance}=p,up=[],down=[];let sent=0,n=0;host.wrestlerState(member).momentum=100;prepare(p);sync();
+  const wobble=()=>jitter*((n*7919)%11/10-.5),from={x:guest.P.x,y:guest.P.y};let high=0,far=0;
+  const run=time=>{for(let t=0;t<time;t+=step){
+    n++;advance(step*1000);guest.updatePlayer(step,{axis:0,top:88});guest.updateRattusCombat(step);host.updateRattusCombat(step);high=Math.max(high,from.y-guest.P.y);far=Math.max(far,guest.P.x-from.x);sent+=step;
+    if(sent>=.066){sent=0;up.push({at:n*step+delay+wobble(),avatar:JSON.parse(JSON.stringify(guest.coopAvatar())),actions:peers[1].pending.map(a=>({...a}))});down.push({at:n*step+delay+wobble(),state:JSON.parse(JSON.stringify(host.coopCapture()))});}
+    while(up.length&&up[0].at<=n*step){const q=up.shift();send(q.actions,q.avatar);}
+    while(down.length&&down[0].at<=n*step){guest.coopState(down.shift().state);guest.activeStageLayout={stage:1,platforms:[],ladders:[],hazards:[],origin:from.x};}
+  }};
+  run(.5);const before=member.runnerCorrection?member.runnerCorrection.serial:0;act(guest,run,from);run(seconds);
+  return {high,far,corrections:(member.runnerCorrection?member.runnerCorrection.serial:0)-before,q:host.wrestlerState(member)};
+}
+const connections=[[.02,0],[.06,.02],[.06,.04],[.12,.04],[.2,.05]],named=([delay,jitter])=>`${delay*1000} ms, jitter ${jitter*1000} ms`;
+
+test('a guest stomps as high as anyone alone at every delay, and is free to act again soon after',()=>{
+  for(const c of connections){
+    const r=lagged(...c,()=>{},guest=>assert.equal(guest.rattusStomp(),true));
+    assert.ok(r.high>40,`${named(c)}: ${r.high.toFixed(1)} of 43 px`);assert.ok(r.q.stompSerial>0&&r.q.consumedLandingSerial===r.q.stompSerial,`${named(c)}: the landing counts`);assert.equal(r.q.stompPhase,0,`${named(c)}: the stomp is over`);assert.ok(r.corrections<=2,`${named(c)}: ${r.corrections} corrections`);
+  }
+});
+
+test('a guest drives as far as anyone alone at every delay',()=>{
+  for(const c of connections){
+    const r=lagged(...c,()=>{},(guest,run,from)=>{const aim={x:from.x+200,y:from.y-12};assert.equal(guest.rattusDrivingStart(aim),true);run(.7);assert.equal(guest.rattusDrivingRelease(aim),true);});
+    assert.ok(r.far>75,`${named(c)}: ${r.far.toFixed(1)} of 80 px`);assert.equal(r.q.drivePhase,0,`${named(c)}: the drive is over`);assert.ok(r.corrections<=2,`${named(c)}: ${r.corrections} corrections`);
+  }
+});
+
+test('a guest latched onto something heavy is pulled there at every delay',()=>{
+  for(const c of connections){
+    const r=lagged(...c,({host,guest})=>anchor(host,guest.P.x+80,guest.P.y-12),(guest,run,from)=>assert.equal(guest.rattusLatch({x:from.x+80,y:from.y-12}),true));
+    assert.ok(r.far>68,`${named(c)}: ${r.far.toFixed(1)} of 74 px`);assert.ok(r.corrections<=2,`${named(c)}: ${r.corrections} corrections`);
+  }
+});

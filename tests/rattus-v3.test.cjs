@@ -153,3 +153,10 @@ test('the new native Crown remains a harmless heavy Tail-latch anchor while real
  for(let i=0;i<12;i++){h.advance(1000/120);g.updatePlayer(1/120,g.readInput());g.updateRattusCombat(1/120);}
  assert.ok(q.latchTravel>0);assert.ok(q.momentum>0);assert.equal(boss.x,position.x);assert.equal(boss.y,position.y);assert.equal(boss.hp,position.hp);assert.equal(boss.vx,0);assert.equal(boss.vy,0);assert.equal(boss.flee,0);assert.equal(boss.phase,1);assert.equal(boss.nodes.length,0);
 });
+
+test('a roof touching the head refuses the stomp for free instead of locking Rattus for half a minute',()=>{
+  const h=fresh(),g=h.game,q=g.wrestlerState(),L=g.stageLayout();for(let i=0;i<30;i++)tick(h,1/60,60,false);
+  const roof={id:'roof',x:g.P.x-40,y:g.P.y-30,w:80,h:12,solid:true};L.platforms=[roof];q.momentum=100;
+  assert.equal(g.P.grounded,true);assert.equal(g.rattusStomp(),false);assert.equal(q.momentum,100);assert.equal(q.specialCool,0);assert.equal(g.rattusPhasePolicy().lockPrimary,false);
+  roof.y-=2;assert.equal(g.rattusStomp(),true,'two pixels of air are enough');for(let i=0;i<60;i++)tick(h,1/60,60,false);assert.equal(g.rattusPhasePolicy().lockPrimary,false,'and he is free again within a second');
+});

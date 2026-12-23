@@ -215,7 +215,8 @@ function coopWithMember(m,fn){
   }finally{m.cool=performance.now()+Math.max(0,bombCool)*1000;P=oldP;rogueRun.classId=oldClass;rogueRun.perks=oldPerks;rogueRun.traits=oldTraits;task=oldTask;holdWater=oldWater;bombCool=oldCool;coopActor=oldActor;climb=oldClimb;warp=oldWarp;}
 }
 // Runner motion is a host accepted cast, not a pounce/velocity claim in an avatar.
-function coopRunnerKind(m){var q=wrestlerState(m),world=worldLevel();return q.drivePhase===2&&q.driveWorld===world?'drive':q.stompPhase>0&&q.stompPhase<3&&q.stompWorld===world?'stomp':q.latchPhase&&q.latchWorld===world&&!q.latchLight?'latch':'walk';}
+// Until the accepted drive has reached the player's screen, their packets still show the walk before it.
+function coopRunnerKind(m,a){var q=wrestlerState(m),world=worldLevel();return q.drivePhase===2&&q.driveWorld===world?(a&&!q.driveTravel&&Math.hypot(a.vx,a.vy)<150?'walk':'drive'):q.stompPhase>0&&q.stompPhase<3&&q.stompWorld===world?'stomp':q.latchPhase&&q.latchWorld===world&&!q.latchLight?'latch':'walk';}
 function coopRunnerCorrect(m,avatar,reason){
   var a=coopCleanAvatar(avatar||m.avatar);if(!a||a.world!==worldLevel())return false;
   a.classId=m.classId;a.skin=m.skin;m.avatar=a;
@@ -239,7 +240,7 @@ function coopRunnerSweep(before,after){
 function coopRunnerValidate(m,a,now){
   rattusRefreshMotion(m,now);
   if(rattusWetBody(m.avatar,m))rattusCancelMotion(m,'water');
-  var q=wrestlerState(m),kind=coopRunnerKind(m),before=m.avatar,policy=rattusPhasePolicy(m),distance=Math.hypot(a.x-before.x,a.y-before.y);
+  var q=wrestlerState(m),kind=coopRunnerKind(m,a),before=m.avatar,slack=.1,policy=rattusPhasePolicy(m),distance=Math.hypot(a.x-before.x,a.y-before.y);
   if(policy.lockLadder&&(a.st==='climb'||a.st==='ladder'||a.exitClimb))return false;
   if(kind==='walk')return true;
   if(a.st!=='free'||!coopRunnerSweep(before,a))return false;
@@ -249,14 +250,14 @@ function coopRunnerValidate(m,a,now){
   if(!intent||intent.kind==='none'||intent.world!==worldLevel())return false;
   if(kind==='latch'||kind==='drive'){
     var travel=kind==='latch'?q.latchTravel:q.driveTravel,age=kind==='latch'?q.latchAge:q.driveAge,limit=kind==='latch'?96:q.driveLimit;
-    if(travel+distance>Math.min(limit,180*age+1)+1e-6)return false;
+    if(travel+distance>Math.min(limit,180*(age+(kind==='drive'?slack:0))+1)+1e-6)return false;
     var elapsed=Math.max(0,Math.min(.5,(now-(m.runnerObserved&&m.runnerObserved.clock||m.last))/1000));
-    if(distance>180*elapsed+1e-6)return false;
+    if(distance>180*(elapsed+slack)+1e-6)return false;
     if(distance>.01){var dot=(a.x-before.x)*intent.vx+(a.y-before.y)*intent.vy,clippedFloor=intent.vy>0&&a.grounded&&Math.abs(a.y-before.y)<1&&coopSupportY(a.x,a.y)!==null;if(dot<-.01||!clippedFloor&&Math.abs((a.x-before.x)*intent.vy-(a.y-before.y)*intent.vx)>distance*180*.35+1)return false;}
   }else{
-    var up=Math.max(0,before.y-a.y),age=q.stompAge,peak=Math.min(age,Math.max(0,-q.stompLaunchVY/GRAV)),rise=Math.min(q.stompRiseLimit,Math.max(0,-q.stompLaunchVY*peak-.5*GRAV*peak*peak));
+    var up=Math.max(0,before.y-a.y),age=q.stompAge+slack,peak=Math.min(age,Math.max(0,-q.stompLaunchVY/GRAV)),rise=Math.min(q.stompRiseLimit,Math.max(0,-q.stompLaunchVY*peak-.5*GRAV*peak*peak));
     if(q.stompAirStart&&up>.01||q.stompPhase===2&&up>.5||q.stompRiseUsed+up>Math.min(q.stompRiseLimit,rise+1)+1e-6||a.y<q.stompOriginY-rise-1||a.y-q.apexY>500*age+1||Math.abs(a.x-q.stompOriginX)>180*age+1)return false;
-    var launch=q.stompAirStart?320:q.stompLaunchVY,terminal=Math.max(0,(340-launch)/GRAV),flight=Math.min(age,terminal),trajectory=q.stompOriginY+launch*flight+.5*GRAV*flight*flight+340*Math.max(0,age-terminal),support=coopSupportY(a.x,a.y);
+    var launch=q.stompAirStart?320:q.stompLaunchVY,terminal=Math.max(0,(340-launch)/GRAV),flight=Math.max(0,Math.min(age,terminal,Math.max(age-2*slack,-launch/GRAV))),trajectory=q.stompOriginY+launch*flight+.5*GRAV*flight*flight+340*Math.max(0,age-terminal),support=coopSupportY(a.x,a.y);
     // A correction can resume an already accepted descent later than its launch
     // clock. Its real next segment must not be rewound to the old global curve.
     if(q.stompPhase===1&&(support===null||Math.abs(a.y-support)>.5)&&a.y<Math.min(floor,trajectory)-2)return false;
@@ -266,7 +267,7 @@ function coopRunnerValidate(m,a,now){
   return true;
 }
 function coopRunnerObserve(m,before,after,now){
-  var kind=coopRunnerKind(m),q=wrestlerState(m),serial=kind==='latch'?q.latchSerial:kind==='drive'?q.driveSerial:kind==='stomp'?q.stompSerial:0;
+  var kind=coopRunnerKind(m,after),q=wrestlerState(m),serial=kind==='latch'?q.latchSerial:kind==='drive'?q.driveSerial:kind==='stomp'?q.stompSerial:0;
   var previous=m.runnerObserved,dt=previous&&previous.world===worldLevel()?Math.max(0,Math.min(.5,(now-previous.clock)/1000)):kind!=='walk'?Math.max(0,Math.min(.5,(now-m.last)/1000)):0;
   m.runnerObserved={world:worldLevel(),clock:now};
   var distance=Math.hypot(after.x-before.x,after.y-before.y),sprint=kind==='walk'&&!m.dodge&&after.st==='free'&&after.grounded&&!after.wet&&dt>0&&distance<=180*dt+.25&&Math.abs(after.x-before.x)/dt>.8*RUN_V*window.MaxClasses.get(m.classId).speed*(1+.06*(m.perks.stride||0));
