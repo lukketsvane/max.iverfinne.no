@@ -173,3 +173,28 @@ test('a cell of Sligo that lands on the outermost pixels of a block slides off, 
   }
   assert.ok(falls > 100, `${falls} falls`);
 });
+
+test('walking out of a pond never stops the game, whichever step leaves the water', () => {
+  for (const [stage, shore, way] of [[10, -151, 1], [9, -470, -1]]) {
+    const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: 5 }), g = h.game, key = way > 0 ? 'ArrowRight' : 'ArrowLeft';
+    g.resetRogueRun('NEW', { classId: 'mech', difficulty: 'easy' }); g.rogueRun.seed = 1; g.enterLevel(stage);
+    const edge = g.levelOriginX(stage) + shore; let leaving = 0;
+    // A wading step splashes every 10 px, so sixty starts a sixth of a pixel apart cover every step that can cross the shore.
+    for (let i = 0; i < 60; i++) {
+      const x = edge - way * (8 + i / 6);
+      Object.assign(g.P, { x, y: g.surfaceY(x), vx: 0, vy: 0, st: 'free', grounded: true, platform: null }); g.floatKrek = [];
+      h.key('keydown', key);
+      for (let f = 0; f < 70 && way * (g.P.x - edge) < 8; f++) { h.tick(1000 / 60); if (g.P.wet && !g.waterAt(g.P.x)) leaving++; }
+      h.key('keyup', key); h.tick(1000 / 60);
+    }
+    assert.ok(leaving > 10, `garden ${stage}: ${leaving} walks crossed the shore in the middle of a frame`);
+  }
+});
+
+test('an error in one frame never ends the game', () => {
+  const h = loadGame(), g = h.game; let asked = 0;
+  g.resetRogueRun('NEW', { classId: 'mech' }); h.window.requestAnimationFrame = () => { asked++; };
+  h.tick(16); assert.equal(asked, 1, 'every frame asks for the next one, once');
+  g.ctx.fillRect = () => { throw new Error('one bad pixel'); };
+  assert.throws(() => h.tick(16), /one bad pixel/); assert.equal(asked, 2, 'also the frame that fails');
+});

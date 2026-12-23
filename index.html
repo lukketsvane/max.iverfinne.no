@@ -6588,6 +6588,8 @@ function drawCrownForeground(t){
 }
 
 function frame(now) {
+  // Asked for first: an error in one frame must not end the game, or the whole team's when it is the host's.
+  requestAnimationFrame(frame);
   var dt = (now - last) / 1000;
   var clockDt=Math.max(0,dt);
   last = now;
@@ -6598,7 +6600,7 @@ function frame(now) {
   if ((window.scrollY || window.scrollX) && window.scrollTo) window.scrollTo(0, 0);
   if (dt < 0) dt = 0;
   coopFrame();
-  if(worldCovered){cancelAscentPresentation();requestAnimationFrame(frame);return;}
+  if(worldCovered){cancelAscentPresentation();return;}
   updateCrownResultPresentation();
   var paused=runIsPaused();
   if(!paused){
@@ -6666,7 +6668,7 @@ function frame(now) {
 
   if (!paused && P.grounded && Math.abs(P.vx) > (P.wet ? 5 : 20)) {
     stepAcc += Math.abs(P.vx) * dt;
-    if (stepAcc > 10.2) { stepAcc = 0; if (P.wet) ripple(P.x, waterAt(P.x).level, 'ring'); else if (Math.random() < 0.7) stepDust(); }
+    if (stepAcc > 10.2) { stepAcc = 0; var pool = P.wet && waterAt(P.x); if (pool) ripple(P.x, pool.level, 'ring'); else if (Math.random() < 0.7) stepDust(); }
   } else stepAcc = 0;
 
   updateCrownCanvasScale();
@@ -6805,7 +6807,6 @@ function frame(now) {
   if(kitTouch||kitHintUntil>tSec)drawTouchKit();
 
   camX = fx; camY = fy;
-  requestAnimationFrame(frame);
 }
 
 var nativeImagePending=new WeakMap(),nativeImageFailed=new WeakSet();
