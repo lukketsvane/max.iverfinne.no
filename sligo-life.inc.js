@@ -95,6 +95,19 @@ function holdSligoTouch(t){
   if(!t||!t.sligo||t.swapped||t.dragged||t.jumped||t.low||performance.now()-t.t0<SLIGO_LIFE.holdMs)return false;
   if(!requestSligoSwap(t.sligo))return false;t.swapped=true;return true;
 }
+// A cell moves in the gardener's own small steps and by the same floor rules: it walks
+// painted stairs both ways and slides off a block's edge.
+function sligoMove(L,b,dt){
+  var S=window.MaxStageLayout,x=b.x,y=b.y;
+  b.vy=Math.min(340,(b.vy||0)+GRAV*dt);b.x+=b.vx*dt;b.y+=b.vy*dt;
+  var hit=S.solid(L,x,y,b.x,b.y),on=b.grounded&&b.platform;
+  if(hit){b.x=hit.x;b.y=hit.y;if(hit.wall)b.vx=0;if(hit.ceil)b.vy=0;if(hit.step)on=hit.top;}
+  var floor=bodyFloorY(b.x,b.y),ledge=b.vy>=0?S.landing(L,x,y,b.x,b.y):null;
+  if(!(ledge&&ledge.y<floor))ledge=b.vy>=0&&on?S.support(L,on,b.x):null;
+  if(ledge)b.y=floor=ledge.y;
+  b.grounded=b.y>=floor;b.platform=ledge?ledge.id:null;
+  if(b.grounded){b.y=floor;b.vy=0;}
+}
 function sligoAI(c,b,lead,m,dt){
   b.bombCool=Math.max(0,(b.bombCool||0)-dt);b.skillCool=Math.max(0,(b.skillCool||0)-dt);b.hurt=Math.max(0,(b.hurt||0)-dt);
   b.throwPose=Math.max(0,(b.throwPose||0)-dt);b.splitT=Math.max(0,(b.splitT||0)-dt);
@@ -102,7 +115,7 @@ function sligoAI(c,b,lead,m,dt){
   var target={x:lead.x-lead.face*(18+b.sligoId*9),y:lead.y},food=null,near=100;
   sligoMeat.forEach(function(q){var d=Math.hypot(q.x-b.x,q.y-b.y);if(d<near&&Math.abs(q.x-lead.x)<130){food=q;near=d;}});
   if(food)target=food;
-  var dx=target.x-b.x,dir=Math.abs(dx)>5?Math.sign(dx):0,L=stageLayout(),oldX=b.x,oldY=b.y;
+  var dx=target.x-b.x,dir=Math.abs(dx)>5?Math.sign(dx):0,L=stageLayout();
   if(dir)b.face=dir;
   var wall=dir&&window.MaxStageLayout.solid(L,b.x,b.y,b.x+dir*7,b.y);
   var ledge=L.platforms.find(function(p){return p.y<b.y-5&&p.y>=b.y-48&&target.y<b.y-10&&Math.abs(p.x+p.w/2-b.x)<45;});
@@ -110,14 +123,8 @@ function sligoAI(c,b,lead,m,dt){
   if(b.grounded&&!b.jumpWait&&(wall&&wall.wall||ledge||target.y<b.y-16&&Math.abs(dx)<28)){
     b.vy=JUMP_V;b.grounded=false;b.platform=null;b.jumpWait=.6;
   }
-  b.vx=approach(b.vx||0,dir*(Math.abs(dx)>80?RUN_V:WALK_V),ACC*dt);b.vy=Math.min(340,(b.vy||0)+GRAV*dt);
-  b.x+=b.vx*dt;b.y+=b.vy*dt;
-  var hit=window.MaxStageLayout.solid(L,oldX,oldY,b.x,b.y);
-  if(hit){b.x=hit.x;b.y=hit.y;if(hit.wall)b.vx=0;if(hit.ceil)b.vy=0;}
-  var floor=bodyFloorY(b.x,b.y),landing=b.vy>=0?window.MaxStageLayout.landing(L,oldX,oldY,b.x,b.y):null;
-  if(landing&&landing.y<floor)floor=landing.y;
-  if(b.y>=floor){b.y=floor;b.vy=0;b.grounded=true;b.platform=landing?landing.id:playerSupportId(b.x,b.y);}
-  else{b.grounded=false;b.platform=null;}
+  b.vx=approach(b.vx||0,dir*(Math.abs(dx)>80?RUN_V:WALK_V),ACC*dt);
+  for(var steps=Math.max(1,Math.ceil(dt*120-1e-7)),i=0;i<steps;i++)sligoMove(L,b,dt/steps);
   b.wet=playerWetAt(b.x,b.y);b.st='free';
   b.anim=b.throwPose>0?'toss':!b.grounded?(b.vy<0?'rise':'fall'):Math.abs(b.vx)>3?'walk':'idle';
   b.clock=(b.clock||0)+dt;b.frame=Math.floor(b.clock*ANIM[b.anim].fps)%ANIM[b.anim].f.length;

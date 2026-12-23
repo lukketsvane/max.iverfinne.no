@@ -135,3 +135,41 @@ test('a gardener who stops at the very edge of a rock block can jump or falls of
     assert.ok(stops.length > 10, 'the depot has free block edges to stop on');
   }
 });
+
+test("Sligo's cells walk every rise that carries Sligo itself", () => {
+  let count = 0;
+  for (const stage of [2, 3, 4, 7, 8, 9, 10, 12, 13, 15, 17, 18, 19]) {
+    const room = enter(stage, 'sligo'), { h, g } = room, c = g.sligoColony(null); g.sligoFeed(c, c.bodies[0], 100);
+    const cell = c.bodies.find(b => b.sligoId !== c.active);
+    const rises = smallSteps(room).concat(room.L.ground && room.L.ground.steps ? stairs(room).map(s => ({ from: s.low, to: s.high, dir: s.dir, edge: s.edge })) : []);
+    for (const { from, to, dir, edge } of rises) {
+      // The active body stands further on, on the higher floor, so the cell follows it across the edge.
+      Object.assign(g.P, { x: edge + dir * Math.min(30, to.w - 4), y: to.y, vx: 0, vy: 0, grounded: true, st: 'free', platform: to.id, face: -dir });
+      Object.assign(cell, { x: edge - dir * Math.min(10, from.w / 2), y: from.y, vx: 0, vy: 0, grounded: true, st: 'free', platform: from.id, jumpWait: 9, bombCool: 9, skillCool: 0, tun: 0, curled: false, sligoMass: .25 });
+      const where = `garden ${stage}: ${from.id} to ${to.id}`; let arrived = false;
+      for (let t = 0; t < .8 && !arrived; t += dt) {
+        h.advance(dt * 1000); g.updateSligoLife(dt);
+        assert.ok(cell.y <= from.y + 1e-6, `${where} drops the cell through the floor`);
+        arrived = cell.grounded && cell.y < from.y;
+      }
+      assert.ok(arrived, `${where} carries the cell up`); count++;
+    }
+  }
+  assert.ok(count > 100, `${count} rises`);
+});
+
+test('a cell of Sligo that lands on the outermost pixels of a block slides off, also at 20 and 30 frames a second', () => {
+  const { h, g, L, S } = enter(2, 'sligo'), c = g.sligoColony(null); g.sligoFeed(c, c.bodies[0], 100);
+  const cell = c.bodies.find(b => b.sligoId !== c.active), blocks = L.platforms.filter(p => p.solid && /^r\d/.test(p.id) && p.w >= 8);
+  let falls = 0;
+  for (const hz of [20, 30]) for (const p of blocks) for (const side of [-1, 1]) for (const high of [40, 45, 50]) {
+    const x = side > 0 ? p.x + p.w + 3.7 : p.x - 3.7;
+    if (S.solid(L, x, p.y - high, x, p.y - 1) || S.landing(L, x, p.y - high, x, p.y - 1)) continue;
+    // The active body waits straight below, so the cell has no reason to walk or jump.
+    Object.assign(g.P, { x: x + 18 + cell.sligoId * 9, y: p.y + 4, vx: 0, vy: 0, grounded: true, face: 1 });
+    Object.assign(cell, { x, y: p.y - high, vx: 0, vy: 330, grounded: false, st: 'free', platform: null, jumpWait: 9, bombCool: 9, tun: 0, curled: false, sligoMass: .25 });
+    for (let i = 0; i < 2 * hz; i++) { h.advance(1000 / hz); g.updateSligoLife(1 / hz); }
+    assert.ok(cell.grounded, `${p.id}, side ${side}, ${hz} frames: the cell hangs at ${cell.x - p.x},${cell.y - p.y}`); falls++;
+  }
+  assert.ok(falls > 100, `${falls} falls`);
+});
