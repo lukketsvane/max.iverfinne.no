@@ -11,24 +11,41 @@ function setup() {
   return h;
 }
 
-test('guide preserves shrine discovery and follows the actual court, summon and fight states', () => {
+test('waves keep the shrine hidden, then the guide follows the actual court, summon and fight states', () => {
   const { game: g } = setup();
-  let q = g.levelGuideObjective();
-  assert.equal(q.id, 'discover'); assert.equal(q.target, null, 'hidden destination remains hidden');
-  g.guardianView = { key: `${g.rogueRun.seed}:1:site-a`, found: true };
-  q = g.levelGuideObjective(); assert.equal(q.id, 'plant'); assert.equal(q.target.x, 100);
-  g.gardenPlots = [plot({ x: 0 })];
-  assert.equal(g.levelGuideObjective().id, 'plant', 'an entry plant cannot substitute for the court');
+  g.gardenSeeds = 0; g.seedPickups = [];
+  assert.equal(g.levelGuideObjective().id, 'seed');
+  g.gardenSeeds = 2; assert.equal(g.levelGuideObjective().id, 'plant'); assert.equal(g.levelGuideObjective().target, undefined);
+  g.gardenPlots = [plot({ x: 0, growth: .5, moisture: .8 })];
+  g.gardenRaidT = 12;
+  let q;
+  for (const wave of [0, 1, 2]) {
+    g.gardenWave = wave; q = g.levelGuideObjective();
+    assert.equal(q.id, 'prepare'); assert.equal(q.target.x, 0, 'hidden destination remains hidden while waves remain');
+  }
+  g.gardenWave = 3;
+  q = g.levelGuideObjective(); assert.equal(q.id, 'plant'); assert.equal(q.target.x, 100, 'an entry plant cannot substitute for the court');
+  g.gardenPlots = [];
+  assert.equal(g.levelGuideObjective().target.x, 100, 'losing the entry plant still leads to the court');
+  g.gardenSeeds = 0; assert.equal(g.levelGuideObjective().id, 'seed');
   g.gardenPlots = [plot({ x: 100, growth: .2 })];
   q = g.levelGuideObjective(); assert.equal(q.id, 'summon'); assert.equal(q.target.x, 120);
   g.runEncounters = [{ active: true, done: false }];
   assert.equal(g.levelGuideObjective().id, 'trial');
   g.bossEvent.status = 'active';
-  q = g.levelGuideObjective(); assert.equal(q.id, 'fight'); assert.equal(q.target.x, 100);
-  g.guardianView.key = `${g.rogueRun.seed}:1:previous-site`;
-  assert.equal(g.levelGuideObjective().id, 'fight', 'a late joiner sees the ongoing shared boss fight');
-  g.bossEvent.status = 'ready';
-  assert.equal(g.levelGuideObjective().target, null, 'discovery cannot leak between gardens or seeds');
+  q = g.levelGuideObjective(); assert.equal(q.id, 'fight', 'a late joiner sees the ongoing shared boss fight'); assert.equal(q.target.x, 100);
+});
+
+test('the last raid, its gifts and its lights come before the shrine', () => {
+  const { game: g } = setup();
+  g.gardenWave = 3; g.gardenSeeds = 1; g.gardenPlots = [plot({ x: 0, growth: .5 })];
+  g.gardenRaidActive = true; assert.equal(g.levelGuideObjective().id, 'raid');
+  g.gardenRaidActive = false; g.rogueRun.firefly = { step: 0, count: 3, left: 5, limit: 5, x: 30, y: -40, nx: 60, ny: -60 };
+  assert.equal(g.levelGuideObjective().id, 'firefly');
+  g.rogueRun.firefly = null; g.tSec = 0;
+  g.runLoot = [{ id: 1, type: 'dew', x: 20, y: -38, choiceGroup: '1:3', choiceWorld: 1, choiceWave: 3, choiceArmed: true }];
+  assert.equal(g.levelGuideObjective().id, 'choice');
+  g.tSec = 4; assert.equal(g.levelGuideObjective().id, 'plant', 'an open gift shares the label with the way on');
 });
 
 test('cleared guide targets only a living physical exit and disappears outside normal runs', () => {
@@ -84,7 +101,7 @@ test('objective and long district labels fit narrow phones at either viewport ed
 function turtleDrawing(seed = 1) {
   const h = loadGame({ __randomSeed: 123 }), g = h.game;
   g.resetRogueRun('Native court cues'); g.rogueRun.seed = seed; g.enterLevel(4, 'local', true);
-  const L = g.stageLayout(), labels = [], arrows = [], rectangles = [];
+  const L = g.stageLayout(), labels = [], arrows = [], rectangles = [], guide = [];
   const context = {
     Image: class {}, loadImg: () => ({}), window: h.window,
     worldLevel: () => g.rogueRun.world, stageLayout: () => L, relicRunMode: () => false,
@@ -95,19 +112,23 @@ function turtleDrawing(seed = 1) {
   // only the drawing sinks are observed, without adding a production API.
   for (const file of ['run-director.inc.js', 'level-guide.inc.js']) vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8'), context);
   Object.assign(context, { P: g.P, rogueRun: g.rogueRun, bossEvent: g.bossEvent,
-    guardianView: { key: '', found: false }, gardenPlots: [], gardenSeeds: 2,
+    guardianView: { key: '', found: false }, gardenPlots: [], gardenSeeds: 2, seedPickups: [],
     runEncounters: [], floatKrek: [], runActive: true, warp: null, IW: 130, IH: 282,
+    gardenWave: 0, FINAL_WAVE: 3, gardenRaidActive: false, gardenRaidT: 20, tSec: 0, coop: null,
+    lastPad: null, kitTouch: null, climb: null, bossSeen: { t: 0 }, seedDown: () => false, seedReviveNearby: () => false,
+    nearestGardenPlot: x => context.gardenPlots.reduce((best, p) => !best || Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best, null),
+    drawGuideLabel: text => { guide.push(text); return { x: 0, y: 0, w: 0, h: 0 }; },
     camX: L.origin - 65, camY: L.authoredSoilY - 190 });
-  function draw() { labels.length = arrows.length = rectangles.length = 0; context.drawBossEvent(0); context.drawLevelGuide(0); }
-  return { g, L, context, labels, arrows, rectangles, draw };
+  function draw() { labels.length = arrows.length = rectangles.length = guide.length = 0; context.drawBossEvent(0); context.drawLevelGuide(0); }
+  return { g, L, context, labels, arrows, rectangles, guide, draw };
 }
 
 test('turtle entry court teaches planting before discovery without revealing a hidden shrine or modifying the run', () => {
   const h = turtleDrawing(), s = h.context, before = JSON.stringify({ L: h.L, event: s.bossEvent, player: s.P, plots: s.gardenPlots, seeds: s.gardenSeeds });
   h.draw();
-  assert.equal(s.guardianView.found, false); assert.equal(s.levelGuideObjective().id, 'discover');
-  assert.equal(s.levelGuideObjective().target, null); assert.equal(h.arrows.length, 0, 'hidden shrine receives no target arrow');
-  assert.deepEqual(h.labels.map(q => q[0]), ['PLANT']);
+  assert.equal(s.guardianView.found, false); assert.equal(s.levelGuideObjective().id, 'plant');
+  assert.ok(!s.levelGuideObjective().target); assert.equal(h.arrows.length, 0, 'hidden shrine receives no target arrow');
+  assert.deepEqual(h.labels.map(q => q[0]), ['PLANT']); assert.deepEqual(h.guide, ['SPACE TO PLANT']);
   assert.equal(h.labels[0][1], Math.round(s.bossEvent.courtX - s.camX), 'entry label anchors to the actual soil court');
   assert.equal(JSON.stringify({ L: h.L, event: s.bossEvent, player: s.P, plots: s.gardenPlots, seeds: s.gardenSeeds }), before);
   s.gardenSeeds = 0; h.draw(); assert.equal(h.labels.length, 0, 'no planting prompt without a seed');
@@ -119,6 +140,7 @@ test('turtle entry court teaches planting before discovery without revealing a h
 
 test('every turtle shrine uses one real court pointer instead of a false downward instruction', () => {
   const h = turtleDrawing(), s = h.context, bounds = s.window.MaxTurtleArt.inspect(h.L).bounds;
+  s.gardenWave = 3;
   for (const site of h.L.guardianSites) {
     s.bossEvent = { ...s.bossEvent, siteId: site.id, x: site.x, y: site.y, status: 'ready' };
     s.P = { ...s.P, x: site.x, y: site.y };

@@ -1,4 +1,4 @@
-// Local wayfinding reads the shared world; it never changes progression or reveals a hidden shrine.
+// Local wayfinding reads the shared world; it never changes progression. A shrine stays hidden until the last wave is over.
 function guideLines(text,width){
   var limit=Math.max(1,Math.floor((width-8)/6)),lines=[],line='';
   String(text).toUpperCase().split(/\s+/).forEach(function(word){
@@ -42,52 +42,59 @@ function rewardGuideObjective(){
   var count=Math.max(0,(traits&&traits[nearest.type])|0),ready=nearest.choiceArmed!==false;
   return {id:'choice',text:ready?'JUMP':'LAND',ready:ready,count:Math.min(3,count),ink:{feathers:'#ddd7a0',embers:'#df9565',dew:'#91c9dc'}[nearest.type],target:nearest};
 }
+function seedObjective(){
+  var seed=seedPickups.reduce(function(best,q){return !best||Math.abs(q.x-P.x)<Math.abs(best.x-P.x)?q:best;},null);
+  return {id:'seed',text:'PICK UP A SEED',ink:'#ddd7a0',target:seed};
+}
+function waterObjective(plant,control){
+  return {id:'water',text:Math.abs(plant.x-P.x)<18?control+' TO WATER':'WATER YOUR PLANT',ink:'#91c9dc',target:plant};
+}
+// After the last wave: a living plant in the shrine's court, then the call.
+function shrineObjective(control){
+  var e=bossEvent,plant=gardenPlots.find(function(p){return guardianCourtPlant(p,e);});
+  if(!plant&&!gardenSeeds)return seedObjective();
+  if(!plant)return {id:'plant',text:P.x>=e.courtLeft+8&&P.x<=e.courtRight-8&&Math.abs(P.y-e.courtY)<16?control+' TO PLANT':'PLANT BY THE SHRINE',ink:'#a7c68c',target:{x:e.courtX,y:e.courtY}};
+  if(!guardianGardenPlant())return waterObjective(plant,control);
+  if(runEncounters.some(function(q){return q.active&&!q.done;}))return {id:'trial',text:'FINISH THE TRIAL',ink:'#a0c9c5',target:null};
+  return {id:'summon',text:Math.abs(P.x-e.x)<=16&&Math.abs(P.y-e.y)<=6?control+' / BOSS':'GO TO THE SHRINE',ink:'#dfba73',target:{x:e.x,y:e.y}};
+}
 function gardenObjective(){
   var plant=nearestGardenPlot(P.x),near=plant&&Math.abs(plant.x-P.x)<18,control=gardenControl();
+  var shrine=bossEvent&&bossEvent.status==='ready',last=shrine&&gardenWave>=FINAL_WAVE;
   if(gardenRaidActive){
     var raid=floatKrek.filter(function(k){return k.raid&&k.hp>0;}).sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});
     return {id:'raid',text:'WAVE '+gardenWave+' / '+FINAL_WAVE+'   '+(rogueRun.raidRemaining+raid.length)+' LEFT',ink:'#df9565',target:raid[0]};
   }
-  if(!plant){
-    if(gardenSeeds)return {id:'plant',text:control+' TO PLANT',ink:'#a7c68c'};
-    var seed=seedPickups.reduce(function(best,q){return !best||Math.abs(q.x-P.x)<Math.abs(best.x-P.x)?q:best;},null);
-    return {id:'seed',text:'PICK UP A SEED',ink:'#ddd7a0',target:seed};
-  }
+  if(!plant&&!last)return gardenSeeds?{id:'plant',text:control+' TO PLANT',ink:'#a7c68c'}:seedObjective();
   var time=Math.ceil(gardenRaidT);
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
   var f=rogueRun.firefly;
-  if(f)return {id:'firefly',text:['CATCH THE LIGHT','JUMP FOR IT','BRING IT HOME'][f.step]+'  '+(f.step+1)+'/3',ink:f.left<2?'#ffae71':'#f5d25a',target:f};
+  if(f)return {id:'firefly',text:(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2?'JUMP FOR IT':'CATCH THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
   var choice=rewardGuideObjective();
   if(choice&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
+  if(last)return shrineObjective(control);
   if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
-  if(gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
+  if(!shrine&&gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
     var call=control==='DRAG DOWN'?'DRAG DOWN + HOLD':'HOLD '+control;
     return {id:'summon',text:near?call+' / BOSS':'BACK TO PLANT',ink:'#dfba73',target:plant};
   }
-  if(plant.moisture<.5||plant.growth<=.12)return {id:'water',text:near?control+' TO WATER':'WATER YOUR PLANT',ink:'#91c9dc',target:plant};
+  if(plant.moisture<.5||plant.growth<=.12)return waterObjective(plant,control);
   return {id:'prepare',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#a7c68c',target:plant};
 }
 function levelGuideObjective(){
   if(!runActive||rogueRun.ended||relicRunMode())return null;
   var world=worldLevel(),exit=exitStalk();
   if(rogueRun.clearedWorld===world)return {id:'exit',text:'CLIMB',ink:'#ddd7a0',target:exit?{x:exit.x,y:surfaceY(exit.x)}:null,label:'EXIT'};
-  var e=bossEvent;if(!e||e.stage!==world||e.status==='calling')return stageLayout().master?gardenObjective():null;
-  if(e.status==='active'){
-    var boss=floatKrek.find(function(k){return k.bossId==='hollow-crown'&&k.guardianStage===world&&k.hp>0;}),text='GUARDIAN',target={x:e.courtX,y:e.courtY},label='GUARDIAN';
-    if(e.plantId)target=liveBoss()||target;
-    if(boss){
-      var phase=boss.crownStage||boss.phase||1,nodes=(boss.nodes||[]).filter(function(n){return n.hp>0;});
-      text=phase===2?'BREAK SEALS':phase===3?'CROWN':phase===4&&nodes.length?'BREAK CORES':'CROWN';
-      if(phase===2&&nodes.length){nodes.sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});target={x:nodes[0].x,y:nodes[0].y};label='SEAL';}
-      else target={x:boss.x,y:boss.y};
-    }
-    return {id:'fight',text:text,ink:'#dfba73',target:target,label:label};
+  var e=bossEvent;if(!e||e.stage!==world||e.status!=='active')return gardenObjective();
+  var boss=floatKrek.find(function(k){return k.bossId==='hollow-crown'&&k.guardianStage===world&&k.hp>0;}),text='GUARDIAN',target={x:e.courtX,y:e.courtY},label='GUARDIAN';
+  if(e.plantId)target=liveBoss()||target;
+  if(boss){
+    var phase=boss.crownStage||boss.phase||1,nodes=(boss.nodes||[]).filter(function(n){return n.hp>0;});
+    text=phase===2?'BREAK SEALS':phase===3?'CROWN':phase===4&&nodes.length?'BREAK CORES':'CROWN';
+    if(phase===2&&nodes.length){nodes.sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});target={x:nodes[0].x,y:nodes[0].y};label='SEAL';}
+    else target={x:boss.x,y:boss.y};
   }
-  var found=guardianView.key===rogueRun.seed+':'+e.stage+':'+e.siteId&&guardianView.found;
-  if(!found)return {id:'discover',text:'EXPLORE',ink:'#dfba73',target:null};
-  if(!guardianGardenPlant())return {id:'plant',text:'PLANT',ink:'#a7c68c',target:{x:e.courtX,y:e.courtY},label:'COURT'};
-  if(runEncounters.some(function(q){return q.active&&!q.done;}))return {id:'trial',text:'TRIAL',ink:'#a0c9c5',target:null};
-  return {id:'summon',text:'TEND',ink:'#dfba73',target:{x:e.x,y:e.y},label:'SHRINE'};
+  return {id:'fight',text:text,ink:'#dfba73',target:target,label:label};
 }
 function drawGuideTarget(q,top){
   if(!q.target||q.id==='exit')return; // The existing exit arrow follows the physical stalk.
@@ -123,7 +130,7 @@ function drawLevelGuide(boonCount){
     if(prize)q={id:'prize',text:'3 LIGHTS FOR A SHIELD',target:prize,ink:'#f5d25a'};
   }
   drawGuideTarget(q,top);
-  if(!stageLayout().master||rogueRun.choice||kitTouch&&kitTouch.kit||climb&&climb.exit||P.st==='float'||seedDown()||seedReviveNearby())return;
+  if(rogueRun.choice||kitTouch&&kitTouch.kit||climb&&climb.exit||P.st==='float'||seedDown()||seedReviveNearby())return;
   if(q.id==='choice'){
     var sx=Math.round(q.target.x-camX),sy=Math.round(q.target.y-camY+Math.sin(tSec*2.5+(q.target.ph||0)));
     if(sx>=8&&sx<IW-8&&sy>=top+12&&sy<IH-18){
@@ -142,7 +149,7 @@ function drawLevelGuide(boonCount){
   if((q.id==='seed'||q.id==='prize'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
   var bounds=drawGuideLabel(text,IW/2,top+2,q.ink);
   if(q.id==='calling'||q.id==='firefly'){
-    var fill=q.id==='calling'?bossEvent.hold:rogueRun.firefly.left/8;
+    var fill=q.id==='calling'?bossEvent.hold:rogueRun.firefly.left/rogueRun.firefly.limit;
     ctx.fillStyle='#45504d';ctx.fillRect(bounds.x,bounds.y+bounds.h,bounds.w,2);
     ctx.fillStyle=q.ink;ctx.fillRect(bounds.x,bounds.y+bounds.h,Math.round(bounds.w*fill),2);
   }
