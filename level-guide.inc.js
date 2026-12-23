@@ -83,7 +83,7 @@ function gardenObjective(){
   var shrine=bossEvent&&bossEvent.status==='ready',last=shrine&&gardenWave>=FINAL_WAVE;
   if(gardenRaidActive){
     var raid=floatKrek.filter(function(k){return k.raid&&k.hp>0;}).sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});
-    return {id:'raid',text:'WAVE '+gardenWave+' / '+FINAL_WAVE+'   '+(rogueRun.raidRemaining+raid.length)+' LEFT',ink:'#df9565',target:raid[0]};
+    return {id:'raid',text:'WAVE '+gardenWave+'/'+FINAL_WAVE+' - '+(rogueRun.raidRemaining+raid.length)+' LEFT',ink:'#df9565',target:raid[0]};
   }
   if(!plant&&!last)return gardenSeeds?plantObjective(control):seedObjective();
   var time=Math.ceil(gardenRaidT);

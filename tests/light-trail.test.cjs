@@ -147,3 +147,12 @@ test('every wave gift hangs over floor the slowest gardener can walk to', () => 
     }
   }
 });
+
+test('all three gifts of a wave hang within a phone screen where the floor leaves room for that', () => {
+  for (const world of [3, 7, 11, 15, 17]) {
+    const { game: g } = loadGame({ __pictures: true, __scenes: true, __randomSeed: 1 });
+    g.resetRogueRun('T', { classId: 'mech', difficulty: 'easy' }); g.rogueRun.seed = 1; g.activeStageLayout = null; g.enterLevel(world, 'local');
+    const x = g.P.x, far = Math.max(...g.giftSpots(x, g.surfaceY(x)).map(q => Math.abs(q.x - x)));
+    assert.ok(far <= 58, `garden ${world}: a gift hangs ${far} px away`);
+  }
+});

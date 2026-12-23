@@ -223,10 +223,14 @@ function jumpSpots(cx,floor,range){
 }
 // Three jump-high spots along one such floor, or null where they do not fit.
 function giftSpots(cx,floor){
-  var spots=jumpSpots(cx,floor,104),fork=null;
+  // A phone shows about 60 px to each side; a fork that fits in there comes first.
+  var spots=jumpSpots(cx,floor,104);return giftFork(cx,spots.filter(function(q){return Math.abs(q.x-cx)<=58;}),46)||giftFork(cx,spots,28);
+}
+function giftFork(cx,spots,gap){
+  var fork=null;
   function near(x,lo,hi){return spots.reduce(function(best,q){return q.x>=lo&&q.x<=hi&&(!best||Math.abs(q.x-x)<Math.abs(best.x-x))?q:best;},null);}
   spots.forEach(function(c){
-    var left=near(c.x-46,c.x-60,c.x-28),right=near(c.x+46,c.x+28,c.x+60);
+    var left=near(c.x-gap,c.x-60,c.x-28),right=near(c.x+gap,c.x+28,c.x+60);
     if(left&&right&&(!fork||Math.abs(c.x-cx)<Math.abs(fork[0].x-cx)))fork=[c,left,right];
   });
   return fork&&fork.map(function(q){return {x:q.x,y:q.y-38};});
@@ -1421,7 +1425,7 @@ function drawRunLoot(t){
     if(q.owner&&coop&&q.owner!==coop.me)return;
     if(q.choiceGroup&&q.claiming)return;
     var x=Math.round(q.x-camX),y=Math.round(q.y-camY+Math.sin(t*2.5+q.ph));if(x<-12||x>IW+12)return;
-    disc(x,y,7,'rgba(161,195,156,.10)');drawRunItem(q.type,x,y,false);
+    disc(x,y,8,'rgba(5,12,15,.5)');disc(x,y,7,'rgba(161,195,156,.10)');drawRunItem(q.type,x,y,false);
   });
 }
 function drawRunHazards(t){
