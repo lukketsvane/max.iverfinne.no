@@ -76,3 +76,19 @@ test('guidance never advertises another owner, an old world, a future reward or 
   dew.choiceWorld = 1; dew.choiceWave = 2;
   assert.equal(g.rewardGuideObjective(), null);
 });
+
+test('the gifts of a wave hang in front of the plant, in the twenty gardens as in the flat room', () => {
+  for (const saved of [{}, { __masterMap: master }]) {
+    const h = loadGame(saved), g = h.game, painted = [];
+    g.resetRogueRun('gifts'); g.menuPaused = false; g.runActive = true;
+    if (!saved.__masterMap) g.enterLevel(6, 'local');
+    h.tick();
+    g.gardenPlots = [plot({ x: g.P.x, growth: 1, moisture: 1 })];
+    g.runLoot = [{ id: 1, type: 'dew', x: g.P.x, y: g.P.y - 26, ph: 0, owner: '', choiceGroup: '1:1', choiceWorld: g.rogueRun.world, choiceWave: 1 }];
+    g.ctx.fillRect = () => painted.push(g.ctx.fillStyle);
+    h.tick();
+    const plant = painted.lastIndexOf('#27342b'), gift = painted.indexOf('rgba(161,195,156,.10)');
+    assert.ok(plant >= 0 && gift >= 0, 'both are on the screen');
+    assert.ok(gift > plant, saved.__masterMap ? 'flat room' : 'real garden');
+  }
+});

@@ -205,12 +205,12 @@ function dropRunItem(type,x,y,owner){
 function roomX(x){var b=stageLayout().bounds;return b?Math.max(b.x0+12,Math.min(b.x1-12,x)):x;}
 // Every 2 px of open floor, dry unless they may wade, that a gardener can walk to from a spot without a jump.
 function walkFloor(cx,floor,range,wade){
-  var L=stageLayout(),path=[];
+  var L=stageLayout(),S=window.MaxStageLayout,path=[];
   [-2,2].forEach(function(step){
-    for(var x=cx+Math.max(0,step),px=cx,y=floor;Math.abs(x-cx)<=range;px=x,x+=step){
-      var ledge=window.MaxStageLayout.at(L,x,y,6),next=ledge?ledge.y:bodyFloorY(x,y),wall=window.MaxStageLayout.solid(L,px,y,x,next);
-      if(x!==roomX(x)||Math.abs(next-y)>6||!wade&&playerWetAt(x,next)||wall&&(wall.x-x)*step<0)break;
-      y=next;path.push({x:x,y:y});
+    for(var x=cx+Math.max(0,step),px=cx,y=floor,on=null;Math.abs(x-cx)<=range;px=x,x+=step){
+      var ledge=on&&S.support(L,on,x)||S.at(L,x,y,6),next=ledge?ledge.y:bodyFloorY(x,y),wall=S.solid(L,px,y,x,next);
+      if(x!==roomX(x)||!ledge&&Math.abs(next-y)>6||!wade&&playerWetAt(x,next)||wall&&(wall.x-x)*step<0)break;
+      y=next;on=ledge&&ledge.id;path.push({x:x,y:y,on:on});
     }
   });
   return path;
@@ -1400,17 +1400,19 @@ function drawRunExploration(t){
     if(e.type==='loom')for(var i=0;i<2;i++){rect(x+(i?8:-8)-3,y-4,7,4,'#536448');rect(x+(i?8:-8)-3,y-6,Math.round(7*(i?e.chargeB:e.chargeA)/2),2,'#77bbb9');}
     if(e.type==='echo')for(var i=0;i<3;i++){var nx=x+(i-1)*23;rect(nx-3,y-12,7,9,'#10171c');rect(nx-2,y-11,5,7,i===e.note?'#77bbb9':'#82725b');}
   });
+  if(stageWeather&&stageWeather.life>0){
+    var dry=stageWeather.type==='drought';ctx.fillStyle=dry?'#b79b68':'#a4bd82';ctx.globalAlpha=.45;
+    for(var i=0;i<9;i++){var x=Math.round((i*47+t*9)%IW),y=Math.round((i*31+t*(dry?-4:8)+IH*20)%IH);ctx.fillRect(x,y,1,dry?1:2);}
+    ctx.globalAlpha=1;
+  }
+}
+function drawRunLoot(t){
   runLoot.forEach(function(q){
     if(q.owner&&coop&&q.owner!==coop.me)return;
     if(q.choiceGroup&&q.claiming)return;
     var x=Math.round(q.x-camX),y=Math.round(q.y-camY+Math.sin(t*2.5+q.ph));if(x<-12||x>IW+12)return;
     disc(x,y,7,'rgba(161,195,156,.10)');drawRunItem(q.type,x,y,false);
   });
-  if(stageWeather&&stageWeather.life>0){
-    var dry=stageWeather.type==='drought';ctx.fillStyle=dry?'#b79b68':'#a4bd82';ctx.globalAlpha=.45;
-    for(var i=0;i<9;i++){var x=Math.round((i*47+t*9)%IW),y=Math.round((i*31+t*(dry?-4:8)+IH*20)%IH);ctx.fillRect(x,y,1,dry?1:2);}
-    ctx.globalAlpha=1;
-  }
 }
 function drawRunHazards(t){
   runHazards.forEach(function(h){
