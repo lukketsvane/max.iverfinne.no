@@ -49,7 +49,7 @@
         Object.assign(rogueRun.perks,{cadence:3,bark:3,tender:3,water:2,mulch:2,spring:1,dash:2});
         Object.assign(rogueRun.perks,rogueRun.classId==='bulwark'?{fault:3}:rogueRun.classId==='polge'?{splinters:3,varnish:2,raincoat:1,haymaker:1,secondwind:1}:rogueRun.classId==='runner'?{needle:3,fletching:2}:rogueRun.classId==='herbalist'?{ferment:3,colony:2}:{blast:3});
       }
-      runActive=true;menuPaused=false;gardenPlots=[];rogueRun.garden=[];floatKrek=[];runEncounters=[];runLoot=[];runHazards=[];bombs=[];gardenSeeds=8;krekSpawnT=gardenRaidT=9999;
+      runActive=true;menuPaused=false;gardenPlots=[];rogueRun.garden=[];floatKrek=[];runEncounters=[];runLoot=[];runHazards=[];bombs=[];gardenSeeds=8;gardenWave=FINAL_WAVE;krekSpawnT=gardenRaidT=9999;
       const courtX=Math.floor(window.MaxMasterMapData.width/2),courtY=surfaceY(courtX);
       bossEvent={stage:20,siteId:'review-crown',siteIndex:0,x:courtX,y:courtY,courtX,courtY,courtLeft:courtX-180,courtRight:courtX+180,status:'ready',startedAt:0};
       const e=bossEvent,plant={id:2001,x:e.courtX,kind:3,seed:79,growth:.24,stalk:false,health:1,moisture:.95,pulse:0,hit:0,age:0};
