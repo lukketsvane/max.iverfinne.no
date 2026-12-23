@@ -9,7 +9,7 @@ function encounter(difficulty = 'medium', classId = 'mech') {
   const e = g.bossEvent;
   g.gardenPlots = [plot({ id: 2001, x: e.courtX, growth: .3 })]; g.floatKrek = [];
   Object.assign(g.P, { x: e.x, y: e.y, st: 'free', grounded: true, wet: false });
-  assert.equal(g.interactBossEvent(), true);
+  g.gardenWave = 3; assert.equal(g.interactBossEvent(), true);
   return { ...h, g, boss: g.liveBoss() };
 }
 function step(g, boss, seconds, hz = 120) {
@@ -160,7 +160,7 @@ test('host handoff preserves the exact four-act attack and objective state', () 
   host.enterLevel(20); const e = host.bossEvent;
   host.gardenPlots = [plot({ id: 201, x: e.courtX, growth: .3 })]; host.floatKrek = [];
   Object.assign(host.P, { x: e.x, y: e.y, st: 'free', grounded: true, wet: false });
-  assert.equal(host.interactBossEvent(), true);
+  host.gardenWave = 3; assert.equal(host.interactBossEvent(), true);
   const boss = host.liveBoss(); advanceTo(host, boss, 4);
   step(host, boss, 1.6);
   host.guardianBlast(boss.nodes[0].x, boss.nodes[0].y, 8);

@@ -88,7 +88,7 @@ test('defeating the final boss delivers a single shared victory to all four play
   const {games,sync}=team(),host=games[0].game;
   host.enterLevel(20);const e=host.bossEvent;
   Object.assign(host.P,{x:e.x,y:e.y,st:'free',grounded:true,wet:false});host.gardenPlots=[plot({id:201,x:e.courtX})];host.floatKrek=[];
-  assert.equal(host.interactBossEvent(),true);const boss=host.liveBoss();sync();
+  host.gardenWave=3;assert.equal(host.interactBossEvent(),true);const boss=host.liveBoss();sync();
   assert.equal(games[1].game.floatKrek[0].boss,true);
   assert.equal(games[1].game.floatKrek[0].maxHp,boss.maxHp);
   host.damagePest(boss,10000,boss.x);assert.equal(boss.phase,2);assert.equal(host.runWon,false);

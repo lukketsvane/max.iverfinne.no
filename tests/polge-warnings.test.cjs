@@ -128,7 +128,7 @@ function crownOrbs(g){
   g.enterLevel(20);const e=g.bossEvent;
   g.gardenPlots=[plot({id:2001,x:e.courtX,growth:.3})];g.floatKrek=[];
   Object.assign(g.P,{x:e.x,y:e.y,st:'free',grounded:true,wet:false});
-  assert.equal(g.interactBossEvent(),true);const k=g.liveBoss();
+  g.gardenWave=3;assert.equal(g.interactBossEvent(),true);const k=g.liveBoss();
   g.crownEnterPhase(k,4);k.crownTransition=0;k.exposed=0;k.attack=1;g.crownBeginAttack(k);
   const h=g.runHazards.find(h=>h.crownOrbit);assert.ok(h);reachImpact(g,h);
   // Avoidance is checked during the moving ring, after an ordinary hazard's

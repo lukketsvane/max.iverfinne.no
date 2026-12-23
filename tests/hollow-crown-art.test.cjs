@@ -59,7 +59,7 @@ test('real shrine arrival and a rapid airborne maul keep both bodies visible bel
     const e = g.bossEvent;
     g.gardenPlots = [plot({ id: 2001, x: e.courtX, growth: .3 })]; g.floatKrek = [];
     Object.assign(g.P, { x: e.x, y: e.y, st: 'free', grounded: true, wet: false });
-    assert.equal(g.interactBossEvent(), true);
+    g.gardenWave = 3; assert.equal(g.interactBossEvent(), true);
     const boss = g.liveBoss();
     assert.ok(Math.abs(boss.x - g.P.x) >= 70, 'use the real distant spawn rather than moving the player beside the boss');
     h.tick(1);
@@ -88,7 +88,7 @@ test('the actual summon gives shallow Crown views enough native height and resto
   g.gardenPlots = [plot({ id: 2001, x: e.courtX, growth: .3 })]; g.floatKrek = [];
   Object.assign(g.P, { x: e.x, y: e.y, st: 'free', grounded: true, wet: false });
   const terrain = JSON.stringify(g.activeStageLayout);
-  assert.equal(g.interactBossEvent(), true); h.tick(16);
+  g.gardenWave = 3; assert.equal(g.interactBossEvent(), true); h.tick(16);
   assert.equal(g.IH, 200); assert.equal(g.IW, 300);
   const canvas = h.elements.get('c'), zoom = Number(canvas.style.transform.match(/scale\(([^)]+)\)/)[1]);
   assert.equal(parseFloat(canvas.style.width) * zoom, 1200, 'the entire canvas uses integer zoom without stretching source cells');

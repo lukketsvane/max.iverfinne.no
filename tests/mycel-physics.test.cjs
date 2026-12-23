@@ -99,6 +99,6 @@ test('post-Relay native projection spends accepted curved path rather than the u
 });
 
 test('Crown Cloud movement uses its independent bounded ledger and preserves raw attack deadlines',()=>{
-  const h=fresh(),g=h.game;g.rogueRun.seed=260926;g.enterLevel(20);const e=g.bossEvent;g.gardenPlots=[plot({id:901,x:e.courtX,growth:.3})];g.floatKrek=[];Object.assign(g.P,{x:e.x,y:e.y,st:'free',grounded:true,wet:false});assert.equal(g.interactBossEvent(),true);const boss=g.liveBoss();
+  const h=fresh(),g=h.game;g.rogueRun.seed=260926;g.enterLevel(20);const e=g.bossEvent;g.gardenPlots=[plot({id:901,x:e.courtX,growth:.3})];g.floatKrek=[];Object.assign(g.P,{x:e.x,y:e.y,st:'free',grounded:true,wet:false});g.gardenWave=3;assert.equal(g.interactBossEvent(),true);const boss=g.liveBoss();
   Object.assign(g.P,{x:boss.x,y:g.surfaceY(boss.x),grounded:true,st:'free',wet:false});cloud(h,boss);Object.assign(boss,{crownTransition:0,phase:1,crownStage:1,crownMove:'leap',windup:0,attackT:.68,attackDuration:.68,crownMotionT:0,fromX:boss.x,landX:boss.x+20,y:g.surfaceY(boss.x)-32});const x=boss.x;g.updateHollowCrown(boss,.1);close(boss.attackT,.58);close(boss.crownMotionT,.09);close(boss.x-x,20*.09/.68);assert.ok(boss.y<g.surfaceY(boss.x)-32);assert.ok(boss.crownMotionT<=3.1);assert.equal(boss.phase,1);
 });

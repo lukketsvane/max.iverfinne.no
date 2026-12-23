@@ -134,7 +134,7 @@ test('server-aged Stomp ascent resumes witnessed descent or cancels a paid unwit
 test('real Rattus B, Driving and landing Stomp respect both Crown act boundaries and cannot consume newly revealed objectives',()=>{
  for(const verb of ['primary','driving','stomp'])for(const act of [1,3]){
   const h=loadGame({__randomSeed:4242}),g=h.game;g.resetRogueRun('rattus-crown',{classId:'runner',skinId:'moss',difficulty:'medium'});g.rogueRun.seed=260926;g.enterLevel(20);
-  const event=g.bossEvent;g.gardenPlots=[plot({id:2001,x:event.courtX,growth:.3})];g.floatKrek=[];Object.assign(g.P,{x:event.x,y:event.y,st:'free',grounded:true,wet:false});assert.equal(g.interactBossEvent(),true);const boss=g.liveBoss();
+  const event=g.bossEvent;g.gardenPlots=[plot({id:2001,x:event.courtX,growth:.3})];g.floatKrek=[];Object.assign(g.P,{x:event.x,y:event.y,st:'free',grounded:true,wet:false});g.gardenWave=3;assert.equal(g.interactBossEvent(),true);const boss=g.liveBoss();
   if(act===3){g.damagePest(boss,100000,boss.x);for(let i=0;i<192;i++)g.updateHollowCrown(boss,1/120);boss.nodes.slice().forEach(n=>g.guardianBlast(n.x,n.y,12));for(let i=0;i<192;i++)g.updateHollowCrown(boss,1/120);assert.equal(boss.phase,3);}
   boss.hp=boss.maxHp*(act===1?.66:.22)+.1;Object.assign(g.P,{x:boss.x-13,y:g.surfaceY(boss.x-13),vx:0,vy:0,st:'free',grounded:true,wet:false,face:1});g.bombCool=0;
   const position={x:boss.x,y:boss.y},q=g.wrestlerState();q.momentum=100;
@@ -148,7 +148,7 @@ test('real Rattus B, Driving and landing Stomp respect both Crown act boundaries
  }
 });
 test('the new native Crown remains a harmless heavy Tail-latch anchor while real actor travel earns Momentum',()=>{
- const h=loadGame({__randomSeed:4242}),g=h.game;g.resetRogueRun('rattus-crown',{classId:'runner',skinId:'moss',difficulty:'medium'});g.rogueRun.seed=260926;g.enterLevel(20);const event=g.bossEvent;g.gardenPlots=[plot({id:2001,x:event.courtX,growth:.3})];g.floatKrek=[];Object.assign(g.P,{x:event.x,y:event.y,st:'free',grounded:true,wet:false});assert.equal(g.interactBossEvent(),true);const boss=g.liveBoss();
+ const h=loadGame({__randomSeed:4242}),g=h.game;g.resetRogueRun('rattus-crown',{classId:'runner',skinId:'moss',difficulty:'medium'});g.rogueRun.seed=260926;g.enterLevel(20);const event=g.bossEvent;g.gardenPlots=[plot({id:2001,x:event.courtX,growth:.3})];g.floatKrek=[];Object.assign(g.P,{x:event.x,y:event.y,st:'free',grounded:true,wet:false});g.gardenWave=3;assert.equal(g.interactBossEvent(),true);const boss=g.liveBoss();
  Object.assign(g.P,{x:boss.x-60,y:g.surfaceY(boss.x-60),vx:0,vy:0,st:'free',grounded:true,wet:false,face:1});const q=g.wrestlerState(),position={x:boss.x,y:boss.y,hp:boss.hp};assert.equal(g.rattusLatch({x:boss.x,y:boss.y}),true);assert.equal(q.latchLight,0);
  for(let i=0;i<12;i++){h.advance(1000/120);g.updatePlayer(1/120,g.readInput());g.updateRattusCombat(1/120);}
  assert.ok(q.latchTravel>0);assert.ok(q.momentum>0);assert.equal(boss.x,position.x);assert.equal(boss.y,position.y);assert.equal(boss.hp,position.hp);assert.equal(boss.vx,0);assert.equal(boss.vy,0);assert.equal(boss.flee,0);assert.equal(boss.phase,1);assert.equal(boss.nodes.length,0);

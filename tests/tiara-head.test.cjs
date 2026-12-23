@@ -9,7 +9,7 @@ function fresh(difficulty = 'medium', classId = 'polge') {
   const e = g.bossEvent;
   g.gardenPlots = [plot({ id: 10, x: e.courtX, growth: .5 })];
   Object.assign(g.P, { x: e.x, y: e.y, grounded: true, st: 'free', wet: false });
-  assert.equal(g.interactBossEvent(), true);
+  g.gardenWave = 3; assert.equal(g.interactBossEvent(), true);
   const k = g.floatKrek.find(q => q.boss);
   return { ...h, g, k };
 }
@@ -123,7 +123,7 @@ test('accepted head motion and spent contacts survive guest snapshots and host h
   const e = g.bossEvent;
   g.gardenPlots = [plot({ id: 10, x: e.courtX, growth: .5 })];
   Object.assign(g.P, { x: e.x, y: e.y, grounded: true, wet: false, st: 'free' });
-  assert.equal(g.interactBossEvent(), true);
+  g.gardenWave = 3; assert.equal(g.interactBossEvent(), true);
   const k = g.floatKrek[0], member = g.coop.members[ids[1]];
   Object.assign(k, { attack: 2, headMove: 'roll', windup: 0, attackT: .9, attackDuration: .9, headFromX: k.x, headAimX: k.x + 90, headMotionT: 0, warnedAttack: true, warningSerial: 1, combatId: 777 });
   Object.assign(member.avatar, { world: 10, x: k.x + 35, y: g.surfaceY(k.x + 35), grounded: true, wet: false, st: 'free' });
