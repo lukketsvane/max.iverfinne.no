@@ -52,7 +52,7 @@ test('until the picture is there its floors, ladders and ground are drawn plain,
     g.drawPlatforms(0);
     for (const p of ledges) assert.ok(drawn.some(q => q[0] === p.x - L.art.x && q[1] === p.y - L.art.y && q[2] === p.w), `garden ${stage}: ledge ${p.id}`);
     for (const q of ladders) assert.ok(drawn.filter(r => Math.abs(r[0] - (q.x - L.art.x)) <= 8 && r[1] >= q.top - L.art.y && r[1] < q.bottom - L.art.y).length > 5, `garden ${stage}: ladder ${q.id}`);
-    const soil = q => q[0] === 200 && q[2] === 1 && Math.abs(q[1] + L.art.y - g.surfaceY(L.art.x + 200)) <= 1;
+    const soil = q => q[0] <= 200 && q[0] + q[2] > 200 && Math.abs(q[1] + L.art.y - g.surfaceY(L.art.x + 200)) <= 1;
     assert.equal(drawn.some(soil), !!L.scene, 'the frame draws the ground of every other garden itself');
     Object.assign(L.art.img, { complete: true, naturalWidth: L.art.w }); drawn.length = 0; g.drawPlatforms(0);
     assert.ok(!drawn.some(soil));

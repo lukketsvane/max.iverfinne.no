@@ -42,10 +42,12 @@
       "tests/floor-steps.test.cjs and tests/scene-levels.test.cjs: painted stairs, rubble stairs, jumps against blocks and falls after a hit",
       "tests/guardian-acts.test.cjs: three acts, openings, strikes led off the plant and the limit per hit",
       "tests/garden-preload.test.cjs: pictures fetched one garden early and asked for again",
+      "tests/ground-drawing.test.cjs: the ground in one stroke per level stretch; 420 views of all twenty gardens compared pixel for pixel with the build before",
+      "tests/run-variety.test.cjs: distant pests stay out of the rock, and puzzles, meetings and the hidden glint stand on open soil",
       "98f5f9b was published on 23 December; its page and map scripts were compared byte for byte with the tested build"
     ],
-    "limits": "Played by scripts and in Chromium, not by people. Safari is covered only by the menu, pixel and run-finish checks in CI. Eight gardens draw at about half the flat room's speed on a slow phone.",
-    "nextStep": "Cut the drawing cost of the eight slow gardens, fix the remaining review findings, then play a full run on a real phone."
+    "limits": "Played by scripts and in Chromium, not by people. Safari is covered only by the menu, pixel and run-finish checks in CI. With the processor slowed four times, a raid now runs at 56-59 frames a second in the heaviest gardens (48-51 before); no real slow phone has been measured.",
+    "nextStep": "Fix the remaining small review findings, then play a full run on a real phone."
   },
   "masterPlaythrough": {
     "requested": "2026-12-19",
