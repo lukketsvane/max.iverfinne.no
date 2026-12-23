@@ -18,7 +18,10 @@ function server(){
       const queue=failures.get(id+':'+action);if(queue?.length){const failure=queue.shift();if(failure.throw)throw failure.throw;return response(failure.error,failure.status);}
       if(name==='max_coop_global'||name==='max_coop_join'){
         if(room.state==='closed')return response({message:'This garden has closed.',code:'PT404'},404);
-        if(!room.members.some(m=>m.id===id))return response({message:'The garden is full.',code:'PT409'},409);
+        if(!room.members.some(m=>m.id===id)){
+          if(!net.open)return response({message:'The garden is full.',code:'PT409'},409);
+          room.members.push({id,slot:[1,2,3,4].find(slot=>!room.members.some(m=>m.slot===slot)),ready:true,name:id,classId:args.p_class_id});
+        }
         return {data:copy(room),error:null,status:200};
       }
       assert.equal(name,'max_coop');assert.equal(args.p_args.room,room.id);
@@ -42,7 +45,8 @@ function server(){
     },
     async removeChannel(channel){channel.removed=true;channel.status?.('CLOSED');},
   };}
-  return {client,calls,sent,channels,get room(){return room;},set room(value){room=copy(value);},fail(id,action,error,status=0){const key=id+':'+action;failures.set(key,[...(failures.get(key)||[]),{error,status}]);},throw(id,action,error){const key=id+':'+action;failures.set(key,[...(failures.get(key)||[]),{throw:error}]);},deferHostLeave(){holdHostLeave=true;},releaseHostLeave(){holdHostLeave=false;releaseLeave?.();}};
+  const net={client,calls,sent,channels,get room(){return room;},set room(value){room=copy(value);},fail(id,action,error,status=0){const key=id+':'+action;failures.set(key,[...(failures.get(key)||[]),{error,status}]);},throw(id,action,error){const key=id+':'+action;failures.set(key,[...(failures.get(key)||[]),{throw:error}]);},deferHostLeave(){holdHostLeave=true;},releaseHostLeave(){holdHostLeave=false;releaseLeave?.();}};
+  return net;
 }
 async function join(net,id){
   const {CoopSession}=await sessions,events={errors:[],states:[],starts:0,rooms:[]},session=new CoopSession(net.client(id),{id},{error:e=>events.errors.push(e),state:s=>events.states.push(copy(s)),start:()=>events.starts++,room:r=>events.rooms.push(copy(r))},{classId:id==='host'?'mech':'runner'});
@@ -117,6 +121,19 @@ test('a healthy host departure hint cannot kill a guest while SQL promotion is s
     net.releaseHostLeave();await leaving;await guest.poll(true);assert.equal(guest.host,true);assert.equal(guest.room.host,'guest');assert.equal(guest.room.members.length,1);assert.equal(guest.closed,false);assert.equal(events.starts,1);assert.equal(net.calls.filter(c=>c.id==='guest'&&c.action==='leave').length,0);
     guest.tick({},()=>saved,Date.now()+1000);assert.equal(net.sent.at(-1).payload.state.elapsed,180);assert.equal(net.sent.at(-1).payload.state.members[1].vital.hp,60,'transport promotion retains the accepted game state for engine handoff');
   }finally{net.releaseHostLeave();await host.leave();await guest.leave();}
+});
+test('a host who hands the garden back comes in again as a guest of the member who held its run',async()=>{
+  const net=server(),{session:s,events}=await join(net,'host'),{session:g}=await join(net,'guest');
+  try{
+    net.open=true;net.calls.length=0;await Promise.all([s.handBack(),s.handBack()]);await flush();
+    assert.deepEqual(net.calls.filter(c=>c.id==='host').map(c=>c.action),['leave','max_coop_global','get'],'once, whatever arrives meanwhile');
+    assert.equal(net.calls.find(c=>c.name==='max_coop_global').args.p_class_id,'mech');
+    assert.equal(net.room.host,'guest');assert.equal(s.host,false);assert.equal(s.playing,true);assert.equal(s.closed,false);assert.deepEqual(events.errors,[]);
+    assert.equal(g.host,true,'the hint makes the other one ask the server at once');
+    net.calls.length=0;await s.handBack();assert.deepEqual(net.calls,[]);
+    net.room={...net.room,host:'host'};await s.poll(true);net.calls.length=0;const back=s.handBack();await flush();await s.leave();await back;
+    assert.ok(!net.calls.some(c=>c.name==='max_coop_global'),'whoever leaves the game meanwhile is not brought back');
+  }finally{await s.leave();await g.leave();}
 });
 test('legacy unqualified host end hints consult the server rather than ending an otherwise healthy admitted run',async()=>{
   const net=server(),{session:s,events}=await join(net,'guest');

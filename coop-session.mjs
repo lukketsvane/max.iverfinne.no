@@ -60,16 +60,19 @@ export class CoopSession {
     this.nextPollRetry = Date.now() + delay;
   }
   recovered() { this.pollFailures = 0; this.nextPollRetry = 0; this.connectionExpired = false; }
+  admit(id) {
+    return this.client.rpc('max_coop_global', {
+      p_class_id: this.selection.classId,
+      p_difficulty: this.selection.difficulty,
+      ...(this.mode !== 'garden' ? { p_mode: this.mode } : {}),
+      ...(id ? { p_room: id, p_mode: this.mode } : {}),
+    });
+  }
   async enter(code) {
     if (this.closed) throw new Error('This session has ended. Start a new garden.');
     await this.client.realtime.setAuth();
     if (code && typeof code === 'object' && code.global) {
-      const { data, error } = await this.client.rpc('max_coop_global', {
-        p_class_id: this.selection.classId,
-        p_difficulty: this.selection.difficulty,
-        ...(this.mode !== 'garden' ? { p_mode: this.mode } : {}),
-        ...(code.id ? { p_room: code.id, p_mode: this.mode } : {}),
-      });
+      const { data, error } = await this.admit(code.id);
       if (error) throw new Error(error.message || 'Could not join the garden.');
       this.room = data;
       if (this.mode !== 'garden' && this.room.mode !== this.mode) throw new Error('This mode is not available on the server yet.');
@@ -192,6 +195,21 @@ export class CoopSession {
       const resume = this.resumeQueued; this.resumeQueued = null;
       if (resume !== null) void this.resume(resume);
     }
+  }
+  // A member still holds the longer run from before. Once this host has left, the server lets one of
+  // the others lead, and this player comes in again as their guest.
+  async handBack() {
+    if (!this.host || this.closed || this.polling || this.resuming) return;
+    this.polling = true;
+    try {
+      await this.rpc('leave'); this.send({ depart: true });
+      // Of two newcomers the server would otherwise pick the one who just came back, again and again.
+      await new Promise(resolve => setTimeout(resolve, 1200)); if (this.closed) return;
+      const { error, status } = await this.admit();
+      if (error) throw Object.assign(new Error(error.message || 'Could not join the garden.'), { code: error.code, status: status ?? error.status });
+    } catch (error) { this.recover(error); }
+    finally { this.polling = false; }
+    await this.poll(true);
   }
   async ready(value) {
     if (value && !this.canReady) throw new Error('Waiting for the host to receive your selection.');

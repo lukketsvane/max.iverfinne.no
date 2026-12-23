@@ -289,6 +289,7 @@ function coopRunnerObserve(m,before,after,now){
 }
 function coopInput(id,packet){
   if(!coop||!coop.host)return;var m=coop.members[id];if(!m||m.left&&!coopJoin(id,m))return;
+  if((packet.actions||[]).some(function(q){return q&&q.type==='run'&&coopRunStays(runElapsed,q.elapsed);})){coop.network.handBack();return;}
   var a=coopCleanAvatar(packet.avatar),now=performance.now(),accepted=false,before=m.avatar;
   // Sent before the player saw where the host last put them; only a step away does it still count.
   if(a&&Number.isInteger(packet.avatar.place)&&packet.avatar.place!==(m.place|0)&&Math.hypot(a.x-m.avatar.x,a.y-m.avatar.y)>24)a=null;
@@ -663,9 +664,17 @@ function coopArrive(s){
   else{P.y=arrivalY(P.x);P.grounded=false;P.st='float';setAnim('hang');}
   started=false;
 }
+// Whoever joins while the host is away becomes host of a garden they have not seen. If somebody still holds
+// the longer run from before, theirs stays and the new host hands the garden back, but not after three minutes.
+function coopRunStays(young,old){return young<180&&old>young;}
 function coopState(s){
   if(!coop||coop.host||!s||!Number.isInteger(s.world)||s.world<1||s.world>RUN_STAGES||!Array.isArray(s.members)||s.members.length>4)return;
   if(!['plants','garden','seedsOnGround','pests','bombs','birds','fauna'].every(function(k){return Array.isArray(s[k])&&s[k].length<=(k==='garden'?20000:200)&&s[k].every(function(o){return o&&typeof o==='object';});}))return;
+  if(coop.snapshotRevision&&Number.isInteger(s.seed)&&s.seed>>>0!==rogueRun.seed){
+    if(coopRunStays(s.elapsed,runElapsed)){if(!coop.network.pending.some(function(a){return a.type==='run';}))coopAction('run',{elapsed:runElapsed});return;}
+    // What was counted in the other run says nothing about this one.
+    coop.snapshotRevision=0;Object.values(coop.members).forEach(function(m){coop.members[m.id]=coopMember(m.id,m.slot,m,{});});
+  }
   var revision=Number.isSafeInteger(s.revision)&&s.revision>=0&&s.revision<=1e9?s.revision:null;
   if(revision!==null&&revision<(coop.snapshotRevision||0))return;
   if(s.members.some(function(q){var m=q&&coop.members[q.id],known=m&&(m.classId==='runner'?m.runnerAckTags:m.classId==='bulwark'?m.cairnAckTags:m.classId==='herbalist'?m.mycelAckTags:null);return known&&window.MaxClasses.clean(q.classId)===m.classId&&['attackTag','secondaryTag','utilityTag','skillTag'].some(function(k){return !Number.isSafeInteger(q[k])||q[k]<(known[k]||0)||q[k]>1e9;});}))return;

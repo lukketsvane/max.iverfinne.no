@@ -40,6 +40,7 @@
       "tests/light-trail.test.cjs: real trails walked with real keys in every garden by the slowest gardener, and the flight home from the highest light with its sparks; a wider sweep walked 3,921 trails",
       "tests/guide-route.test.cjs and tests/level-guide.test.cjs: a gardener who follows only the arrow reaches the shrine",
       "tests/floor-steps.test.cjs and tests/scene-levels.test.cjs: painted stairs, rubble stairs, jumps against blocks and falls after a hit",
+      "tests/coop-handback.test.cjs and tests/coop-reliability.test.cjs: a run stays when somebody new joins while the host is away",
       "tests/guardian-acts.test.cjs: three acts, openings, strikes led off the plant and the limit per hit",
       "tests/garden-preload.test.cjs: pictures fetched one garden early and asked for again",
       "tests/ground-drawing.test.cjs: the ground in one stroke per level stretch; 420 views of all twenty gardens compared pixel for pixel with the build before",
