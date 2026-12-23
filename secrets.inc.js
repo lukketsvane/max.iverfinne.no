@@ -89,7 +89,7 @@ function secretSync(s){
   if(next.hogGift&&!secrets.hogGift&&next.world===secrets.world)socialTone('gift');
   secrets=next;secretRun=rogueRun;
 }
-function drawSecretBanner(y){var e=secretEvent(),w=SECRET_WORDS[e];if(w)drawBossWord(w,20+String(worldLevel()).length*8+(w.length*6-1)/2,y+2,1);}
+function secretWord(){return SECRET_WORDS[secretEvent()]||'';}
 function drawSecretSky(t,hy){
   secretMeteors.forEach(function(m){
     var k=1-m.l/m.m,x=Math.round(m.x-k*m.v),y=Math.round(m.y+k*m.v*.45),a=Math.sin(k*Math.PI);

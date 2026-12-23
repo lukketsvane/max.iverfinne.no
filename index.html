@@ -4506,14 +4506,6 @@ function safeTopArt(){
   var r=cv.getBoundingClientRect(),v=r.height>0?Math.ceil((px-r.top)*IH/r.height):0;
   safeTopCache={k:key,v:Math.max(0,v)};return safeTopCache.v;
 }
-function drawWorldBanner(t){
-  if(worldBanner<=0||warp)return;
-  var a=Math.min(1,worldBanner/.8),y=safeTopArt()+6;
-  ctx.globalAlpha=a*.9;
-  drawSecretBanner(y);
-  ctx.globalAlpha=1;
-}
-
 function runHudBoons(){
   var out=[],perks=rogueRun.perks||{},classId=rogueRun.classId;
   ROGUE_PERKS.forEach(function(p){
@@ -6791,7 +6783,7 @@ function frame(now) {
   drawHighTideWater(tSec);
   drawRelayDarkness();drawNightRelay(tSec);
   rememberAscentFrame();drawAscentPresentation(true);
-  if(!crownLayer)drawWorldBanner(tSec);drawBossBar(dt);
+  drawBossBar(dt);
   rosterShown=false;drawRunHud();if(!rosterShown)hideRoster();
   if(kitTouch||kitHintUntil>tSec)drawTouchKit();
 

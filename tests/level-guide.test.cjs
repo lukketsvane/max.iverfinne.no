@@ -101,7 +101,7 @@ test('objective and long district labels fit narrow phones at either viewport ed
 function turtleDrawing(seed = 1) {
   const h = loadGame({ __randomSeed: 123 }), g = h.game;
   g.resetRogueRun('Native court cues'); g.rogueRun.seed = seed; g.enterLevel(4, 'local', true);
-  const L = g.stageLayout(), labels = [], arrows = [], rectangles = [], guide = [];
+  const L = g.stageLayout(), labels = [], arrows = [], rectangles = [], guide = [], rows = [];
   const context = {
     Image: class {}, loadImg: () => ({}), window: h.window,
     worldLevel: () => g.rogueRun.world, stageLayout: () => L, relicRunMode: () => false,
@@ -115,12 +115,12 @@ function turtleDrawing(seed = 1) {
     guardianView: { key: '', found: false }, gardenPlots: [], gardenSeeds: 2, seedPickups: [],
     runEncounters: [], floatKrek: [], runActive: true, warp: null, IW: 130, IH: 282,
     gardenWave: 0, FINAL_WAVE: 3, gardenRaidActive: false, gardenRaidT: 20, tSec: 0, coop: null,
-    lastPad: null, kitTouch: null, climb: null, bossSeen: { t: 0 }, seedDown: () => false, seedReviveNearby: () => false,
+    lastPad: null, kitTouch: null, climb: null, bossSeen: { t: 0 }, seedDown: () => false, seedReviveNearby: () => false, worldBanner: 0, secretWord: () => 'FIREFLIES',
     nearestGardenPlot: x => context.gardenPlots.reduce((best, p) => !best || Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best, null),
-    drawGuideLabel: text => { guide.push(text); return { x: 0, y: 0, w: 0, h: 0 }; },
+    drawGuideLabel: (text, cx, y) => { guide.push(text); rows.push(y); return { x: 0, y: y - 2, w: 0, h: 11 }; },
     camX: L.origin - 65, camY: L.authoredSoilY - 190 });
-  function draw() { labels.length = arrows.length = rectangles.length = guide.length = 0; context.drawBossEvent(0); context.drawLevelGuide(0); }
-  return { g, L, context, labels, arrows, rectangles, guide, draw };
+  function draw() { labels.length = arrows.length = rectangles.length = guide.length = rows.length = 0; context.drawBossEvent(0); context.drawLevelGuide(0); }
+  return { g, L, context, labels, arrows, rectangles, guide, rows, draw };
 }
 
 test('turtle entry court teaches planting before discovery without revealing a hidden shrine or modifying the run', () => {
@@ -136,6 +136,13 @@ test('turtle entry court teaches planting before discovery without revealing a h
   h.draw(); assert.equal(h.labels.length, 0, 'an already planted court does not ask for a duplicate seed');
   s.gardenPlots = []; s.P = { ...s.P, x: s.P.x + 180 }; h.draw();
   assert.equal(h.labels.length, 0, 'entry instruction is local to the known court');
+});
+
+test('on arrival the garden event is named under the guide, clear of the boons and the garden count', () => {
+  const h = turtleDrawing();
+  h.context.worldBanner = 4; h.draw();
+  assert.deepEqual(h.guide, ['SPACE TO PLANT', 'FIREFLIES']); assert.ok(h.rows[1] >= h.rows[0] + 11);
+  h.context.secretWord = () => ''; h.draw(); assert.deepEqual(h.guide, ['SPACE TO PLANT'], 'a garden without an event names none');
 });
 
 test('every turtle shrine uses one real court pointer instead of a false downward instruction', () => {
