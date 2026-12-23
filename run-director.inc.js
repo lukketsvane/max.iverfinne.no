@@ -78,7 +78,7 @@ function startGardenGuardian(){
 }
 function gardenBossDefeated(k){
   if(relicRunMode()||!k.boss||k.guardianStage!==worldLevel()||rogueRun.bossDefeated)return;
-  rogueRun.bossDefeated=true;
+  rogueRun.bossDefeated=true;rogueRun.overstay=null;
   if(bossEvent)bossEvent.status='defeated';
   runHazards=runHazards.filter(function(h){return h.guardianStage!==worldLevel();});
   floatKrek.forEach(function(q){if(q.guardianAdd===worldLevel()){q.raid=false;staggerKrek(q,30);}});
@@ -789,7 +789,7 @@ function updateOverstay(dt){
   if(coopGuest()||relicRunMode()||!runActive||rogueRun.ended||runIsPaused()||worldLevel()===20||warp||climb&&climb.exit)return;
   var profiles={easy:[240,100],medium:[110,55],hard:[90,45],insane:[70,35]},limits=profiles[rogueRun.difficulty]||profiles.medium;
   var o=rogueRun.overstay;
-  if(!o||o.stage!==worldLevel())o=rogueRun.overstay={stage:worldLevel(),count:0,at:limits[0],pending:false,tell:0};
+  if(!o||o.stage!==worldLevel())o=rogueRun.overstay={stage:worldLevel(),count:0,at:(rogueRun.clearedWorld===worldLevel()?rogueRun.worldElapsed:0)+limits[0],pending:false,tell:0};
   if(rogueRun.firefly||gardenRaidActive)o.at+=dt;
   if(rogueRun.worldElapsed<o.at||bossEvent&&bossEvent.status==='active'||floatKrek.filter(function(k){return k.overstay&&k.hp>0;}).length>=3||floatKrek.length>=MAX_ACTIVE_ENEMIES)return;
   if(!o.pending){

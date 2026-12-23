@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadGame, plot } = require('./game-harness.cjs');
+const { loadGame, plot, fell } = require('./game-harness.cjs');
 
 function fresh(difficulty = 'medium', mode = 'garden') {
   const h = loadGame({ __randomSeed: 4242 }), g = h.game;
@@ -106,17 +106,31 @@ test('Easy retains its opening grace, low pressure and later rat gates while gai
   for (let world = 1; world <= 20; world++) { const w = g.makeStageWeather(world); assert.notEqual(w.type, 'drought'); assert.notEqual(w.next, 'drought'); }
 });
 
-test('patrols come between waves, then leave the garden quiet after the last one and once its guardian has fallen', () => {
-  const after = (wave, cleared) => {
+test('patrols come between waves, wait for a chase of lights, then leave the garden quiet after the last wave and the guardian', () => {
+  const after = (wave, more = {}) => {
     const { game: g } = fresh(); g.initRunStage();
     g.runElapsed = 300; g.gardenWave = wave; g.gardenRaidT = 9999; g.rogueRun.worldElapsed = 111;
-    if (cleared) g.rogueRun.clearedWorld = 1;
-    for (let i = 0; i < 300; i++) { g.updateKrek(.1); g.updateRunDirector(.1); }
-    return { patrols: g.floatKrek.filter(k => k.patrol).length > 0, roaming: g.floatKrek.some(k => k.overstay) };
+    Object.assign(g.rogueRun, more);
+    for (let i = 0; i < 300; i++) { g.updateKrek(.1); g.updateRunDirector(.1); if (g.rogueRun.firefly) g.rogueRun.firefly.left = 9; }
+    return { patrols: g.floatKrek.some(k => k.patrol), roaming: g.floatKrek.some(k => k.overstay) };
   };
   assert.deepEqual(after(2), { patrols: true, roaming: true });
+  assert.deepEqual(after(2, { firefly: { world: 1, wave: 2, home: 0, step: 0, count: 3, x: 900, y: -900, left: 9, limit: 9 } }), { patrols: false, roaming: false });
   assert.deepEqual(after(3), { patrols: false, roaming: true });
-  assert.deepEqual(after(1, true), { patrols: false, roaming: true });
+  assert.deepEqual(after(3, { clearedWorld: 1 }), { patrols: false, roaming: false });
+});
+
+test('a won garden gives a full stay before the next roaming guardian, even one that was already on its way', () => {
+  for (const [difficulty, stay] of [['easy', 240], ['medium', 110], ['hard', 90], ['insane', 70]]) {
+    const { game: g } = fresh(difficulty); g.initRunStage();
+    g.gardenPlots = [plot({ id: 1, x: g.bossEvent.courtX, growth: 1 })]; g.gardenWave = 3;
+    g.rogueRun.worldElapsed = stay; g.updateOverstay(.1); assert.ok(g.rogueRun.overstay.pending, difficulty);
+    const k = g.makeStageBoss(1); g.floatKrek = [k]; g.bossEvent.status = 'active'; fell(g, k);
+    assert.equal(g.rogueRun.clearedWorld, 1); assert.ok(!g.liveBoss());
+    for (let t = 0; t < stay; t++) { g.rogueRun.worldElapsed++; g.updateOverstay(1); assert.ok(!g.liveBoss(), `${difficulty}: ${t} s after the victory`); }
+    for (let t = 0; t < 8; t++) { g.rogueRun.worldElapsed++; g.updateOverstay(1); }
+    assert.ok(g.liveBoss() && g.liveBoss().overstay, difficulty + ': camping stays dangerous');
+  }
 });
 
 test('Last Seed starts with four roles, adds caster and shield in wave two and introduces every non-rat role by wave five', () => {
