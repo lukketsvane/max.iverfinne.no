@@ -101,7 +101,7 @@ function drawBossEvent(t){
     var cx=Math.round(bossEvent.courtX-camX),cy=Math.round(bossEvent.courtY-camY);
     if(cx>=-12&&cx<=IW+12&&cy>=0&&cy<=IH+8){
       rect(cx-10,cy,21,1,'#82725b');rect(cx-8,cy-2,3,2,ink);rect(cx+6,cy-2,3,2,ink);rect(cx-1,cy-3,3,3,core);
-      if(!readyPlant&&nearCourt)drawBossWord('PLANT',Math.max(20,Math.min(IW-20,cx)),cy-19,1);
+      if(!readyPlant&&nearCourt)drawGuideLabel('PLANT',cx,cy-19);
     }
   }
   if(x<-24||x>IW+24||y<-12||y>IH+35)return;
@@ -116,7 +116,7 @@ function drawBossEvent(t){
   if(ready&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){
     var trial=runEncounters.some(function(e){return e.active&&!e.done;}),label=!readyPlant?(!turtle&&bossEvent.courtY-bossEvent.y>24?'PLANT BELOW':'PLANT'):trial?'TRIAL ACTIVE':liveBoss()||floatKrek.length>=MAX_ACTIVE_ENEMIES?'CLEAR PESTS':'TEND';
     var courtCue=!readyPlant&&nearCourt&&(Math.abs(bossEvent.courtX-bossEvent.x)>8||bossEvent.courtY-bossEvent.y>24);
-    if(!courtCue)drawBossWord(label,Math.max(36,Math.min(IW-36,x)),y-35,1);
+    if(!courtCue)drawGuideLabel(label,x,y-40);
     // The guide's arrow already leads to a court without a plant.
     if(readyPlant)drawArrow(x-2,y-29+Math.round(Math.sin(t*4)),'down',ink);
   }else if(!turtle&&bossEvent.status==='active'&&bossEvent.courtY-bossEvent.y>24&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){

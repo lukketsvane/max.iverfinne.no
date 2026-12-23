@@ -164,11 +164,11 @@ test('objective and long district labels fit narrow phones at either viewport ed
 function turtleDrawing(seed = 1) {
   const h = loadGame({ __randomSeed: 123 }), g = h.game;
   g.resetRogueRun('Native court cues'); g.rogueRun.seed = seed; g.enterLevel(4, 'local', true);
-  const L = g.stageLayout(), labels = [], arrows = [], rectangles = [], guide = [], rows = [];
+  const L = g.stageLayout(), labels = [], arrows = [], rectangles = [], guide = [], rows = []; let atShrine = false;
   const context = {
     Image: class {}, loadImg: () => ({}), window: h.window,
     worldLevel: () => g.rogueRun.world, stageLayout: () => L, relicRunMode: () => false,
-    drawBossWord: (...args) => labels.push(args), drawArrow: (...args) => arrows.push(args),
+    drawArrow: (...args) => arrows.push(args),
     rect: (...args) => rectangles.push(args), safeTopArt: () => 15, exitStalk: () => null
   };
   // Exercise the real private draw body together with its real target guide;
@@ -180,11 +180,11 @@ function turtleDrawing(seed = 1) {
     gardenWave: 0, FINAL_WAVE: 3, gardenRaidActive: false, gardenRaidT: 20, tSec: 0, coop: null,
     lastPad: null, kitTouch: null, climb: null, bossSeen: { t: 0 }, seedDown: () => false, seedReviveNearby: () => false, worldBanner: 0, secretWord: () => 'FIREFLIES',
     nearestGardenPlot: x => context.gardenPlots.reduce((best, p) => !best || Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best, null),
-    drawGuideLabel: (text, cx, y) => { guide.push(text); rows.push(y); return { x: 0, y: y - 2, w: 0, h: 11 }; },
+    drawGuideLabel: (text, cx, y) => { if (atShrine) labels.push([text, cx, y]); else { guide.push(text); rows.push(y); } return { x: 0, y: y - 2, w: 0, h: 11 }; },
     liveBoss: () => null, bodyFloorY: g.bodyFloorY, surfaceY: g.surfaceY, dryX: x => x, performance: h.window.performance,
     playerWetAt: (x, y) => { const pool = g.waterAt(x); return !!(pool && y > pool.level + 1); }, pickupShown: q => !q.hidden, combatLineClear: g.combatLineClear,
     camX: L.origin - 65, camY: L.authoredSoilY - 190 });
-  function draw() { context.tSec += 1; labels.length = arrows.length = rectangles.length = guide.length = rows.length = 0; context.drawBossEvent(0); context.drawLevelGuide(0); }
+  function draw() { context.tSec += 1; labels.length = arrows.length = rectangles.length = guide.length = rows.length = 0; atShrine = true; context.drawBossEvent(0); atShrine = false; context.drawLevelGuide(0); }
   return { g, L, context, labels, arrows, rectangles, guide, rows, draw };
 }
 
@@ -256,4 +256,15 @@ test('new court cues stay scoped to the actual turtle source and leave other gar
   assert.ok(h.arrows.length <= 1, 'the shrine draws no arrow of its own while its court has no plant');
   s.stageLayout = realLayout; s.relicRunMode = () => true; h.draw();
   assert.equal(h.labels.length, 0); assert.equal(h.arrows.length, 0);
+});
+
+test('words in the world stand one above the other instead of covering each other', () => {
+  const { game: g } = setup(), boxes = [];
+  g.ctx.fillRect = (x, y, w, h) => { if (h >= 11) boxes.push({ x, y, w, h }); };
+  g.beginGuideLabels();
+  g.drawGuideLabel('PLANT BELOW', 70, 80); g.drawGuideLabel('TEND', 78, 77); g.drawGuideLabel('YEET', 60, 72); g.drawGuideLabel('TEND', 200, 80);
+  assert.equal(boxes.length, 0, 'nothing is drawn before the whole picture is ready'); g.flushGuideLabels();
+  assert.equal(boxes.length, 4); assert.deepEqual([boxes[0].y, boxes[3].y], [78, 78], 'the first word and a word further on keep their places');
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'no word covers another')));
+  assert.ok(boxes[2].y >= 78 - 2 * 13, 'the stack stays tight');
 });

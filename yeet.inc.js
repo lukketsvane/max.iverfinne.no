@@ -81,7 +81,7 @@ function drawYeet(t){
   yeetSprite(YEET_SHEET,32,16,31,f,row,yeet.x,yeet.y,yeet.face);
   var catMoving=Math.abs(yeet.catVx)>1,cf=catMoving?Math.floor(t*12)%8:0,catRow=catMoving?(yeet.phase==='flee'?3:1):0;
   yeetSprite(YEET_CAT,16,8,15,cf,catRow,yeet.catX,yeet.catY,yeet.catFace);
-  if(yeet.phase==='arrive'&&yeet.t<1.35)drawBossWord('YEET',Math.round(yeet.x-camX),Math.round(yeet.y-camY)-38,1);
+  if(yeet.phase==='arrive'&&yeet.t<1.35)drawGuideLabel('YEET',yeet.x-camX,yeet.y-camY-43);
 }
 function yeetSync(s){
   if(!s||s.world!==worldLevel()||!['idle','arrive','flash','flee','done'].includes(s.phase)||!['x','y','t'].every(function(k){return Number.isFinite(s[k]);}))return;

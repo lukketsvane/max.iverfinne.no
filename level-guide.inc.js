@@ -13,14 +13,19 @@ var guideLabelQueue=[],guideCollecting=false;
 function beginGuideLabels(){guideLabelQueue=[];guideCollecting=true;}
 function flushGuideLabels(){
   guideCollecting=false;
-  var labels=guideLabelQueue;guideLabelQueue=[];
-  labels.forEach(function(q){drawGuideLabel(q.text,q.cx,q.y,q.ink);});
+  var labels=guideLabelQueue,placed=[];guideLabelQueue=[];
+  // Two words that would cover each other stand one above the other.
+  labels.forEach(function(q){
+    function covers(b){return q.box.x<b.x+b.w&&q.box.x+q.box.w>b.x&&q.y-2<b.y+b.h&&q.y-2+q.box.h>b.y;}
+    for(var below;below=placed.find(covers);)q.y=below.y-q.box.h+1;
+    placed.push(drawGuideLabel(q.text,q.cx,q.y,q.ink));
+  });
 }
 function drawGuideLabel(text,cx,y,ink){
   var lines=guideLines(text,IW-8),width=lines.reduce(function(w,line){return Math.max(w,line.length*6-1);},0);
   cx=Math.round(Math.max(width/2+4,Math.min(IW-width/2-4,cx)));y=Math.round(y);
   var bounds={x:Math.round(cx-width/2)-3,y:y-2,w:width+6,h:lines.length*9+2};
-  if(guideCollecting){guideLabelQueue.push({text:text,cx:cx,y:y,ink:ink});return bounds;}
+  if(guideCollecting){guideLabelQueue.push({text:text,cx:cx,y:y,ink:ink,box:bounds});return bounds;}
   ctx.fillStyle='rgba(5,12,15,.86)';ctx.fillRect(Math.round(cx-width/2)-3,y-2,width+6,lines.length*9+2);
   lines.forEach(function(line,i){drawBossWord(line,cx,y+i*9,1);});
   if(ink){ctx.fillStyle=ink;ctx.fillRect(bounds.x,bounds.y+bounds.h-1,bounds.w,1);}
