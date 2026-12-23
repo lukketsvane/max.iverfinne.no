@@ -323,7 +323,7 @@ function coopInput(id,packet){
       if(nightRelayMode())relayConstrain(a);a.wet=playerWetAt(a.x,a.y);if(m.classId==='runner')a.wet=rattusWetBody(a,m);a.grounded=a.grounded&&coopSupportY(a.x,a.y)!==null&&!a.wet;
       if(m.classId==='runner'&&m.trust)m.runnerObserved=null;
       m.avatar=a;m.reviveHeld=!!a.reviveHeld;m.trust=false;accepted=true;
-      if(m.classId==='runner'){if(a.wet){rattusCancelMotion(m,'water');coopRunnerCorrect(m,m.avatar,'accepted-cast');}else coopRunnerObserve(m,before,a,now);}
+      if(m.classId==='runner'){if(a.wet){var carried=coopRunnerKind(m)!=='walk';rattusCancelMotion(m,'water');if(carried)coopRunnerCorrect(m,m.avatar,'accepted-cast');}else coopRunnerObserve(m,before,a,now);}
       if(!a.grounded||a.st==='climb'){m.airTop=m.airTop==null?a.y:Math.min(m.airTop,a.y);m.landAt=0;}
       else{if(!m.landAt)m.landAt=now;if(now-m.landAt>800)m.airTop=null;}
       if(m.braceUntil&&(!a.bracing||!a.grounded||a.wet||Math.abs(a.x-m.braceX)>6))m.braceUntil=0;
@@ -466,7 +466,8 @@ function coopInput(id,packet){
         else changed=rattusStompWorld(action.skillTag);
         if(changed){m.skillUntil=now+wrestlerState(m).specialCool*1000;if(action.phase!=='start'||action.type==='skill')coopRunnerCorrect(m,m.avatar,'accepted-cast');else m.runnerObserved={world:worldLevel(),clock:now};}
       }
-      else if(action.type==='grow')crouchGardenAction();
+      // Every class is already bending down by the time its Tend gets here.
+      else if(action.type==='grow'){if(P.grounded)P.st='free';crouchGardenAction();}
       else if(action.type==='encounter')interactEncounter();
       else if(action.type==='refill')refillCompanion();
       else if(action.type==='throw'&&Number.isFinite(action.x)&&Number.isFinite(action.y)&&Math.hypot(action.x-P.x,action.y-P.y)<300){

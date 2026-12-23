@@ -206,3 +206,34 @@ test('a joining friend is never put behind a wall or inside rock, wherever the h
   }
   assert.ok(tried > 5000, `${tried} places`); assert.deepEqual(bad.slice(0, 6), [], `${bad.length} of ${tried} joins`);
 });
+
+test('a guest of every class plants, waters and harvests with Tend', () => {
+  for (const classId of ['mech', 'polge', 'runner', 'bulwark', 'herbalist', 'sligo']) {
+    const { games, sync } = team(['mech', classId], 2), host = games[0].game, h = games[1], guest = h.game, step = () => { h.tick(33); games[0].advance(33); send(); sync(); };
+    const send = () => host.coopInput(ids[1], { avatar: JSON.parse(JSON.stringify(guest.coopAvatar())), actions: h.pending });
+    const tend = () => { h.key('keydown', ' '); for (let i = 0; i < 12; i++) step(); h.key('keyup', ' '); for (let i = 0; i < 24; i++) step(); };
+    host.gardenSeeds = 2; host.gardenPlots = []; host.floatKrek = []; sync(); for (let i = 0; i < 12; i++) step();
+    tend(); assert.equal(host.gardenPlots.length, 1, `${classId} plants`); assert.equal(host.gardenSeeds, 1, classId);
+    const p = host.gardenPlots[0]; p.moisture = .1; p.growth = .4; sync(); tend(); assert.ok(p.moisture > .2, `${classId} waters: ${p.moisture}`);
+    p.growth = 1.4; p.lastHarvestGrowth = .65; p.moisture = 1; const before = host.gardenStats.harvested || 0; sync(); tend();
+    assert.ok((host.gardenStats.harvested || 0) > before, `${classId} harvests`);
+  }
+});
+
+test('a guest wades as steadily as anyone alone, also as Rattus and with a slow connection', () => {
+  const times = {};
+  for (const classId of ['polge', 'runner']) {
+    const { games } = team(['mech', classId], 2), host = games[0].game, h = games[1], guest = h.game, copy = o => JSON.parse(JSON.stringify(o)), late = [];
+    let from = null; for (let x = guest.P.x - 600; x < guest.P.x + 600 && from === null; x += 4) if ([0, 20, 40, 60].every(d => guest.waterAt(x + d))) from = x;
+    assert.notEqual(from, null, 'a pond at least 60 px wide');
+    for (const [g, body] of [[guest, guest.P], [host, host.coop.members[ids[1]].avatar]]) Object.assign(body, { x: from + 6, y: g.surfaceY(from + 6), vx: 0, vy: 0, st: 'free', grounded: true, platform: null });
+    host.P.x = from + 30; h.key('keydown', 'ArrowRight'); let ticks = 0, back = 0;
+    for (; ticks < 240 && guest.P.x < from + 48; ticks++) {
+      const x = guest.P.x; h.tick(33); games[0].advance(33); host.floatKrek = [];
+      host.coopInput(ids[1], { avatar: copy(guest.coopAvatar()), actions: [] }); late.push(copy(host.coopCapture())); if (late.length > 4) guest.coopState(late.shift());
+      back = Math.max(back, x - guest.P.x);
+    }
+    times[classId] = ticks; assert.ok(back < 1, `${classId} is thrown back ${back.toFixed(1)} px`);
+  }
+  assert.ok(times.runner <= times.polge + 4, JSON.stringify(times));
+});
