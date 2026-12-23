@@ -1073,8 +1073,8 @@ function updatePlayer(dt, inp) {
 
 function physics(dt, inp) {
   if(ownClass().id==='herbalist'&&typeof mycelPeek==='function'&&mycelPhysics(dt,inp))return;
-  var layout=stageLayout(),platform=P.platform&&window.MaxStageLayout.support(layout,P.platform,P.x);
-  if(P.platform&&!platform&&P.grounded){P.grounded=false;P.coyote=.1;P.platform=null;}
+  var layout=stageLayout(),platform=P.grounded&&P.platform&&window.MaxStageLayout.support(layout,P.platform,P.x);
+  if(P.platform&&!platform){if(P.grounded){P.grounded=false;P.coyote=.1;}P.platform=null;}
   var oldX=P.x,oldY=P.y,runner=ownClass().id==='runner',before=runner?{x:P.x,y:P.y,vx:P.vx,vy:P.vy,grounded:P.grounded,st:P.st,platform:P.platform}:null;
   var motion=runner&&typeof rattusMotionIntent==='function'?rattusMotionIntent(rattusMember(),dt):null;
   var wp0 = waterAt(P.x); P.wet = playerWetAt(P.x,P.y);
@@ -1127,10 +1127,10 @@ function physics(dt, inp) {
   P.y += P.vy * dt;
   var rock=window.MaxStageLayout.solid(layout,oldX,oldY,P.x,P.y);
   if(layout.hazards&&layout.hazards.length)pictureLava();
-  if(rock){P.x=rock.x;P.y=rock.y;if(rock.wall)P.vx=0;if(rock.ceil&&P.vy<0)P.vy=0;if(runner&&rock.top)P.platform=rock.top;}
+  if(rock){P.x=rock.x;P.y=rock.y;if(rock.wall)P.vx=0;if(rock.ceil&&P.vy<0)P.vy=0;if(P.vy>=0&&rock.top&&(runner||rock.step))P.platform=rock.top;}
 
   var g = highTideMode()?rogueRun.survival.base+110:window.MaxLevels.floorAt(activeTerrainLayout(),P.x,P.y,surfaceY),landing=P.vy>=0?window.MaxStageLayout.landing(layout,oldX,oldY,P.x,P.y):null;
-  if(runner&&rock&&rock.top){var rockSupport=window.MaxStageLayout.support(layout,rock.top,P.x);if(rockSupport)g=Math.min(g,rockSupport.y);}
+  if(P.vy>=0&&rock&&rock.top&&(runner||rock.step)){var rockSupport=window.MaxStageLayout.support(layout,rock.top,P.x);if(rockSupport)g=Math.min(g,rockSupport.y);}
   if(landing&&landing.y<g){g=landing.y;P.platform=landing.id;}
   else if(P.platform&&P.grounded){
     platform=window.MaxStageLayout.support(layout,P.platform,P.x);
@@ -1184,9 +1184,11 @@ function mycelPhysicsScene(member){
 function mycelProjectStep(before,proposed,context){
   var scene=context.scene,layout=scene.layout,after=Object.assign({},proposed),platform=after.platform&&window.MaxStageLayout.support(layout,after.platform,after.x),rock;
   if(after.platform&&!platform&&after.grounded){after.grounded=false;after.platform=null;after.coyote=.1;}
+  // Still rising beside a block: up along it first, then over the top.
+  if(after.vy<0&&!legal(after)&&legal({x:before.x,y:after.y}))after.x=before.x;
   rock=window.MaxStageLayout.solid(layout,before.x,before.y,after.x,after.y);
-  if(rock){after.x=rock.x;after.y=rock.y;if(rock.wall)after.vx=0;if(rock.ceil&&after.vy<0)after.vy=0;if(rock.top)after.platform=rock.top;}
-  var floor=scene.floorAt(after.x,after.y),support=rock&&rock.top&&window.MaxStageLayout.support(layout,rock.top,after.x),crossed=after.vy>=0?window.MaxStageLayout.landing(layout,before.x,before.y,after.x,after.y):null;
+  if(rock){after.x=rock.x;after.y=rock.y;if(rock.wall)after.vx=0;if(rock.ceil&&after.vy<0)after.vy=0;if(rock.top&&after.vy>=0)after.platform=rock.top;}
+  var floor=scene.floorAt(after.x,after.y),support=after.vy>=0&&rock&&rock.top&&window.MaxStageLayout.support(layout,rock.top,after.x),crossed=after.vy>=0?window.MaxStageLayout.landing(layout,before.x,before.y,after.x,after.y):null;
   if(support)floor=Math.min(floor,support.y);
   if(crossed&&crossed.y<floor){floor=crossed.y;after.platform=crossed.id;}
   else if(after.platform&&after.grounded){platform=window.MaxStageLayout.support(layout,after.platform,after.x);if(platform){floor=platform.y;if(platform.id!==after.platform)after.y=floor;after.platform=platform.id;}else{after.platform=null;after.grounded=false;after.coyote=.1;}}

@@ -74,6 +74,53 @@ test('painted stairs are walked up and down, without a fall', () => {
   assert.ok(count > 1000);
 });
 
+test('the rubble stairs of garden 2 carry a gardener who just holds the key to the top', () => {
+  for (const classId of ['mech', 'bulwark', 'herbalist', 'runner', 'polge', 'sligo']) {
+    const { h, g, L } = enter(2, classId);
+    for (const first of ['r37', 'r30']) for (const top of [48, 88]) for (const hz of [30, 60, 120]) for (let k = 0; k < 6; k++) {
+      const block = L.platforms.find(p => p.id === first), x = block.x + k * 1.3; let highest = 0;
+      Object.assign(g.P, { x, y: block.y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: null });
+      for (let t = 0; t < 2.5; t += 1 / hz) { h.advance(1000 / hz); g.updatePlayer(1 / hz, { axis: 1, top }); highest = Math.min(highest, g.P.y); }
+      assert.ok(highest <= -42, `${classId} from ${first} + ${(k * 1.3).toFixed(1)} at ${top}, ${hz} steps a second, stops at ${highest.toFixed(1)}`);
+    }
+  }
+});
+
+test('a jump against a block rises as high as a jump beside it', () => {
+  let count = 0;
+  for (const classId of ['mech', 'bulwark', 'herbalist', 'runner', 'polge', 'sligo']) for (const stage of [2, 5, 13, 17]) {
+    const { h, g, L, S } = enter(stage, classId);
+    for (const p of L.platforms.filter(p => p.solid && p.id !== 'base' && !/^room/.test(p.id))) for (const dir of [1, -1]) {
+      const x = dir > 0 ? p.x - 4 : p.x + p.w + 4, y = g.bodyFloorY(x, p.y), rise = y - p.y;
+      if (rise < 7 || rise > 34 || g.waterAt(x) || S.solid(L, x, y - 1, x, y - 1)) continue;
+      const peak = axis => {
+        Object.assign(g.P, { x, y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, coyote: .1, ladderId: null, platform: null });
+        g.heldUp = true; g.doJump(false); let top = y;
+        for (let t = 0; t < .5; t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis, top: 48 }); top = Math.min(top, g.P.y); }
+        g.heldUp = false; return y - top;
+      };
+      const beside = peak(0), against = peak(dir); count++;
+      assert.ok(against >= beside - 1, `garden ${stage}, ${classId}, ${p.id}: ${against.toFixed(1)} instead of ${beside.toFixed(1)} px`);
+    }
+  }
+  assert.ok(count > 100, String(count));
+});
+
+test('a gardener struck off a ledge lands below and stays there', () => {
+  const { h, g, L } = enter(5, 'mech'), ledge = L.platforms.find(p => p.id === 'l1'); let below = 0;
+  for (let back = 1; back < 40; back += 2) {
+    Object.assign(g.P, { x: ledge.x + back, y: ledge.y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, hurt: 0, platform: 'l1' });
+    g.floatKrek.length = g.gardenPlots.length = g.runHazards.length = 0;
+    g.addRunHazard('strike', g.P.x + 6, 14, 0, 1, g.P.x + 6, g.P.y - 40, g.P.y);
+    for (let t = 0; t < 2.4; t += dt) {
+      const y = g.P.y; h.advance(dt * 1000); g.updatePlayer(dt, { axis: t > .03 && t < 1.6 ? -1 : 0, top: 88 }); g.updateHazardContact(); g.updateRunHazards(dt);
+      assert.ok(y - g.P.y < 15, `struck ${back} px from the edge: from ${y.toFixed(0)} back up to ${g.P.y.toFixed(0)}`);
+    }
+    if (g.P.y > ledge.y + 20) below++;
+  }
+  assert.ok(below > 0, 'some hits throw the gardener down');
+});
+
 test('a gardener who stops at the very edge of a rock block can jump or falls off, never hangs in between', () => {
   for (const classId of ['mech', 'herbalist', 'runner']) {
     const { h, g, L, S } = enter(5, classId), stops = [];

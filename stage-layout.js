@@ -98,8 +98,9 @@
     var from = layout.platforms.find(function (p) { return p.id === id; }), best = null, stair = layout.ground && layout.ground.steps ? 14 : 6;
     if (!from || inside(from, x, FOOT)) return from || null;
     layout.platforms.forEach(function (p) {
-      var rise = from.y - p.y, meets = Math.min(Math.abs(p.x - from.x - from.w), Math.abs(p.x + p.w - from.x)) <= FOOT;
-      if (p.solid || p.place || !rise || Math.abs(rise) > (meets ? stair : 6) || !inside(p, x, FOOT)) return;
+      var rise = from.y - p.y, right = p.x - from.x - from.w, left = from.x - p.x - p.w;
+      if (p.solid || p.place || !rise || right > 2 * FOOT || left > 2 * FOOT || !inside(p, x, FOOT)) return;
+      if (Math.abs(rise) > (Math.min(Math.abs(right), Math.abs(left)) <= FOOT ? stair : 6)) return;
       // Where it runs on both ways, up comes first; then the smaller step.
       var better = !best || (rise > 0) !== (best.y < from.y) ? !best || rise > 0 : Math.abs(rise) < Math.abs(from.y - best.y);
       if (better) best = p;
