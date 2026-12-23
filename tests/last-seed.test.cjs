@@ -79,3 +79,18 @@ test('Last Seed has no cracked soil: its seed could not be picked up',()=>{
   g.resetRogueRun('NEW',{classId:'mech',mode:'last-seed'});assert.equal(g.digSpots().length,0);
   g.digBlast(x,y-4);assert.equal(g.seedPickups.filter(q=>/^dig:/.test(q.id)).length,0);
 });
+test('Last Seed says PLANT above the health bar, and an arrow leads back to a plant off screen',()=>{
+  const {game:g}=solo(),rects=[],draw=()=>{rects.length=0;g.drawLastSeedHud();return rects;};
+  g.ctx.fillRect=(x,y,w,h)=>rects.push({x,y,w,h,ink:g.ctx.fillStyle});
+  g.camX=g.P.x-g.IW/2;g.camY=g.P.y-g.IH*.7;
+  const plate=draw().find(r=>r.h===11),bar=rects.find(r=>r.w===20&&r.h===4);
+  assert.ok(plate.y+plate.h<=bar.y,`the word ends at ${plate.y+plate.h}, the bar starts at ${bar.y}`);
+  const p=plant(g),arrow=()=>draw().filter(r=>r.w===1&&r.h===1&&(r.x<16||r.x>g.IW-16));
+  g.rogueRun.survival.started=true;assert.equal(arrow().length,0,'the plant is in sight');
+  for(const side of [-1,1]){
+    g.camX=p.x-g.IW/2+side*(g.IW/2+20);const calm=arrow();
+    assert.ok(calm.length>5&&calm.every(r=>side>0?r.x<16:r.x>g.IW-16),'the arrow stands on the plant’s side');
+    p.hit=1;assert.notEqual(arrow()[0].ink,calm[0].ink,'it changes colour while the plant is bitten');p.hit=0;
+  }
+  p.dead=1;assert.equal(arrow().length,0,'a fallen plant is not pointed at');
+});

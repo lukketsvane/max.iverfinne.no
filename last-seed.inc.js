@@ -176,7 +176,10 @@ function drawLastSeedHud(){
   var v=seedVital(null),s=rogueRun.survival,y=safeTopArt()+3;
   function text(str,x,y){if(!ready(runPixelFont))return;for(var i=0;i<str.length;i++){var n=str.charCodeAt(i)-32;ctx.drawImage(runPixelFont,n%16*6,Math.floor(n/16)*8,5,7,Math.round(x+i*6),Math.round(y),5,7);}}
   if(s.started)text('W'+s.wave+' '+Math.floor(runElapsed/60)+':'+String(Math.floor(runElapsed%60)).padStart(2,'0'),8,y);
-  else if(v.hp>0)drawGuideLabel('PLANT',P.x-camX,P.y-camY-43,'#a7c68c');
+  else if(v.hp>0)drawGuideLabel('PLANT',P.x-camX,P.y-camY-48,'#a7c68c');
+  // The way back to the only plant, amber while something bites it.
+  var plant=gardenPlots.find(function(p){return !p.dead;}),px=plant&&plant.x-camX;
+  if(plant&&(px<0||px>IW))drawArrow(px<0?5:IW-10,Math.max(y+14,Math.min(IH-28,Math.round(surfaceY(plant.x)-camY)-14)),px<0?'left':'right',plant.hit>0?'#ffc875':'#a7c68c');
   if(v.hp>0&&seedReviveNearby())drawGuideLabel('HOLD TEND',P.x-camX,P.y-camY-48,'#dca977');
   drawGardenerVitals();
 }

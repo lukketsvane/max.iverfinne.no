@@ -58,7 +58,7 @@ const functionNames = [
   'RELAY_LOCKS', 'relayProfile', 'relayBeam', 'updateNightRelay', 'nightRelayMode',
   'highTidePods', 'HIGH_TIDE_GATES', 'highTideRoutePoint', 'highTideTip', 'highTideBoons', 'highTideSpawnBoss', 'updateHighTideEnemies', 'highTideBossDefeated',
   'HIGH_TIDE', 'highTideMode', 'highTideProfile', 'highTidePlant', 'updateHighTide',
-  'lastSeedMode', 'campaignDamageMode', 'gardenerHealthMode', 'seedVital', 'seedDown', 'seedActors', 'damageGardener', 'updateLastSeed', 'lastSeedEnemy', 'updateCampaignHealth', 'campaignEnemyContact',
+  'lastSeedMode', 'campaignDamageMode', 'gardenerHealthMode', 'seedVital', 'seedDown', 'seedActors', 'damageGardener', 'updateLastSeed', 'lastSeedEnemy', 'drawLastSeedHud', 'updateCampaignHealth', 'campaignEnemyContact',
   'classSkillCooldown', 'updateClassCombat', 'boxerDodge', 'fighterState', 'polgeClinch', 'polgeClinchWorld', 'polgeAvoidedWarning', 'polgeUtilityReady', 'polgePunch', 'polgeFlurryWorld', 'combatLineClear', 'classAttackCooldown', 'updateRunHazards', 'updateHazardContact', 'addRunHazard', 'polgeEnemyWarning', 'finishRatBite', 'updateRat', 'updateEnemyRole', 'updateStageBoss', 'dodgeSweep', 'useClassSecondary',
   'SLIGO_LIFE', 'sligoColony', 'sligoBody', 'sligoFeed', 'sligoHeight', 'sligoMass', 'spawnSligoMeat', 'updateSligoLife', 'requestSligoSwap',
   'chargeStart', 'chargeRelease', 'updateCharge', 'finalizeRogueRun', 'runResultInfo', 'setEffectsVolume',
