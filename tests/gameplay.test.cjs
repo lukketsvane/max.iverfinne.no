@@ -54,6 +54,19 @@ test('running then swiping up recognises the new stroke and preserves steering',
   h.pointer('pointermove', 368, 340); assert.equal(g.jumpBuf, 0, 'one jump per stroke');
 });
 
+test('a finger that keeps steering jumps with every flick up, however low it returned', () => {
+  for (const low of [20, 45, 80]) {
+    const h = setup(), g = h.game, move = (x, y) => h.pointer('pointermove', x, y); let jumps = 0;
+    h.pointer('pointerdown', 120, 400); for (let x = 160; x <= 360; x += 40) move(x, 400);
+    for (let flick = 0; flick < 5; flick++) {
+      for (let y = 390; y >= 400 - 45; y -= 9) { g.jumpBuf = 0; move(360, y); if (g.jumpBuf) jumps++; }
+      for (let y = 365; y <= 355 + low; y += 10) { g.jumpBuf = 0; move(360, y); if (g.jumpBuf) jumps++; }
+      assert.equal(g.readInput().axis, 1, 'still steering');
+    }
+    assert.equal(jumps, 5, `back down ${low} px`);
+  }
+});
+
 test('only an intentional short horizontal flick dodges; held drags and iOS cancellation do not', () => {
   for (const [duration, end, dodges] of [[100, 'pointerup', true], [300, 'pointerup', false], [100, 'pointercancel', false], [100, 'lostpointercapture', false]]) {
     const h = setup(), g = h.game;

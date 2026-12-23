@@ -840,7 +840,7 @@ stage.addEventListener('pointermove', function(e){
   if(t.j){
     t.jumpY=Math.min(t.jumpY,t.y);
     if(t.y-t.jumpY>=18){t.j=false;t.gx=t.x;t.gy=t.y;dx=dy=0;}
-  }
+  }else if(t.jumped&&dy>0){t.gx=t.x;t.gy=t.y;dx=dy=0;} // The next flick counts from wherever the finger came back to.
   if(!t.j&&dy<-24&&-dy>Math.abs(dx)*1.2){
     t.j=true;t.jumped=true;t.jumpY=t.y;t.low=false;doJump(false);
   }
