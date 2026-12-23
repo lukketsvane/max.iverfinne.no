@@ -617,7 +617,7 @@ function runRaidInterval(){
   var pairComplete=(rogueRun.raidTotal-rogueRun.raidRemaining)%2===0;
   return pairComplete?Math.max(.45,beat+Math.min(1.5,beat*1.6)):Math.max(.12,beat*.8);
 }
-function runPatrolLimit(active,cleared){var d=difficultyProfile(),base=(active?(cleared?4:2+Math.ceil(active/2)):1+coopSize())+Math.floor(Math.max(0,runElapsed)/45)+Math.max(0,coopSize()-1);return Math.min(MAX_ACTIVE_ENEMIES,Math.max(1,Math.round(base*d.density)));}
+function runPatrolLimit(active){var d=difficultyProfile(),base=(active?2+Math.ceil(active/2):1+coopSize())+Math.floor(Math.max(0,runElapsed)/45)+Math.max(0,coopSize()-1);return Math.min(MAX_ACTIVE_ENEMIES,Math.max(1,Math.round(base*d.density)));}
 function runPatrolInterval(){var d=difficultyProfile();return Math.max(.18,7/(Math.max(.35,d.pressure)*Math.pow(1+Math.max(0,runElapsed)/120,1.4)));}
 function raidBudget(active){
   var base=5+gardenWave*2+Math.floor((worldLevel()-1)/3)+Math.min(3,Math.floor(active/3))+Math.floor(Math.max(0,runElapsed)/45);
@@ -776,7 +776,7 @@ function updateOverstay(dt){
   var profiles={easy:[240,100],medium:[110,55],hard:[90,45],insane:[70,35]},limits=profiles[rogueRun.difficulty]||profiles.medium;
   var o=rogueRun.overstay;
   if(!o||o.stage!==worldLevel())o=rogueRun.overstay={stage:worldLevel(),count:0,at:limits[0],pending:false,tell:0};
-  if(rogueRun.firefly)o.at+=dt;
+  if(rogueRun.firefly||gardenRaidActive)o.at+=dt;
   if(rogueRun.worldElapsed<o.at||bossEvent&&bossEvent.status==='active'||floatKrek.filter(function(k){return k.overstay&&k.hp>0;}).length>=3||floatKrek.length>=MAX_ACTIVE_ENEMIES)return;
   if(!o.pending){
     var ingress={active:true,guardsRemaining:1,guardIndex:o.count,type:'nest',x:P.x,y:P.y};warnEncounterGuard(ingress);

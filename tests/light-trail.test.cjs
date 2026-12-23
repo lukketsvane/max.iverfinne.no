@@ -53,7 +53,7 @@ test('cramped soil still ends the chase at the plant', () => {
   }
 });
 
-test('the next wave and the roaming guardian wait while the lights are out, and only then', () => {
+test('the next wave waits while the lights are out, and the roaming guardian also waits during a wave', () => {
   const room = enter(3), { g } = room, home = plantSpots(room, 3, 72)[3];
   startTrail(room, 3, 1, home);
   g.gardenPlots.push({ id: 1, x: home, kind: 3, seed: 5, growth: .5, health: 1, moisture: .8, age: 0, dead: 0, hit: 0, pulse: 0 });
@@ -68,6 +68,9 @@ test('the next wave and the roaming guardian wait while the lights are out, and 
   g.updateGardenFun(.5); g.updateOverstay(.5);
   assert.equal(g.gardenRaidT, 8.5);
   assert.equal(g.rogueRun.overstay.at, due + .5);
+  g.gardenRaidActive = true;
+  g.updateOverstay(.5);
+  assert.equal(g.rogueRun.overstay.at, due + 1);
 });
 
 function pair(stage) {

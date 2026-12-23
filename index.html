@@ -4714,9 +4714,10 @@ function updateKrek(dt){
   if(highTideMode()){updateHighTideEnemies(dt);return;}
   if(runIsPaused()||climb&&climb.exit||warp||P.st==='float')return;
   var active=0;for(var pi=0;pi<gardenPlots.length;pi++)if(!gardenPlots[pi].dead&&gardenPlots[pi].health>0)active++;
-  var cleared=rogueRun.clearedWorld===worldLevel(),ambientAllowed=!lastSeedMode()&&!gardenRaidActive&&(cleared||gardenRaidT>3)&&!(masterMapMode()&&(cleared||gardenWave>=FINAL_WAVE));
+  // Patrols come between waves. After the last one, and once the guardian has fallen, the garden stays quiet.
+  var ambientAllowed=!lastSeedMode()&&!gardenRaidActive&&gardenRaidT>3&&gardenWave<FINAL_WAVE&&rogueRun.clearedWorld!==worldLevel();
   if(ambientAllowed)krekSpawnT-=dt;
-  if(ambientAllowed&&(active||runElapsed>=22)&&krekSpawnT<=0&&floatKrek.length<runPatrolLimit(active,cleared)){
+  if(ambientAllowed&&(active||runElapsed>=22)&&krekSpawnT<=0&&floatKrek.length<runPatrolLimit(active)){
     var patrolIndex=rogueRun.patrolIndex||0,patrolKind=!active&&runElapsed<40?2:nextRunEnemyKind(),patrol=makeKrek(patrolIndex%2?1:-1,runElapsed>=180&&patrolIndex%Math.max(1,4-Math.floor(runElapsed/300))===0,patrolKind);
     patrol.patrol=true;patrol.scout=!active;floatKrek.push(patrol);rogueRun.patrolIndex=patrolIndex+1;krekSpawnT=runPatrolInterval();
   }

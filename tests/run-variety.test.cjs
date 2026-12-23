@@ -13,13 +13,16 @@ function stand(g, x, y) {
   Object.assign(g.P, { x, y, vx: 0, vy: 0, grounded: true, wet: false, st: 'free' });
 }
 
-test('ordinary first-garden spawns introduce seven roles in a minute and all ten within two, without early rats', () => {
+test('a run introduces seven roles in its first minute and all ten within two as it moves on, without early rats', () => {
   const { game: g } = fresh(), seen = new Set(), firstMinute = new Set();
   for (let i = 0; i < 1200; i++) {
     g.updateRunCompetition(.1); g.updateGardenFun(.1); g.updateKrek(.1);
     for (const k of [...g.floatKrek]) {
       seen.add(k.kind); if (g.runElapsed <= 60) firstMinute.add(k.kind);
       g.damagePest(k, 100000, k.x - k.face * 10);
+    }
+    if (g.rogueRun.world === 1 && g.gardenWave === 3 && !g.gardenRaidActive) {
+      g.enterLevel(2, 'local', true); g.gardenPlots = [plot({ id: 1, x: g.P.x, growth: .6, moisture: .8 })];
     }
   }
   assert.ok(firstMinute.size >= 7, [...firstMinute].join(','));
@@ -91,7 +94,7 @@ test('Easy retains its opening grace, low pressure and later rat gates while gai
   assert.equal(g.openingRaidT(), 28);
   assert.equal(g.enemyUnlocked(4), false); g.runElapsed = 32; assert.equal(g.enemyUnlocked(4), true);
   g.runElapsed = 120; assert.equal(g.enemyUnlocked(11), true); assert.equal(g.enemyUnlocked(8), false);
-  assert.ok(g.runPatrolLimit(1, false) < 4);
+  assert.ok(g.runPatrolLimit(1) < 4);
   for (let world = 1; world <= 20; world++) { const w = g.makeStageWeather(world); assert.notEqual(w.type, 'drought'); assert.notEqual(w.next, 'drought'); }
 });
 
@@ -103,6 +106,19 @@ test('Last Seed starts with four roles, adds caster and shield in wave two and i
     for (const k of [...g.floatKrek]) { (seen.get(g.gardenWave) || seen.set(g.gardenWave, new Set()).get(g.gardenWave)).add(k.kind); g.damagePest(k, 100000, k.x - k.face * 10); }
   }
   assert.equal(seen.get(1).size, 4);
+test('patrols come between waves, then leave the garden quiet after the last one and once its guardian has fallen', () => {
+  const after = (wave, cleared) => {
+    const { game: g } = fresh(); g.initRunStage();
+    g.runElapsed = 300; g.gardenWave = wave; g.gardenRaidT = 9999; g.rogueRun.worldElapsed = 111;
+    if (cleared) g.rogueRun.clearedWorld = 1;
+    for (let i = 0; i < 300; i++) { g.updateKrek(.1); g.updateRunDirector(.1); }
+    return { patrols: g.floatKrek.filter(k => k.patrol).length > 0, roaming: g.floatKrek.some(k => k.overstay) };
+  };
+  assert.deepEqual(after(2), { patrols: true, roaming: true });
+  assert.deepEqual(after(3), { patrols: false, roaming: true });
+  assert.deepEqual(after(1, true), { patrols: false, roaming: true });
+});
+
   assert.ok(seen.get(2).has(4)); assert.ok(seen.get(2).has(5));
   assert.ok(seen.get(3).has(6)); assert.ok(seen.get(4).has(9)); assert.ok(seen.get(4).has(10)); assert.ok(seen.get(5).has(11));
   assert.equal(new Set([...seen.values()].flatMap(s => [...s])).size, 10);
