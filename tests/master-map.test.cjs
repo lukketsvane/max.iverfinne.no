@@ -302,6 +302,27 @@ test('all twenty guardian fights connect through physical climbs on the same bou
   assert.equal(g.rogueRun.timeline.filter(q => q.w === 2).length, 1);
 });
 
+test('a jump buffered in the air beside the cleared exit plant takes the stem on landing', () => {
+  // Presses "up" while falling, as an eager thumb does, and follows the real landing.
+  const land = (cleared, axis) => {
+    const h = setup(), g = h.game;
+    g.gardenSeeds = 1;
+    g.plantGardenSeed(g.P.x);
+    Object.assign(g.gardenPlots[0], { growth: 3, stalk: true });
+    if (cleared) g.rogueRun.clearedWorld = g.rogueRun.world;
+    Object.assign(g.P, { y: 372, vy: 60, grounded: false, coyote: 0 });
+    if (axis) h.key('keydown', 'ArrowRight');
+    h.key('keydown', 'ArrowUp');
+    for (let i = 0; i < 30; i++) g.updatePlayer(1 / 120, g.readInput());
+    return g;
+  };
+  assert.ok(land(true).climb?.exit, 'the first landing takes the stem instead of hopping again');
+  for (const g of [land(true, 1), land(false)]) {
+    assert.equal(g.climb, null);
+    assert.ok(g.P.vy < 0 && !g.P.grounded, 'a held direction or an uncleared garden keeps the buffered jump');
+  }
+});
+
 test('MASTER rendering uses one native image, integer camera coordinates and no legacy scenery renderers', () => {
   const h = setup(), g = h.game;
   const forbidden = () => { throw new Error('legacy map rendering'); };

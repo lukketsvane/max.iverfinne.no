@@ -474,6 +474,7 @@ var dodgeBuf = 0, dodgeDirection = 0;
 var touches = {}, moveId = null;
 var rattusHeldC=false,rattusHeldV=false;
 
+function takeExitPlant(){return masterMapMode()&&rogueRun.clearedWorld===worldLevel()&&!readInput().axis&&requestClimb(stalkAt(P.x,P.y-4,9),true);}
 function doJump(variable) {
   if(mechPlanted()||rattusPolicy().blockJump||cairnPolicy().blockJump||mycelPolicy().blockJump)return false;
   if(cairnPolicy().releaseOnJump)cairnReleaseBrace(true);
@@ -481,7 +482,7 @@ function doJump(variable) {
   if(P&&P.tun>0)endTun();
   if(P&&P.st==='climb'&&climb){if(climb.exit)climbBoost();else jumpFromPlant(variable);return;}
   if(P&&P.st==='ladder'){if(readInput().axis)leaveLadder(true,readInput().axis);return;}
-  if(P&&masterMapMode()&&rogueRun.clearedWorld===worldLevel()&&!readInput().axis&&requestClimb(stalkAt(P.x,P.y-4,9),true))return;
+  if(P&&takeExitPlant())return;
   if(P&&!readInput().axis&&beginLadder(-1))return;
   if(P&&canPlantClimb(rogueRun.classId)&&!warp&&P.st!=='float'&&!P.climbRegrab&&(!highTideMode()||!readInput().axis)){
     var plant=plantClimbAt(P.x,P.y,9);if(plant&&requestClimb(plant))return;
@@ -1062,6 +1063,7 @@ function physics(dt, inp) {
   if (jumpBuf > 0 && P.st === 'float') jumpBuf = 0;
   var groundJump=P.grounded||P.coyote>0;
   var airJump=!groundJump&&ownTraits().feathers>=3&&!P.airJumpUsed&&!P.wet&&P.st!=='float';
+  if (jumpBuf > 0 && P.grounded && takeExitPlant()) return;
   if (jumpBuf > 0 && (groundJump || airJump)) {
     P.dodgeT=0;cancelPounce();
     P.platform=null;
