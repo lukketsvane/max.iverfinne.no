@@ -29,6 +29,24 @@
     },
     "limits": "All twenty ordinary encounters still use the current authored MASTER environment; browser fixtures do not establish real-phone human fun, full-campaign playtesting or Risk of Rain quality parity"
   },
+  "gardensReturn": {
+    "requested": "2026-12-23",
+    "priorityReason": "The owner asked what had happened to the platforming and the many unique levels. All twenty campaign slots had shared one flat MASTER room since 17 October.",
+    "status": "live_first_batch_follow_up_in_progress",
+    "supersedes": "levelMasterAlignment: the owner's 17 October instruction to use only MASTER for the campaign map. The reversal is an interpretation of the question above; commit 19828a8 holds the maps alone, so it can be undone.",
+    "scope": "Twenty different garden maps, October shrines with December's gifts and chase, lights over ledges and ladders, a guide along reachable floors, three-act guardians, a quiet garden after the last wave, painted stairs that carry the feet, and pictures that are asked for again.",
+    "evidence": [
+      "tests/whole-run.test.cjs: one run through all twenty gardens, from the first seed to the Crown",
+      "tests/light-trail.test.cjs: real trails walked with real keys in every garden by the slowest gardener; a wider sweep walked 2,700 trails",
+      "tests/guide-route.test.cjs and tests/level-guide.test.cjs: a gardener who follows only the arrow reaches the shrine",
+      "tests/floor-steps.test.cjs and tests/scene-levels.test.cjs: painted stairs, rubble stairs, jumps against blocks and falls after a hit",
+      "tests/guardian-acts.test.cjs: three acts, openings, strikes led off the plant and the limit per hit",
+      "tests/garden-preload.test.cjs: pictures fetched one garden early and asked for again",
+      "98f5f9b was published on 23 December; its page and map scripts were compared byte for byte with the tested build"
+    ],
+    "limits": "Played by scripts and in Chromium, not by people. Safari is covered only by the menu, pixel and run-finish checks in CI. Eight gardens draw at about half the flat room's speed on a slow phone.",
+    "nextStep": "Cut the drawing cost of the eight slow gardens, fix the remaining review findings, then play a full run on a real phone."
+  },
   "masterPlaythrough": {
     "requested": "2026-12-19",
     "priorityReason": "The owner requested a more engaging, finished release. The ordinary campaign had no route past wave three on the current MASTER.",

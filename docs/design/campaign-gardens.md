@@ -1,12 +1,39 @@
-# Retired campaign layouts
+# Campaign gardens
 
-Historical descriptions preserved from before the owner's 17 October 2026 map reset. These layouts, references and generated guardian-site arrangements are not shipped in the ordinary campaign. The current map authority is MASTER `1433:22060`; see `assets/master-source-v1/README.md`.
+The twenty maps of the campaign. On 17 October 2026 the owner replaced them all with one flat room from the Figma MASTER, to build every level anew there. On 23 December 2026 they came back, after the owner asked what had happened to the platforming and the unique levels. The MASTER room remains for review scenes and browser checks (`window.MaxMasterRoom`); see `assets/master-source-v1/README.md`.
 
-## Earlier garden designs
+`stageLayout()` chooses each garden's map:
+
+| Garden | Name | Source |
+| --- | --- | --- |
+| 1 | Hollow Tree | Figma level (`levels-data.js`, `level-scenes-data.js`) |
+| 2 | Railway Ruins | picture level (`levels-v1/railway-ruins.js`) |
+| 3 | Frozen Seed Wheel | scene room (`scene-levels-data.js`) |
+| 4 | Mossback Sanctuary | turtle (`turtle-garden-data.js`, `turtle-garden-art-data.js`) |
+| 5 | Railway Depot | scene room |
+| 6 | Cairn Terraces | grown from the seed (`stage-layout.js`) |
+| 7 | Living Root Vault | scene room |
+| 8 | Magnetworks | scene room |
+| 9 | Mycelium Sanctuary | scene room |
+| 10 | Giant Beaked Fossil | scene room |
+| 11 | Old Quarry | grown from the seed |
+| 12 | Bellflower Marsh | scene room |
+| 13 | Night Watermill | scene room |
+| 14 | Catacomb | grown from the seed |
+| 15 | Corvid Aqueduct | scene room |
+| 16 | Giant's Stair | grown from the seed |
+| 17 | Salt Cistern Terraces | scene room |
+| 18 | Heliostat Greenhouse | scene room |
+| 19 | Twin Gondola Ravine | scene room |
+| 20 | Radioactive Dawn | the Crown's authored court |
+
+A garden's pictures are fetched one garden early (`fetchGarden`), so nobody climbs into an empty room. `tests/whole-run.test.cjs` plays one run through all twenty: seeds, court, last wave, gift, lights, shrine, guardian and the climb out.
+
+## How the gardens are built
 
 Generated gardens also have a **place** of their own to explore beside their routes (`garden-places.js`): a Shepherd Hut, a Hollow Oak, a Broken Aqueduct, a Sunken Chapel, a Root Stair, Cairn Terraces, Lantern Roots, a Silo Stair, a Collapsed Tower, a Bell Cellar, an Old Quarry, Weeping Roots, Twin Shafts, a Catacomb, Fault Steps, a Giant's Stair, a Reactor Nest, the Last Sluice, a Surface Breach and Crown Containment. Each has rooms, climbs and a false wall; one seed cache is out in the open and one is hidden behind the false wall. The run seed only picks its side and footing. A walking Erasmus Berg reaches both caches, can always get back out, and can cross the place in both directions.
 
-Routes now look like their family: mossy cobble for terraces and crossings, ashlar ruins with broken pillars, leafy canopy branches and hanging roots on switchbacks. The frost gardens (11–15) wear snow and the ember gardens (16–19) ember moss. Each route side can grow a **bounce bloom**: jump or drop onto it and it springs Max through the ledge above, a shortcut up the route. Ledges also pay in a fight: a bomb thrown from high ground (20 px or more above the soil) hits harder, up to 35% from two ledges up. Hand-made gardens (the Seed Vault, the Railway Ruins and gardens drawn in Figma) now use their marked spots: a secret cache that only shows itself up close, cracked soil you blast open for seeds, a wonder puzzle on their puzzle spot, and a secret-garden gate at their door.
+Routes now look like their family: mossy cobble for terraces and crossings, ashlar ruins with broken pillars, leafy canopy branches and hanging roots on switchbacks. The frost gardens (11–15) wear snow and the ember gardens (16–19) ember moss. Each route side can grow a **bounce bloom**: jump or drop onto it and it springs Max through the ledge above, a shortcut up the route. Ledges also pay in a fight: a bomb thrown from high ground (20 px or more above the soil) hits harder, up to 35% from two ledges up. Hand-made gardens (the Railway Ruins and gardens drawn in Figma) use their marked spots: a secret cache that only shows itself up close, cracked soil you blast open for seeds, a wonder puzzle on their puzzle spot, and a secret-garden gate at their door.
 
 There are 20 gardens with six route families: terraces, canopy, crossings, ruins, switchbacks and the final Crown layout. Every run rolls a shared seed. A selected live MASTER row supplies authored geometry; gardens without one retain their picture or seeded layout, and the Crown stays authored. The current MASTER replacement is Garden 1. Garden 4 now uses the requested Pixel Mill turtle source; the other eighteen gardens retain their existing designs. One-way platforms let players jump through from below and land on top. Elevated routes contain exploration rewards and shrine trials.
 
@@ -24,11 +51,11 @@ Garden 4 is **Mossback Sanctuary**: a giant mossy turtle with dry shell gallerie
 
 Gardens 3, 5, 7, 8, 9, 10, 12, 13, 15, 17, 18 and 19 are now scene rooms (Frozen Seed Wheel, Railway Depot, Living Root Vault, Magnetworks, Mycelium Sanctuary, Giant Beaked Fossil, Bellflower Marsh, Night Watermill, Corvid Aqueduct, Salt Cistern Terraces, Heliostat Greenhouse, Twin Gondola Ravine): the owner's Figma foreground and backdrop pairs drawn 1:1 over authored collision, scaled to the player's pixel size, with ladders between tall tiers and the camera kept inside the room ([scene levels](../../docs/design/scene-levels/README.md)). Gardens 3, 7 and 14 have dedicated depth compositions; Garden 3's aqueduct remains the seeded fallback. The Buried Aqueduct uses worn masonry, unequal open portals and a fractured canal crown; the Mycelium Cathedral uses a tilted canopy, dark gills and distant fungi; the Fossil Vault uses cold organic framing, curved buried ribs, a deeper skull orbit and an irregular open jaw. Real ledges remain the clearest route cues. Same-camera [aqueduct](../../review/crown-ascent/garden-03-depth/), [fungal](../../review/crown-ascent/garden-07-depth/) and [fossil](../../review/crown-ascent/garden-14-depth/) reviews preserve actual before/after and mobile traversal evidence. Runtime PNGs, collision geometry and the other gardens' architecture remain unchanged.
 
-Wayfinding uses small arrows and trail markers, with directions revealed after shrine discovery. Short interaction cues appear beside the shrine when needed. Permanent objective paragraphs, route/cache labels, place titles and large arrival numbers are absent; only compact run indicators remain. Teammate names sit small at the bottom and disappear when playing alone.
+Wayfinding uses small arrows, trail markers and one short line at the top. It names the next task: a seed, a plant, the wave, a gift or the lights. The shrine stays hidden while waves remain, because finding it is part of exploring. After the last wave the arrow leads to its court and then to the shrine. A garden's event is named under that line. Permanent objective paragraphs, route and cache labels, place titles and large arrival numbers are absent. Teammate names sit small at the bottom and disappear when playing alone.
 
-Every garden has three deliberately placed guardian-shrine destinations away from the entrance. Each run chooses one, so finding the amber shrine is part of exploring the map. A shared two-seed cache waits there. Grow a living plant near its soil court, gather upgrades along the routes, and use Tend at the shrine when ready. Some shrines require climbing to a lookout; their guardian wakes in the nearby court below. The fight and its objectives stay at that court. The guardian must fall before the exit plant opens. Victory awards a boon and seeds, restores some plant health and water, and cancels outstanding boss strikes. The exit prefers a living plant beside the court, and the team still has to physically climb it. Three optional preparation raids offer extra experience and a boon; defeating them alone does not clear the garden.
+Every garden has three deliberately placed guardian-shrine destinations away from the entrance. Each run chooses one, so finding the amber shrine is part of exploring the map. A shared two-seed cache waits there. Grow a living plant in its soil court, gather upgrades along the routes, and tap Tend at the shrine when ready. While waves remain, a Tend that can water a plant or sow a seed does that first. Some shrines require climbing to a lookout; their guardian wakes in the nearby court below. The fight and its objectives stay at that court. The guardian must fall before the exit plant opens. Victory awards a boon and seeds, restores some plant health and water, and cancels outstanding boss strikes. The exit prefers a living plant beside the court, and the team still has to physically climb it. Up to three waves come first. Each gives every gardener a gift and can start [a trail of lights](light-trails.md); defeating them alone does not clear the garden.
 
-Bosses telegraph attacks in amber and expose themselves in cyan for double damage. All twenty guardians have distinct designs and combat kits. Sixteen native sprite designs join the four milestone bosses:
+Bosses telegraph attacks in amber and expose themselves in cyan for double damage. A garden's own guardian fights three acts, marked by two notches on its health bar. At each notch its guard holds, and the bar dims, until a hit lands in a cyan opening; the last blow needs an opening too. Its strikes go for a gardener standing on the court's ground, so a gardener can lead them away from the plant. While it is awake, one hit takes at most a third of a plant's health, and of a gardener's on Hard and Insane. Roaming guardians and the Hollow Crown keep their own rules. All twenty guardians have distinct designs and combat kits. Sixteen native sprite designs join the four milestone bosses:
 
 | Garden | Boss |
 | --- | --- |
@@ -62,6 +89,6 @@ Cyan begins after the guardian's entire volley has landed and cleared. Every gua
 
 Bomb flashes and camera kicks are brief, local and bounded; simultaneous blasts do not stack the shake. Planted bombs show their actual upgraded reach, and a short input buffer accepts an attack released just before a reload or bomb slot becomes ready.
 
-The global run clock raises pressure continuously, including after a garden is cleared, so camping remains dangerous. Active populations and hazards are capped. Max bombs keep their two-second fuse on enemy contact, stay on ledges and fall vertically when placed in midair. Max can move while charging. Rattus norvegicus kicks nearby targets and uses a radial salto kick in the air; Erasmus Berg and Pølge show their close attack reach. Mycel fires aimed spores. Sligo retains aimed flesh throws.
+Patrol pests come between waves, more often the longer the run has lasted, but never during a chase of lights. After the last wave, and once the guardian has fallen, no more of them come: there is time for the gift, the lights, the way to the shrine and the climb. Camping stays dangerous, because the run clock keeps making enemies stronger and roaming guardians come for those who linger. Active populations and hazards are capped. Max bombs keep their two-second fuse on enemy contact, stay on ledges and fall vertically when placed in midair. Max can move while charging. Rattus norvegicus kicks nearby targets and uses a radial salto kick in the air; Erasmus Berg and Pølge show their close attack reach. Mycel fires aimed spores. Sligo retains aimed flesh throws.
 
-Staying in the same campaign garden summons roaming guardians after 110 seconds on Medium, 90 on Hard, 70 on Insane or 240 on Easy. A five-second exact-position warning precedes each arrival. Mossback, Bellkeeper and Moon Moth rotate through the seeded order; repeated arrivals come sooner and grow tougher, with at most three live roaming bosses. The unbounded global clock continues raising enemy damage and durability. Roaming victories never replace the garden's required guardian or unlock its exit. During the required guardian fight, new roaming arrivals wait; physical ascent remains available after clearing.
+Staying in the same campaign garden summons roaming guardians after 110 seconds on Medium, 90 on Hard, 70 on Insane or 240 on Easy. Time spent in a wave, a chase of lights or the garden's guardian fight does not count, and the clock starts afresh once that guardian falls. A five-second exact-position warning precedes each arrival. Mossback, Bellkeeper and Moon Moth rotate through the seeded order; repeated arrivals come sooner and grow tougher, with at most three live roaming bosses. The unbounded global clock continues raising enemy damage and durability. Roaming victories never replace the garden's required guardian or unlock its exit. During the required guardian fight, new roaming arrivals wait; physical ascent remains available after clearing.

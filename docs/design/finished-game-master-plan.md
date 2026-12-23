@@ -36,9 +36,25 @@ onward → leave behind the actual garden of that attempt**.
   replacement is implemented and tested; the phone-access milestone explicitly
   revises the current C/V-only policy instead of pretending parity exists.
 - Figma MASTER is the authoring authority for new level design. Reference
-  images and review boards are studies, not collision/art exports. Preserve the
-  retired layouts only as regression fixtures. All twenty ordinary campaign
-  slots now use the sparse MASTER while new levels are authored there.
+  images and review boards are studies, not collision/art exports. The twenty
+  gardens in [campaign gardens](campaign-gardens.md) are the live campaign; a new
+  level replaces one of them once it has its own authored map.
+
+## 2026-12-23: the twenty gardens return
+
+The owner asked what had happened to the platforming and the many unique levels.
+Since 17 October all twenty campaign slots had shared one flat MASTER room, on the
+owner's own instruction, while new levels were to be drawn there. No new level
+had arrived, so this work reads the question as a wish to have the gardens back
+and reverses that instruction. The gardens return in one commit of their own
+(`19828a8`), so the single room can be chosen again.
+
+What December added on the flat room stays: a personal gift after every wave, the
+chase of lights, the plant's health bar and the shared climb. The lights now use
+the platforms, the guide leads along floors a gardener can reach, and the
+guardians fight three acts instead of falling before their first attack. Further
+work: play the gardens with people on real phones, then replace the weakest one
+at a time with a newly authored level.
 
 ## 2026-12-19: restore a complete run on MASTER
 

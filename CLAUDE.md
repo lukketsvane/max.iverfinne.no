@@ -72,7 +72,7 @@ When authority moves (`coopPromote`), the new host drops members the room no lon
 
 ## Stage progression
 
-All twenty ordinary stages currently use only the authored MASTER image and ground. There are no fixed shrines here. After at least one raid, the host can accept a one-second Tend hold beside a living sprout between waves. A short Tend still waters or harvests. One personal trait drops per wave. The third wave ends further patrols and removes the growth threshold for calling. The summoned guardian uses the existing combat rules, and the final Crown retains all four phases.
+Every ordinary stage has its own map again; see the December 23 section. Up to three waves come first, and each offers every gardener one personal trait. A Tend at the garden's shrine wakes the guardian between waves, once a living plant above .12 growth stands in its court. While waves remain, a Tend that can water a plant or sow a seed does that first. The third wave ends further patrols, and so does the guardian's fall. The summoned guardian uses the existing combat rules, and the final Crown retains all four phases.
 
 The intended sequence is:
 
@@ -127,7 +127,7 @@ The recent expanded specialists are:
 
 Their attacks need readable counterplay and must not become unavoidable background damage.
 
-For historical fixtures only, `guardian-sites.js` supplies three deliberate shrine destinations per layout, each with an actual standing surface and a nearby dry soil court. `initBossEvent` chooses one from the run seed and stage; `bossEvent.siteId/siteIndex/x/y/courtX/courtY/courtLeft/courtRight` travel in the ordinary host snapshot. Do not reroll a shrine on join, resume or handoff. The shrine requires a living plant above .12 growth inside the court, within 160 px of its centre; `guardianCourtPlant` supplies the shared living-plant rule for activation, targeting and exit preference. Its shared two-seed cache uses the ordinary authoritative pickup ID `guardian:<world>:seeds`, remains a world pickup and cannot respawn after collection. The guardian spawns and fights at the selected court; its charge, objectives and strikes must not drift back to the entry plant. A raised shrine is activated on its exact support and shows the court below. The cleared exit prefers a living court plant, but travel still requires a physical climb.
+`guardian-sites.js` supplies three deliberate shrine destinations per layout, each with an actual standing surface and a nearby dry soil court. `initBossEvent` chooses one from the run seed and stage; `bossEvent.siteId/siteIndex/x/y/courtX/courtY/courtLeft/courtRight` travel in the ordinary host snapshot. Do not reroll a shrine on join, resume or handoff. The shrine requires a living plant above .12 growth inside the court, within 160 px of its centre; `guardianCourtPlant` supplies the shared living-plant rule for activation, targeting and exit preference. Its shared two-seed cache uses the ordinary authoritative pickup ID `guardian:<world>:seeds`, remains a world pickup and cannot respawn after collection. The guardian spawns and fights at the selected court; its charge, objectives and strikes must not drift back to the entry plant. A raised shrine is activated on its exact support and shows the court below. The cleared exit prefers a living court plant, but travel still requires a physical climb.
 
 The site contract is three distinct exploration destinations with dry courts at least 100 px wide and 32 px of solid-rock headroom. Elevated approaches are preferred where a nearby court fits. The 100-seed-per-map audit checked all 6,000 sites: 1,999 of 2,000 layouts kept a raised option, 25 using an early expedition landing. Garden 7 seed `260931841` instead uses three clear banks at offsets −276, +201 and +469 px. Eight sites used a district-bank alternative, all within 40 px of an existing expedition or landmark approach; the furthest ordinary site was 1,155 px from entry. No audited layout used unverified metadata or failed entry. [historical guardian-sites-geometry.test.cjs](https://github.com/lukketsvane/max.iverfinne.no/blob/050bc6ce0e31f0d37139297973822224d58a0be8/tests/guardian-sites-geometry.test.cjs) preserves this safety contract without demanding an elevated shrine when its court cannot fit.
 
@@ -643,3 +643,54 @@ There is no subpixel overlay or additive brightness pass. Field of view changes
 with resolution; world coordinates, collision, source artwork and character
 rules do not. `screenToWorld` uses the transformed actual canvas bounds.
 See `docs/design/pixel-render-strategies.md` and the native-canvas receipt.
+
+## December 23: twenty gardens again
+
+On December 23 the owner asked what had happened to the platforming and the
+unique levels, so the October 17 single-room rule no longer holds: `stageLayout()`
+gives every stage its own map again. The list, sources and rules are in
+`docs/design/campaign-gardens.md`. `window.MaxMasterRoom` opts a page into the
+flat MASTER room; only review scenes and browser checks set it, and only there
+does a Tend hold beside a plant call the guardian. `tests/whole-run.test.cjs`
+plays one run through all twenty gardens. Scene geometry must stay exactly the
+compiled Figma capture, so repair a floor in the movement rules, never in the data.
+
+Floors (`stage-layout.js`):
+
+- `support()` carries the feet across ledges that meet: up to 6 px of rise
+  anywhere, up to 14 px both ways in painted rooms (`layout.ground.steps`). Place
+  ledges are left out because they hang over doorways. Ledges more than 6 px
+  apart never join. `solid()` steps feet over low blocks; while a gardener rises,
+  a block never catches the feet, and a gardener in the air belongs to no ledge.
+- Two ledges overlap on a stair, so recognise a floor by its ledge id, never by
+  height alone. `tests/floor-steps.test.cjs` covers stairs, blocks, jumps and hits.
+- Rattus' charge and Mycel's drift are path-limited aerial moves and still pass
+  under a painted stair.
+
+Waves, gifts and lights:
+
+- `fireflyTrail()` lays the chase over ledges and ladders (`docs/design/light-trails.md`)
+  and is computed again from seed, garden, wave and plant, never stored. The next
+  wave, patrols and a roaming guardian wait during a chase.
+- Patrols stop after the last wave and once the guardian has fallen. The roaming
+  guardian's clock also stands still in waves and in the guardian fight, and starts
+  afresh at the victory, so a won garden leaves one full interval for the climb.
+- While waves remain, Tend at the shrine waters or sows first. The shrine stays
+  hidden until the last wave is over; then the guide leads there.
+- `drawRunLoot()` draws gifts after the plants so none hangs behind a stalk.
+
+Guardians: a garden's own guardian fights three acts (`guardianActs`). Its health
+holds at each notch until a hit lands in a cyan opening; the bar dims meanwhile.
+Strikes go for a gardener on the court's ground, so they can be led off the
+plant. While it is awake one hit takes at most a third of a plant's or gardener's
+health (`guardianFightHit`). Roaming guardians, the Crown and High Tide are exempt.
+
+Guide: `growGuideMap()` maps the floors a gardener can really reach, ladder
+landings included, a little per frame; `guideWay()` picks the route and
+`guideArrow()` draws the only arrow. The exit plant can be taken from a ledge as
+well as from the ground.
+
+Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
+asked for again every four seconds, and plain ledges, ladders and ground stand in
+until it arrives. Play refuses to start without the map scripts.
+`COOP_PROTOCOL` is 4, so an older open page must reload before it can join.
