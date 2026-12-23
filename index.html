@@ -6530,7 +6530,7 @@ function drawCrownHazard(h,x,y,t){
       ctx.fillRect(x-2,y-8,5,1);ctx.fillRect(x-1,y-7,3,1);ctx.fillRect(x,y-6,1,1);
     }else if(h.type==='spore'||h.type==='crown-orb'){
       var point=hazardPosition(h),px=Math.round(point.x-camX),py=Math.round(point.y-camY);
-      if(!fx||!fx(ctx,'bolt',progress,px,py+23,progress,h.x<h.sx?-1:1))rect(px-2,py-2,5,5,'#ffc875');
+      if(!fx||!fx(ctx,'bolt',progress,px,py+5,progress,h.x<h.sx?-1:1))rect(px-2,py-2,5,5,'#ffc875');
     }else if(h.type==='crown-maul'){
       var r=Math.max(2,Math.round(h.r*(1-progress)));rect(x-r,y-5,2,2,'#ffc875');rect(x+r-1,y-5,2,2,'#ffc875');
     }

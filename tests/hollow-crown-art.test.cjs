@@ -172,3 +172,18 @@ test('new attempts cancel pending collapse results and ordinary losses remain im
   g.resetRogueRun('NEW RUN'); h.tick(1500); assert.equal(shown.length, 0);
   g.endRogueRun(); assert.equal(shown.length, 1); assert.equal(shown[0].won, false);
 });
+
+test('a flying Crown bolt is painted where it really is, not under the floor', () => {
+  const { loadGame } = require('./game-harness.cjs'), { frames } = require('../assets/crown-ascendant-v1/atlas.json');
+  const h = loadGame(), g = h.game, painted = []; g.resetRogueRun('test', { classId: 'mech' }); g.rogueRun.world = 20; g.floatKrek = [];
+  h.window.MaxNativeArt = { drawCrownEffect: (ctx, name, seconds, x, y) => painted.push([name, x, y]), drawDefeated() {}, reset() {} };
+  const x = Math.round(g.P.x), y = Math.round(g.surfaceY(x)); g.camX = x - 60; g.camY = y - 100;
+  const shot = { id: 9001, type: 'crown-orb', x: x + 50, y, r: 8, sx: x - 50, sy: y - 40, tell: .5, total: 1, life: .25, crownLife: .25, height: 18 };
+  g.runHazards = [shot]; g.drawCrownForeground(0);
+  // Halfway along its arc: the middle of the path, 22 px higher.
+  const real = [60, 100 - 20 - 22], [name, px, anchorY] = painted[0]; assert.equal(name, 'bolt'); assert.equal(px, real[0]);
+  for (const key of Object.keys(frames).filter(k => /^effects\.bolt\./.test(k))) {
+    const { opaqueBounds: b, anchor } = frames[key], middle = anchorY + (b[1] + b[3]) / 2 - anchor[1];
+    assert.ok(Math.abs(middle - real[1]) <= 2, `${key} is painted ${middle - real[1]} px from its real height`);
+  }
+});
