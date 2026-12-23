@@ -42,20 +42,35 @@ function rewardGuideObjective(){
   var count=Math.max(0,(traits&&traits[nearest.type])|0),ready=nearest.choiceArmed!==false;
   return {id:'choice',text:ready?'JUMP':'LAND',ready:ready,count:Math.min(3,count),ink:{feathers:'#ddd7a0',embers:'#df9565',dew:'#91c9dc'}[nearest.type],target:nearest};
 }
+// The nearest seed a gardener can see, by the way there; hidden caches stay a secret.
 function seedObjective(){
-  var seed=seedPickups.reduce(function(best,q){return !best||Math.abs(q.x-P.x)<Math.abs(best.x-P.x)?q:best;},null);
+  var seed=null,least=Infinity;
+  seedPickups.forEach(function(q){
+    var way=pickupShown(q)&&guideWay(q.x,q.y),cost=way?way.cost:1000+Math.abs(q.x-P.x)+3*Math.abs(q.y-P.y);
+    if(pickupShown(q)&&cost<least){seed=q;least=cost;}
+  });
   return {id:'seed',text:'PICK UP A SEED',ink:'#ddd7a0',target:seed};
 }
+// Seeds and water need the soil itself: not a ledge above it, a floor below it or a pool on it.
+function overSoil(){
+  var y=surfaceY(P.x);
+  return P.y<=y+4&&!playerWetAt(P.x,y)&&!window.MaxStageLayout.landing(stageLayout(),P.x,P.y-1,P.x,y-5);
+}
+function plantObjective(control){
+  if(overSoil())return {id:'plant',text:control+' TO PLANT',ink:'#a7c68c'};
+  var x=dryX(P.x);return {id:'plant',text:'FIND SOIL TO PLANT',ink:'#a7c68c',target:{x:x,y:surfaceY(x)}};
+}
 function waterObjective(plant,control){
-  return {id:'water',text:Math.abs(plant.x-P.x)<18?control+' TO WATER':'WATER YOUR PLANT',ink:'#91c9dc',target:plant};
+  return {id:'water',text:Math.abs(plant.x-P.x)<18&&overSoil()?control+' TO WATER':'WATER YOUR PLANT',ink:'#91c9dc',target:plant};
 }
 // After the last wave: a living plant in the shrine's court, then the call.
 function shrineObjective(control){
-  var e=bossEvent,plant=gardenPlots.find(function(p){return guardianCourtPlant(p,e);});
+  var e=bossEvent,plant=gardenPlots.find(function(p){return guardianCourtPlant(p,e);}),trial=runEncounters.find(function(q){return q.active&&!q.done;});
+  if(liveBoss())return {id:'raid',text:'BEAT THE GUARDIAN',ink:'#df9565',target:liveBoss()};
   if(!plant&&!gardenSeeds)return seedObjective();
   if(!plant)return {id:'plant',text:P.x>=e.courtLeft+8&&P.x<=e.courtRight-8&&Math.abs(P.y-e.courtY)<16?control+' TO PLANT':'PLANT BY THE SHRINE',ink:'#a7c68c',target:{x:e.courtX,y:e.courtY}};
   if(!guardianGardenPlant())return waterObjective(plant,control);
-  if(runEncounters.some(function(q){return q.active&&!q.done;}))return {id:'trial',text:'FINISH THE TRIAL',ink:'#a0c9c5',target:null};
+  if(trial)return {id:'trial',text:'FINISH THE TRIAL',ink:'#a0c9c5',target:{x:trial.x,y:encounterFloor(trial)}};
   return {id:'summon',text:Math.abs(P.x-e.x)<=16&&Math.abs(P.y-e.y)<=6?control+' / BOSS':'GO TO THE SHRINE',ink:'#dfba73',target:{x:e.x,y:e.y}};
 }
 function gardenObjective(){
@@ -65,13 +80,13 @@ function gardenObjective(){
     var raid=floatKrek.filter(function(k){return k.raid&&k.hp>0;}).sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});
     return {id:'raid',text:'WAVE '+gardenWave+' / '+FINAL_WAVE+'   '+(rogueRun.raidRemaining+raid.length)+' LEFT',ink:'#df9565',target:raid[0]};
   }
-  if(!plant&&!last)return gardenSeeds?{id:'plant',text:control+' TO PLANT',ink:'#a7c68c'}:seedObjective();
+  if(!plant&&!last)return gardenSeeds?plantObjective(control):seedObjective();
   var time=Math.ceil(gardenRaidT);
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
   var f=rogueRun.firefly;
-  if(f)return {id:'firefly',text:(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2?'JUMP FOR IT':'CATCH THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
+  if(f)return {id:'firefly',text:(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2&&Math.abs(f.x-P.x)<24?'JUMP FOR IT':'FOLLOW THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
   var choice=rewardGuideObjective();
-  if(choice&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
+  if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
   if(last)return shrineObjective(control);
   if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
   if(!shrine&&gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
@@ -87,7 +102,7 @@ function levelGuideObjective(){
   if(rogueRun.clearedWorld===world)return {id:'exit',text:'CLIMB',ink:'#ddd7a0',target:exit?{x:exit.x,y:surfaceY(exit.x)}:null,label:'EXIT'};
   var e=bossEvent;if(!e||e.stage!==world||e.status!=='active')return gardenObjective();
   var boss=floatKrek.find(function(k){return k.bossId==='hollow-crown'&&k.guardianStage===world&&k.hp>0;}),text='GUARDIAN',target={x:e.courtX,y:e.courtY},label='GUARDIAN';
-  if(e.plantId)target=liveBoss()||target;
+  target=liveBoss()||target;
   if(boss){
     var phase=boss.crownStage||boss.phase||1,nodes=(boss.nodes||[]).filter(function(n){return n.hp>0;});
     text=phase===2?'BREAK SEALS':phase===3?'CROWN':phase===4&&nodes.length?'BREAK CORES':'CROWN';
@@ -96,13 +111,96 @@ function levelGuideObjective(){
   }
   return {id:'fight',text:text,ink:'#dfba73',target:target,label:label};
 }
+// The floors of a garden and every hop, ladder and drop between them, mapped outward from the gardener a little each
+// frame. A straight arrow ends at walls and gaps; this one points at the next step of a way that can be walked.
+var guideMap={layout:null,floors:[]},GUIDE_RANGE=1400,GUIDE_RISE=24;
+function guideFloor(x,y){
+  return guideMap.floors.findIndex(function(f){var q=f.path[guideSpot(f,x)];return Math.abs(q.x-x)<=4&&Math.abs(q.y-y)<=6;});
+}
+function guideSpot(f,x){return Math.max(0,Math.min(f.path.length-1,Math.round((x-f.path[0].x)/2)));}
+function guideWalk(f,x0,x1){return Math.abs(f.path[guideSpot(f,x0)].cost-f.path[guideSpot(f,x1)].cost);}
+function addGuideFloor(x,y){
+  var i=guideFloor(x,y),cost=0;if(i>=0)return i;
+  var path=walkFloor(Math.round(x),y,GUIDE_RANGE,true).sort(function(a,b){return a.x-b.x;});
+  // Wading is half as fast as walking.
+  path.forEach(function(q){q.cost=cost+=playerWetAt(q.x,q.y)?4:2;});
+  return path.length?guideMap.floors.push({path:path,ways:[]})-1:-1;
+}
+function addGuideWay(q,x,y,ladder){
+  var from=guideMap.floors[guideMap.done],to=addGuideFloor(x,y);
+  if(to>=0&&to!==guideMap.done)from.ways.push({fx:q.x,fy:q.y,x:x,y:y,to:to,ladder:!!ladder,cost:Math.abs(x-q.x)+Math.abs(y-q.y)+(!ladder&&q.y-y>19?80:16)});
+}
+// A hop the slowest gardener makes, with nothing in its way.
+function guideHop(q,x,y){
+  var S=window.MaxStageLayout,L=guideMap.layout,rise=q.y-y,top=Math.min(q.y,y)-1,hit;
+  if(x!==roomX(x)||Math.abs(x-L.origin)>GUIDE_RANGE||rise>GUIDE_RISE||Math.abs(x-q.x)>Math.min(28,S.reach(0,rise)-3))return false;
+  hit=S.solid(L,q.x,top,x,top);return !(hit&&hit.wall)&&jumpRoom(q.x,q.y,Math.max(0,rise));
+}
+function mapGuideLedge(f,p){
+  var path=f.path,best=null;
+  if(p.x>path[path.length-1].x+28||p.x+p.w<path[0].x-28)return;
+  for(var i=guideSpot(f,p.x-28),last=guideSpot(f,p.x+p.w+28);i<=last;i++){
+    var q=path[i],x=Math.max(p.x+2,Math.min(p.x+p.w-2,q.x)),d=Math.abs(x-q.x);
+    if(q.y-p.y>GUIDE_RISE||p.y>q.y+6||best&&d>=best.d||p.solid&&!d&&p.y<q.y||!guideHop(q,x,p.y))continue;
+    best={q:q,x:x,d:d};
+  }
+  if(best)addGuideWay(best.q,best.x,p.y);
+}
+function mapGuideEnds(f){
+  (guideMap.layout.ladders||[]).forEach(function(q){[[q.bottom,q.top],[q.top,q.bottom]].forEach(function(e){if(guideFloor(q.x,e[0])===guideMap.done)addGuideWay({x:q.x,y:e[0]},q.x,e[1],true);});});
+  [-1,1].forEach(function(side){
+    var q=f.path[side<0?0:f.path.length-1],seen=[];
+    for(var d=8;d<=28;d+=4){
+      var x=q.x+side*d,y=bodyFloorY(x,q.y-GUIDE_RISE),ledge=null;
+      if(y>q.y-6){y=bodyFloorY(x,q.y);ledge=window.MaxStageLayout.landing(guideMap.layout,x,q.y+1,x,y);if(ledge&&(x<ledge.x+2||x>ledge.x+ledge.w-2))continue;if(ledge)y=ledge.y;}
+      if(seen.indexOf(y)>=0||!guideHop(q,x,y))continue;
+      seen.push(y);addGuideWay(q,x,y);
+    }
+  });
+}
+function growGuideMap(){
+  var m=guideMap,L=stageLayout(),end=performance.now()+2;
+  if(m.layout!==L)m=guideMap={layout:L,floors:[],done:0,ledge:0,here:-1};
+  if(P.grounded)m.here=addGuideFloor(P.x,P.y);
+  while(m.done<m.floors.length&&performance.now()<=end){
+    var f=m.floors[m.done];
+    if(m.ledge<L.platforms.length)mapGuideLedge(f,L.platforms[m.ledge++]);
+    else{mapGuideEnds(f);m.done++;m.ledge=0;}
+  }
+}
+// The cheapest way from the gardener to every floor.
+function guideRoutes(){
+  var m=guideMap,routes=[],open=m.here>=0?[{at:m.here,x:P.x,cost:0,first:null}]:[];
+  while(open.length){
+    var next=0;open.forEach(function(q,i){if(q.cost<open[next].cost)next=i;});
+    var n=open.splice(next,1)[0],f=m.floors[n.at];if(routes[n.at])continue;routes[n.at]=n;
+    f.ways.forEach(function(w){if(!routes[w.to])open.push({at:w.to,x:w.x,cost:n.cost+guideWalk(f,n.x,w.fx)+w.cost,first:n.first||w});});
+  }
+  return routes;
+}
+// How far a spot is and the first step towards it, or null where no way is known.
+function guideWay(x,y){
+  var L=stageLayout();if(guideMap.layout!==L)return null;
+  var soil=bodyFloorY(x,y),ledge=window.MaxStageLayout.landing(L,x,y-1,x,soil),at=guideFloor(x,ledge?ledge.y:soil);
+  if(!guideMap.routes||tSec-guideMap.at>.2||tSec<guideMap.at){guideMap.routes=guideRoutes();guideMap.at=tSec;}
+  var n=at>=0&&guideMap.routes[at];
+  return n?{cost:n.cost+guideWalk(guideMap.floors[at],n.x,x),first:n.first}:null;
+}
+// One arrow: on the next step of the way, or at the edge of the screen it lies beyond. Anything alive is pointed at directly.
+function guideArrow(q,top){
+  if(!q.target)return null;
+  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'?null:guideWay(x,y),step=way&&way.first,dir='down',sx,sy;
+  function seen(){sx=Math.round(x-camX);sy=Math.round(y-camY);return sx>=7&&sx<=IW-7&&sy>=top&&sy<=IH-20;}
+  if(seen()&&(!step||q.id!=='plant'&&q.id!=='summon'))return null;
+  if(step){
+    x=step.x;y=step.y;
+    if(step.ladder){dir=y<step.fy?'up':'down';y=(P.st==='ladder'?P.y:step.fy)-14;}
+  }
+  if(!seen())dir=sx<7?'left':sx>IW-7?'right':sy<top?'up':'down';
+  return {x:Math.max(5,Math.min(IW-10,sx-2)),y:Math.max(top+15+(worldBanner>0&&secretWord()?13:0),Math.min(IH-28,sy-14)),dir:dir};
+}
 function drawGuideTarget(q,top){
-  if(!q.target||q.id==='exit')return; // The existing exit arrow follows the physical stalk.
-  var sx=q.target.x-camX,sy=q.target.y-camY;
-  if(sx>=7&&sx<=IW-7&&sy>=top&&sy<=IH-20)return;
-  var x=Math.round(Math.max(5,Math.min(IW-10,sx))),y=Math.round(Math.max(top+12,Math.min(IH-28,sy-12)));
-  var dir=sx<7?'left':sx>IW-7?'right':sy<top?'up':'down';
-  drawArrow(x,y,dir,q.ink);
+  var a=guideArrow(q,top);if(a)drawArrow(a.x,a.y+Math.round(Math.sin(tSec*5)*1.5),a.dir,q.ink);
 }
 function drawRouteGuides(){
   if(!runActive||rogueRun.ended||relicRunMode())return;
@@ -124,6 +222,7 @@ function drawRouteGuides(){
 }
 function drawLevelGuide(boonCount){
   var q=levelGuideObjective();if(!q||warp)return;
+  growGuideMap();
   var rows=Math.ceil(boonCount/8),top=safeTopArt()+15+Math.max(0,rows-1)*11;
   if(q.id==='summon'&&stageLayout().master&&Math.floor(tSec)%6<2){
     var prize=runLoot.find(function(item){return !item.choiceGroup&&(!item.owner||coop&&item.owner===coop.me)&&offersFireflies(item);});
@@ -144,7 +243,7 @@ function drawLevelGuide(boonCount){
     if(bossSeen.t<=0||!q.target.bossName)return;
     text=q.target.bossName;
   }
-  if(q.id==='exit')text=stalkAt(P.x,P.y-4,9)?gardenControl()+' TO CLIMB':'REACH THE STALK';
+  if(q.id==='exit')text=exitStalk()&&stalkInReach(exitStalk())?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text='NEXT WAVE IN '+Math.ceil(gardenRaidT);
   if((q.id==='seed'||q.id==='prize'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
   var bounds=drawGuideLabel(text,IW/2,top+2,q.ink);

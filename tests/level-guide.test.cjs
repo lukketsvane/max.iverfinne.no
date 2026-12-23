@@ -30,8 +30,8 @@ test('waves keep the shrine hidden, then the guide follows the actual court, sum
   g.gardenSeeds = 0; assert.equal(g.levelGuideObjective().id, 'seed');
   g.gardenPlots = [plot({ x: 100, growth: .2 })];
   q = g.levelGuideObjective(); assert.equal(q.id, 'summon'); assert.equal(q.target.x, 120);
-  g.runEncounters = [{ active: true, done: false }];
-  assert.equal(g.levelGuideObjective().id, 'trial');
+  g.runEncounters = [{ active: true, done: false, x: 150, y: -20 }];
+  q = g.levelGuideObjective(); assert.equal(q.id, 'trial'); assert.equal(q.target.x, 150, 'an unfinished trial can be found again'); assert.equal(q.target.y, -20);
   g.bossEvent.status = 'active';
   q = g.levelGuideObjective(); assert.equal(q.id, 'fight', 'a late joiner sees the ongoing shared boss fight'); assert.equal(q.target.x, 100);
 });
@@ -46,6 +46,69 @@ test('the last raid, its gifts and its lights come before the shrine', () => {
   g.runLoot = [{ id: 1, type: 'dew', x: 20, y: -38, choiceGroup: '1:3', choiceWorld: 1, choiceWave: 3, choiceArmed: true }];
   assert.equal(g.levelGuideObjective().id, 'choice');
   g.tSec = 4; assert.equal(g.levelGuideObjective().id, 'plant', 'an open gift shares the label with the way on');
+});
+
+test('the guide only promises a Tend that works where the gardener stands', () => {
+  const { game: g } = setup(), P = g.P, text = () => g.levelGuideObjective().text;
+  const L = g.stageLayout(), ledge = L.platforms.find(p => !p.solid && !g.waterAt(p.x + p.w / 2) && g.surfaceY(p.x + p.w / 2) - p.y > 20), x = Math.round(ledge.x + ledge.w / 2);
+  g.gardenSeeds = 1; g.gardenWave = 0; g.gardenRaidT = 12;
+  Object.assign(P, { x, y: g.surfaceY(x), grounded: true, wet: false });
+  assert.equal(text(), 'SPACE TO PLANT');
+  Object.assign(P, { y: ledge.y }); assert.equal(text(), 'FIND SOIL TO PLANT'); assert.equal(g.levelGuideObjective().target.y, g.surfaceY(g.levelGuideObjective().target.x), 'the arrow leads down to soil');
+  assert.equal(g.crouchGardenAction(), false, 'a seed cannot be sown on a ledge');
+  g.gardenPlots = [plot({ x, growth: .5, moisture: .2 })];
+  assert.equal(text(), 'WATER YOUR PLANT'); assert.equal(g.crouchGardenAction(), false);
+  P.y = g.surfaceY(x); assert.equal(text(), 'SPACE TO WATER');
+  P.y -= 12; P.grounded = false; assert.equal(text(), 'SPACE TO WATER', 'a hop does not make the label flicker');
+});
+
+test('a Tend at a raised shrine calls the guardian although a plant grows right below it', () => {
+  const { game: g } = setup(), P = g.P, e = g.bossEvent;
+  g.gardenPlots = [plot({ x: 120, growth: .5, moisture: .2 })]; e.x = 120; e.y = g.surfaceY(120) - 40; e.courtX = 120; e.courtLeft = 40; e.courtRight = 200;
+  Object.assign(P, { x: 120, y: e.y, grounded: true, wet: false, st: 'free' }); g.gardenWave = 1; g.gardenRaidT = 12;
+  assert.equal(g.interactBossEvent(), true); assert.equal(g.bossEvent.status, 'active');
+});
+
+test('while a roaming guardian lives the guide sends you to it instead of to a shrine that will not answer', () => {
+  const { game: g } = setup();
+  g.gardenWave = 3; g.gardenPlots = [plot({ x: 100, growth: .5, moisture: .9 })];
+  assert.equal(g.levelGuideObjective().id, 'summon');
+  const roaming = { boss: true, guardianStage: -1, overstay: true, hp: 9, x: -80, y: -20 }; g.floatKrek = [roaming];
+  const q = g.levelGuideObjective(); assert.equal(q.text, 'BEAT THE GUARDIAN'); assert.equal(q.target, roaming);
+  roaming.hp = 0; assert.equal(g.levelGuideObjective().id, 'summon');
+});
+
+test('in the fight the guide follows the guardian itself and can name it', () => {
+  const { game: g } = setup();
+  const boss = { boss: true, bossId: 'thorn-warden', bossName: 'THORN WARDEN', guardianStage: 1, hp: 20, x: 60, y: -20 };
+  g.bossEvent.status = 'active'; g.floatKrek = [boss];
+  const q = g.levelGuideObjective(); assert.equal(q.id, 'fight'); assert.equal(q.target, boss); assert.equal(q.target.bossName, 'THORN WARDEN');
+});
+
+test('a chase says follow until the high light is near, and a gift left behind does not turn the arrow back', () => {
+  const { game: g } = setup(), P = g.P;
+  g.gardenWave = 1; g.gardenRaidT = 16; g.tSec = 0; g.IW = 130; P.x = 0;
+  g.gardenPlots = [plot({ x: 0, growth: .5, moisture: .9 })];
+  const f = g.rogueRun.firefly = { step: 0, count: 2, left: 5, limit: 5, x: 140, y: -60, nx: 0, ny: -14 };
+  assert.match(g.levelGuideObjective().text, /^FOLLOW THE LIGHT +1\/2$/);
+  f.x = 10; assert.match(g.levelGuideObjective().text, /^JUMP FOR IT/);
+  f.step = 1; f.x = 90; assert.match(g.levelGuideObjective().text, /^BRING IT HOME/);
+  g.rogueRun.firefly = null;
+  g.runLoot = [{ id: 1, type: 'dew', x: 40, y: -38, choiceGroup: '1:1', choiceWorld: 1, choiceWave: 1, choiceArmed: true }];
+  assert.equal(g.levelGuideObjective().id, 'choice');
+  g.runLoot[0].x = 400; assert.equal(g.levelGuideObjective().id, 'prepare');
+});
+
+test('the exit plant can be taken from any ledge it grows past, and the guide says so exactly there', () => {
+  const { game: g } = setup(), P = g.P;
+  g.rogueRun.clearedWorld = 1; const p = plot({ id: 'exit', x: 60, stalk: true }), soil = g.surfaceY(60); g.gardenPlots = [p];
+  g.ctx = new Proxy({}, { get: (t, key) => key in t ? t[key] : () => {} });
+  for (const [up, dx, works] of [[0, 0, true], [-5, 0, true], [80, 5, true], [200, 0, true], [240, 0, false], [0, 14, false], [-12, 0, false]]) {
+    Object.assign(P, { x: 60 + dx, y: soil - up, grounded: true, wet: false, st: 'free', platform: null }); g.climb = null; p.skySeeds = 1;
+    assert.equal(g.stalkInReach(p), works);
+    assert.equal(g.requestClimb(p, true), works, `${up} px up, ${dx} px aside`);
+    if (works) assert.ok(P.st === 'climb' && Math.abs(P.y - (soil - up)) <= 6, 'the climb starts where it was taken hold of');
+  }
 });
 
 test('cleared guide targets only a living physical exit and disappears outside normal runs', () => {
@@ -118,8 +181,10 @@ function turtleDrawing(seed = 1) {
     lastPad: null, kitTouch: null, climb: null, bossSeen: { t: 0 }, seedDown: () => false, seedReviveNearby: () => false, worldBanner: 0, secretWord: () => 'FIREFLIES',
     nearestGardenPlot: x => context.gardenPlots.reduce((best, p) => !best || Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best, null),
     drawGuideLabel: (text, cx, y) => { guide.push(text); rows.push(y); return { x: 0, y: y - 2, w: 0, h: 11 }; },
+    liveBoss: () => null, bodyFloorY: g.bodyFloorY, surfaceY: g.surfaceY, dryX: x => x, performance: h.window.performance,
+    playerWetAt: (x, y) => { const pool = g.waterAt(x); return !!(pool && y > pool.level + 1); }, pickupShown: q => !q.hidden, combatLineClear: g.combatLineClear,
     camX: L.origin - 65, camY: L.authoredSoilY - 190 });
-  function draw() { labels.length = arrows.length = rectangles.length = guide.length = rows.length = 0; context.drawBossEvent(0); context.drawLevelGuide(0); }
+  function draw() { context.tSec += 1; labels.length = arrows.length = rectangles.length = guide.length = rows.length = 0; context.drawBossEvent(0); context.drawLevelGuide(0); }
   return { g, L, context, labels, arrows, rectangles, guide, rows, draw };
 }
 
@@ -136,6 +201,13 @@ test('turtle entry court teaches planting before discovery without revealing a h
   h.draw(); assert.equal(h.labels.length, 0, 'an already planted court does not ask for a duplicate seed');
   s.gardenPlots = []; s.P = { ...s.P, x: s.P.x + 180 }; h.draw();
   assert.equal(h.labels.length, 0, 'entry instruction is local to the known court');
+});
+
+test('the climb is offered only while the exit plant is in reach', () => {
+  const h = turtleDrawing(), s = h.context, p = plot({ x: s.P.x, stalk: true }); let near = true;
+  Object.assign(s, { exitStalk: () => p, stalkInReach: () => near }); s.rogueRun.clearedWorld = 4;
+  h.draw(); assert.deepEqual(h.guide, ['SPACE TO CLIMB']);
+  near = false; h.draw(); assert.deepEqual(h.guide, ['REACH THE STALK']);
 });
 
 test('on arrival the garden event is named under the guide, clear of the boons and the garden count', () => {
@@ -157,10 +229,12 @@ test('every turtle shrine uses one real court pointer instead of a false downwar
     assert.deepEqual(h.labels.map(q => q[0]), ['PLANT']);
     const target = s.levelGuideObjective().target;
     assert.equal(target.x, s.bossEvent.courtX); assert.equal(target.y, s.bossEvent.courtY);
-    if (target.x - s.camX < 7) {
-      assert.equal(h.arrows.length, 1, site.id + ': one offscreen pointer');
-      assert.equal(h.arrows[0][2], 'left', site.id + ': court is actually left of this shrine');
-    } else assert.equal(h.arrows.length, 0, site.id + ': visible court needs no competing shrine arrow');
+    const step = s.guideWay(target.x, target.y).first;
+    assert.equal(h.arrows.length, step ? 1 : 0, site.id + ': one pointer, and none over a court on the same floor');
+    if (step) {
+      const x = (step.ladder ? step.fx : step.x) - s.camX, onStep = step.ladder && step.y < step.fy ? 'up' : 'down';
+      assert.equal(h.arrows[0][2], x < 7 ? 'left' : x > s.IW - 7 ? 'right' : onStep, site.id + ': towards the next step, or on it');
+    }
     assert.equal(JSON.stringify(h.L), before);
     s.gardenPlots = [plot({ x: s.bossEvent.courtX, growth: .2 })]; h.draw();
     assert.deepEqual(h.labels.map(q => q[0]), ['TEND']); assert.equal(s.levelGuideObjective().id, 'summon');
@@ -179,7 +253,7 @@ test('new court cues stay scoped to the actual turtle source and leave other gar
   s.P = { ...s.P, x: s.bossEvent.x, y: s.bossEvent.y };
   s.camX = s.P.x - 65; s.camY = s.P.y - 190; h.draw();
   assert.deepEqual(h.labels.map(q => q[0]), ['PLANT BELOW']);
-  assert.equal(h.arrows.filter(q => q[2] === 'down').length, 1, 'other garden presentation retains its existing shrine cue');
+  assert.ok(h.arrows.length <= 1, 'the shrine draws no arrow of its own while its court has no plant');
   s.stageLayout = realLayout; s.relicRunMode = () => true; h.draw();
   assert.equal(h.labels.length, 0); assert.equal(h.arrows.length, 0);
 });

@@ -3337,11 +3337,8 @@ function drawExitCue(t){
   if(!runActive||rogueRun.ended||(climb&&climb.exit))return;
   var p=exitStalk();if(!p)return;
   var sx=Math.round(p.x-camX),gy=Math.round(surfaceY(p.x)-camY),bob=Math.round(Math.sin(t*5)*1.5),col=Math.sin(t*7)>-.3?'#f5d25a':'#d9b350';
-  if(sx<4)drawArrow(3,Math.round(IH*.45)+bob,'left',col);
-  else if(sx>IW-5)drawArrow(IW-8,Math.round(IH*.45)+bob,'right',col);
-  else drawArrow(sx-2,gy-34+bob,'up',col);
-  var here=P.grounded&&!playerWetAt(P.x,P.y)&&Math.abs(P.y-surfaceY(p.x))<=4&&Math.abs(P.x-p.x)<9;
-  if(here&&Math.sin(t*9)>-.2)drawArrow(Math.round(P.x-camX)-2,Math.round(P.y-camY)-36+bob,'up','#ece8dc');
+  if(sx>=4&&sx<=IW-5)drawArrow(sx-2,gy-34+bob,'up',col);
+  if(stalkInReach(p)&&Math.sin(t*9)>-.2)drawArrow(Math.round(P.x-camX)-2,Math.round(P.y-camY)-36+bob,'up','#ece8dc');
 }
 var BOSS_NAMES={mossback:'MOSSBACK',bellkeeper:'BELLKEEPER','moon-moth':'MOON MOTH','hollow-crown':'HOLLOW CROWN'};
 var BOSS_FONT=loadImg("assets/results-native/sprites/font-5x7.png");
@@ -3757,7 +3754,7 @@ function seedBucketSpawn(b){
   if(b!==0&&h1(b*2.71+9)>=seedRate())return null;
   if(seedCollected['b'+b])return null;if(b!==0&&h1(b*12.77+6.1)<.38)return null;
   var x=b*126+24+h1(b*4.61+3)*78;if(b===0)x=42;x=dryX(x);
-  if(masterMapMode()&&(x<4||x>window.MaxMasterMapData.width-4))return null;
+  if(masterMapMode()&&(x<4||x>window.MaxMasterMapData.width-4)||x!==roomX(x))return null;
   var luck=Math.min(.34,gardenWave*.004+(rogueRun.perks.luck||0)*.055),rare=h1(b*8.3+2)>(.78-luck);
   var y=surfaceY(x)-5,L=stageLayout();for(var k=0;k<16&&window.MaxStageLayout.inRock(L,x,y);k++)y-=6;
   if(window.MaxStageLayout.inRock(L,x,y))return null;
@@ -4255,6 +4252,8 @@ function plantClimbAt(x,y,range){
   gardenPlots.forEach(function(p){
     if(!plantClimbReady(p))return;
     var gy=surfaceY(p.x),height=plantClimbHeight(p);
+// The exit plant can be taken hold of from its soil, a step beside it or any ledge it grows past.
+function stalkInReach(p){var up=surfaceY(p.x)-P.y;return P.grounded&&!playerWetAt(P.x,P.y)&&Math.abs(P.x-p.x)<9&&up>=-6&&up<cloudHeight()-40;}
     if(y>gy+4||y<gy-height-4)return;
     var stem=p.tideVine&&highTideMode()?highTideRoutePoint(Math.max(0,gy-y)).x:p.x+plantLean(p,Math.max(0,gy-y),tSec),dx=Math.abs(stem-x);
     if(dx<distance){best=p;distance=dx;}
@@ -4267,9 +4266,8 @@ function requestClimb(p,exitRequested){
   var moss=canPlantClimb(rogueRun.classId);
   if(exitRequested||!moss){
     if(!p.stalk||rogueRun.clearedWorld!==worldLevel()||worldLevel()>=RUN_STAGES)return false;
-    var onSoil=P.grounded&&!playerWetAt(P.x,P.y)&&Math.abs(P.y-surfaceY(p.x))<=4&&Math.abs(P.x-p.x)<9;
     var onPlant=moss&&P.st==='climb'&&climb&&climb.p===p&&plantClimbAt(P.x,P.y,10)===p;
-    if(!onSoil&&!onPlant)return false;
+    if(!stalkInReach(p)&&!onPlant)return false;
     if(onPlant){climb.exit=true;climb.downArmed=false;climb.boost=0;climb.reachedTop=false;climb.travelQueued=false;spawnExitSeeds(p);return true;}
     return beginClimb(p,true);
   }
@@ -4289,7 +4287,7 @@ function spawnExitSeeds(p){
 function beginClimb(p,exitMode){
   if(rattusPolicy().blockClimb||cairnPolicy().blockClimb||mycelPolicy().blockClimb)return false;
   if(!p||p.dead||p.health<=0||gardenPlots.indexOf(p)<0||warp||P.st==='climb'||P.st==='float')return false;
-  if(exitMode){if(!p.stalk||rogueRun.clearedWorld!==worldLevel()||worldLevel()>=RUN_STAGES||!P.grounded||playerWetAt(P.x,P.y)||Math.abs(P.y-surfaceY(p.x))>4||Math.abs(P.x-p.x)>=9)return false;}
+  if(exitMode){if(!p.stalk||rogueRun.clearedWorld!==worldLevel()||worldLevel()>=RUN_STAGES||!stalkInReach(p))return false;}
   else if(!canPlantClimb(rogueRun.classId)||plantClimbAt(P.x,P.y,10)!==p)return false;
   if(ownClass().id==='bulwark')cairnInterrupt('climb');
   task=null;holdWater=null;climbGoal=null;jumpBuf=0;

@@ -34,7 +34,7 @@ function interactBossEvent(){
   if(relicRunMode()||!bossEvent||bossEvent.stage!==worldLevel()||bossEvent.status!=='ready'||Math.abs(P.x-bossEvent.x)>16||Math.abs(P.y-bossEvent.y)>6||!P.grounded||P.wet||rogueRun.ended)return false;
   if(!guardianGardenPlant()){return false;}
   // Until the last wave is over, a Tend that can care for a plant or sow a seed does so, also right at the shrine.
-  if((gardenWave<FINAL_WAVE||gardenRaidActive)&&(nearestGardenPlot(P.x,18)||gardenSeeds>0&&Math.abs(P.y-surfaceY(P.x))<=4))return false;
+  if((gardenWave<FINAL_WAVE||gardenRaidActive)&&Math.abs(P.y-surfaceY(P.x))<=4&&(nearestGardenPlot(P.x,18)||gardenSeeds>0))return false;
   if(coopGuest())return coopAction('encounter');
   if(runEncounters.some(function(e){return e.active&&!e.done;})){return true;}
   if(liveBoss())return true;
@@ -114,12 +114,11 @@ function drawBossEvent(t){
     var glint=Math.round(Math.sin(t*2.8)*3);rect(x-8,y-20+glint,1,1,ink);rect(x+8,y-17-glint,1,1,ink);
   }
   if(ready&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){
-    var trial=runEncounters.some(function(e){return e.active&&!e.done;}),label=!readyPlant?(!turtle&&bossEvent.courtY-bossEvent.y>24?'PLANT BELOW':'PLANT'):trial?'TRIAL ACTIVE':floatKrek.length>=MAX_ACTIVE_ENEMIES?'CLEAR PESTS':'TEND';
+    var trial=runEncounters.some(function(e){return e.active&&!e.done;}),label=!readyPlant?(!turtle&&bossEvent.courtY-bossEvent.y>24?'PLANT BELOW':'PLANT'):trial?'TRIAL ACTIVE':liveBoss()||floatKrek.length>=MAX_ACTIVE_ENEMIES?'CLEAR PESTS':'TEND';
     var courtCue=!readyPlant&&nearCourt&&(Math.abs(bossEvent.courtX-bossEvent.x)>8||bossEvent.courtY-bossEvent.y>24);
     if(!courtCue)drawBossWord(label,Math.max(36,Math.min(IW-36,x)),y-35,1);
-    // The ordinary guide points at the actual court. A local down arrow at
-    // this remote shrine would contradict that target on a narrow phone.
-    if(!turtle||readyPlant)drawArrow(x-2,y-29+Math.round(Math.sin(t*4)),'down',ink);
+    // The guide's arrow already leads to a court without a plant.
+    if(readyPlant)drawArrow(x-2,y-29+Math.round(Math.sin(t*4)),'down',ink);
   }else if(!turtle&&bossEvent.status==='active'&&bossEvent.courtY-bossEvent.y>24&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){
     drawArrow(x-2,y+3,'down','#e0b54f');
   }
@@ -204,13 +203,13 @@ function dropRunItem(type,x,y,owner){
   runLoot.push(item);return item;
 }
 function roomX(x){var b=stageLayout().bounds;return b?Math.max(b.x0+12,Math.min(b.x1-12,x)):x;}
-// Every 2 px of dry, open floor a gardener can walk to from a spot without a jump.
-function walkFloor(cx,floor,range){
+// Every 2 px of open floor, dry unless they may wade, that a gardener can walk to from a spot without a jump.
+function walkFloor(cx,floor,range,wade){
   var L=stageLayout(),path=[];
   [-2,2].forEach(function(step){
     for(var x=cx+Math.max(0,step),px=cx,y=floor;Math.abs(x-cx)<=range;px=x,x+=step){
       var ledge=window.MaxStageLayout.at(L,x,y,6),next=ledge?ledge.y:bodyFloorY(x,y),wall=window.MaxStageLayout.solid(L,px,y,x,next);
-      if(x!==roomX(x)||Math.abs(next-y)>6||playerWetAt(x,next)||wall&&(wall.x-x)*step<0)break;
+      if(x!==roomX(x)||Math.abs(next-y)>6||!wade&&playerWetAt(x,next)||wall&&(wall.x-x)*step<0)break;
       y=next;path.push({x:x,y:y});
     }
   });

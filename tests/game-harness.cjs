@@ -22,7 +22,7 @@ const stateNames = [
   'activeStageLayout', 'charge', 'coop', 'heldUp', 'heldR', 'dodgeBuf', 'bombs', 'feathers', 'bombCool', 'krekSpawnT',
   'runLoot', 'runEncounters', 'runHazards', 'booms',
   'ctx',
-  'bossEvent', 'guardianView', 'worldBanner',
+  'bossEvent', 'guardianView', 'worldBanner', 'guideMap',
   'WALK_V',
   'COMBAT_PROFILES', 'GARDEN_BOSSES', 'PEST_BIRDS',
 ];
@@ -49,7 +49,7 @@ const functionNames = [
   'coopRunnerCorrect', 'coopRunnerValidate', 'coopRunnerObserve', 'coopRunnerKind', 'coopRunnerCleanCorrection',
   'engineerState', 'mechFan', 'mechFanWorld', 'mechOverload', 'mechOverloadWorld', 'updateMechCombat', 'mechCircuitCare', 'mechCaptureEngineer', 'mechRestoreEngineer', 'mechApplyWet', 'mechWetFactor', 'mechUpdateWet', 'mechPrimaryContext', 'mechBombThreat', 'mechBombInterrupted', 'mechBombReward', 'mechWetBonus', 'mechPlanted', 'useClassUtility',
   'ensureCrew', 'updateCompanion', 'companionEnv', 'dispatchWorld', 'dispatchTargets', 'dispatchReady', 'mechDispatch', 'mechFanWater', 'waterGardenPlot', 'waterGardenPlotTick', 'launchBomb', 'explode', 'pestSlow', 'moveEnemyTo', 'updatePestDive', 'ratMove', 'updateHighTideBoss',
-  'levelGuideObjective', 'rewardGuideObjective', 'guideLines', 'drawGuideLabel', 'drawGuideStack', 'drawLevelGuide',
+  'drawPlatforms', 'buildSurfCache', 'stalkInReach', 'growGuideMap', 'guideWay', 'guideRoutes', 'guideFloor', 'guideArrow', 'levelGuideObjective', 'rewardGuideObjective', 'guideLines', 'drawGuideLabel', 'drawGuideStack', 'drawLevelGuide',
   'campaignAtmosphere', 'drawCampaignBackdrop', 'drawCampaignAtmosphere', 'cavernGarden', 'drawClimbSky',
   'updateYeet', 'drawYeet', 'yeetSync', 'yeetArt',
   'pollPads', 'configurePad',
