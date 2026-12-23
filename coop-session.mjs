@@ -60,21 +60,23 @@ export class CoopSession {
     this.nextPollRetry = Date.now() + delay;
   }
   recovered() { this.pollFailures = 0; this.nextPollRetry = 0; this.connectionExpired = false; }
-  admit(id) {
-    return this.client.rpc('max_coop_global', {
+  async admit(id) {
+    const { data, error, status } = await this.client.rpc('max_coop_global', {
       p_class_id: this.selection.classId,
-      p_difficulty: this.selection.difficulty,
+      p_difficulty: this.room?.difficulty || this.selection.difficulty,
       ...(this.mode !== 'garden' ? { p_mode: this.mode } : {}),
       ...(id ? { p_room: id, p_mode: this.mode } : {}),
     });
+    if (error) throw Object.assign(new Error(error.message || 'Could not join the garden.'), { code: error.code, status: status ?? error.status });
+    return data;
   }
+  // The server closes a room whose host was silent for three minutes, as behind a locked phone. The run is still here.
+  outlivesRoom(error) { return error.code === 'PT404' && this.playing && !this.runEnded; }
   async enter(code) {
     if (this.closed) throw new Error('This session has ended. Start a new garden.');
     await this.client.realtime.setAuth();
     if (code && typeof code === 'object' && code.global) {
-      const { data, error } = await this.admit(code.id);
-      if (error) throw new Error(error.message || 'Could not join the garden.');
-      this.room = data;
+      this.room = await this.admit(code.id);
       if (this.mode !== 'garden' && this.room.mode !== this.mode) throw new Error('This mode is not available on the server yet.');
       this.mode = this.room.mode || 'garden';
       const me = this.room.members?.find(p => p.id === this.user.id);
@@ -189,7 +191,7 @@ export class CoopSession {
       this.notifyRoom();
       this.sendLobby();
       this.recovered();
-    } catch (error) { this.recover(error); }
+    } catch (error) { if (this.outlivesRoom(error)) this.resumeQueued = false; else this.recover(error); }
     finally {
       this.polling = false;
       const resume = this.resumeQueued; this.resumeQueued = null;
@@ -205,8 +207,7 @@ export class CoopSession {
       await this.rpc('leave'); this.send({ depart: true });
       // Of two newcomers the server would otherwise pick the one who just came back, again and again.
       await new Promise(resolve => setTimeout(resolve, 1200)); if (this.closed) return;
-      const { error, status } = await this.admit();
-      if (error) throw Object.assign(new Error(error.message || 'Could not join the garden.'), { code: error.code, status: status ?? error.status });
+      await this.admit();
     } catch (error) { this.recover(error); }
     finally { this.polling = false; }
     await this.poll(true);
@@ -346,7 +347,10 @@ export class CoopSession {
       const stale = [...this.channels.values()];
       this.channels.clear();
       await Promise.allSettled(stale.map(channel => this.client.removeChannel(channel)));
-      const room = this.admittedRoom(await this.rpc('get')); if (this.closed) return;
+      const room = this.admittedRoom(await this.rpc('get').catch(async error => {
+        if (!this.outlivesRoom(error)) throw error;
+        const next = await this.admit(); this.room = { ...this.room, id: next?.id }; return next;
+      })); if (this.closed) return;
       this.room = room; this.lastPoll = Date.now();
       if (this.host) this.pending = [];
       await this.subscribe('state');

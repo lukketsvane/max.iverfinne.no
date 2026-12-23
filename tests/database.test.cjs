@@ -56,6 +56,17 @@ test('current migrations enforce ownership, four seats, mode isolation and chann
       await as(4); await assert.rejects(join('herbalist', 'garden', 'easy', room.id), { code: 'PT410' });
     });
 
+    await t.test('a silent room closes for its own host, who opens the next one, and a host who leaves comes back as a guest', async () => {
+      const silent = async id => { await db.exec('reset role'); await db.query("update max_coop_private.rooms set heartbeat=now()-interval '4 minutes' where id=$1", [id]); };
+      await as(0); const room = await join('mech', 'garden', 'hard'); await as(1); await join('polge'); await silent(room.id);
+      for (const i of [0, 1]) { await as(i); await assert.rejects(action('get', room.id), { code: 'PT404' }); }
+      await as(1); const next = await join('polge', 'garden', 'hard'); assert.notEqual(next.id, room.id); assert.equal(next.host, ids[1]); assert.equal(next.difficulty, 'hard');
+      await as(0); const back = await join('mech'); assert.equal(back.id, next.id); assert.equal(back.host, ids[1]);
+      await as(1); assert.deepEqual(await action('leave', next.id), { closed: false, host: ids[0] });
+      const guest = await join('polge'); assert.equal(guest.id, next.id); assert.equal(guest.host, ids[0]); assert.equal(guest.members.length, 2);
+      await silent(next.id);
+    });
+
     await t.test('all modes are isolated; locked relics, wrong modes and occupied characters cannot be bypassed', async () => {
       await as(2); await assert.rejects(join('mech', 'last-seed'), { code: '42501' });
       const rooms = [];

@@ -17,6 +17,7 @@ function server(){
       const action=args?.p_action||name;calls.push({id,name,action,args:copy(args)});
       const queue=failures.get(id+':'+action);if(queue?.length){const failure=queue.shift();if(failure.throw)throw failure.throw;return response(failure.error,failure.status);}
       if(name==='max_coop_global'||name==='max_coop_join'){
+        if(room.state==='closed'&&net.open)room={...room,id:'room-next',host:id,state:'playing',members:[]};
         if(room.state==='closed')return response({message:'This garden has closed.',code:'PT404'},404);
         if(!room.members.some(m=>m.id===id)){
           if(!net.open)return response({message:'The garden is full.',code:'PT409'},409);
@@ -134,6 +135,24 @@ test('a host who hands the garden back comes in again as a guest of the member w
     net.room={...net.room,host:'host'};await s.poll(true);net.calls.length=0;const back=s.handBack();await flush();await s.leave();await back;
     assert.ok(!net.calls.some(c=>c.name==='max_coop_global'),'whoever leaves the game meanwhile is not brought back');
   }finally{await s.leave();await g.leave();}
+});
+for(const [how,back] of [['foreground event',s=>s.resume()],['next poll',s=>s.poll(true)]])test(`a run goes on in a new room when its own closed behind a locked phone (${how})`,async()=>{
+  const net=server(),{session:s,events}=await join(net,'host'),token=s.token;
+  try{
+    net.room={...net.room,members:net.room.members.slice(0,1),difficulty:'easy',state:'closed'};s.room={...s.room,difficulty:'easy'};net.open=true;net.calls.length=0;
+    await back(s);await flush();
+    assert.deepEqual(events.errors,[]);assert.equal(s.closed,false);assert.equal(s.playing,true);assert.equal(s.host,true);assert.equal(s.room.id,'room-next');assert.equal(s.token,token);assert.equal(events.starts,1,'the garden itself never restarts');
+    assert.equal(net.calls.filter(c=>c.name==='max_coop_global').length,1);assert.deepEqual(net.calls.find(c=>c.name==='max_coop_global').args,{p_class_id:'mech',p_difficulty:'easy'},'the difficulty stays the one of the run');
+    assert.deepEqual(net.channels.filter(c=>!c.removed).map(c=>c.name),['max-coop:room-next:state']);
+    s.tick({},()=>state(),Date.now()+1000);assert.equal(net.sent.at(-1).name,'max-coop:room-next:state');
+    net.calls.length=0;await s.poll(true);assert.deepEqual(net.calls.map(c=>c.action),['get']);assert.equal(s.closed,false);
+  }finally{await s.leave();}
+});
+test('a finished run is not reopened, and a refusal still ends the session with the server\'s own reason',async()=>{
+  const net=server(),{session:s,events}=await join(net,'host');net.room={...net.room,state:'closed'};net.open=true;s.runEnded=true;await s.resume();await s.leaving;
+  assert.equal(s.closed,true);assert.deepEqual(events.errors,['This garden has closed.']);assert.ok(!net.calls.slice(1).some(c=>c.name==='max_coop_global'));
+  const other=server(),{session:g,events:seen}=await join(other,'guest');other.room={...other.room,state:'closed'};other.fail('guest','max_coop_global',{message:'That character is already playing.',code:'PT409'},409);await g.resume();await g.leaving;
+  assert.equal(g.closed,true);assert.deepEqual(seen.errors,['That character is already playing.']);
 });
 test('legacy unqualified host end hints consult the server rather than ending an otherwise healthy admitted run',async()=>{
   const net=server(),{session:s,events}=await join(net,'guest');

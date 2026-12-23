@@ -60,3 +60,16 @@ test('a class with counted casts is not shut out by the counts of the run it gav
     fresh.g.coopState(copy(old.g.coopCapture())); assert.equal(fresh.g.rogueRun.world, 9, classId);
   }
 });
+
+test('of two copies of one run the open garden counts, and nobody waits in a garden that stands still', () => {
+  // Both phones were locked for long, this teammate's first. They come back first too and open the garden again.
+  const { old, mate, copy } = away(9, 300);
+  old.g.runElapsed = 900; for (let i = 0; i < 3000; i++) old.g.coop.snapshotRevision++; old.g.rogueRun.world = 12; old.g.activeStageLayout = null;
+  const both = old.network.room.members, open = { id: 'next', host: ids[1], members: both };
+  mate.network.host = true; mate.g.coopRoster({ ...open, members: both.slice(1) }); mate.g.coopRoster(open); mate.g.coopJoin(ids[0], { classId: 'mech' });
+  old.g.coopRoster(open); old.g.coopState(copy(mate.g.coopCapture()));
+  assert.equal(old.g.rogueRun.world, 9); assert.equal(old.g.gardenPlots.length, 1); assert.deepEqual(old.pending, []);
+  // A frame that was only a moment late changes nothing.
+  const late = copy(mate.g.coopCapture()); mate.g.gardenSeeds = 7; old.g.coopState(copy(mate.g.coopCapture())); assert.equal(old.g.gardenSeeds, 7);
+  old.g.runElapsed = late.elapsed + 1; old.g.coopState(late); assert.equal(old.g.gardenSeeds, 7);
+});

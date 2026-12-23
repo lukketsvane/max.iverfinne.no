@@ -670,9 +670,10 @@ function coopRunStays(young,old){return young<180&&old>young;}
 function coopState(s){
   if(!coop||coop.host||!s||!Number.isInteger(s.world)||s.world<1||s.world>RUN_STAGES||!Array.isArray(s.members)||s.members.length>4)return;
   if(!['plants','garden','seedsOnGround','pests','bombs','birds','fauna'].every(function(k){return Array.isArray(s[k])&&s[k].length<=(k==='garden'?20000:200)&&s[k].every(function(o){return o&&typeof o==='object';});}))return;
-  if(coop.snapshotRevision&&Number.isInteger(s.seed)&&s.seed>>>0!==rogueRun.seed){
-    if(coopRunStays(s.elapsed,runElapsed)){if(!coop.network.pending.some(function(a){return a.type==='run';}))coopAction('run',{elapsed:runElapsed});return;}
-    // What was counted in the other run says nothing about this one.
+  var other=Number.isInteger(s.seed)&&s.seed>>>0!==rogueRun.seed;
+  if(coop.snapshotRevision&&(other||s.elapsed<runElapsed-2)){
+    if(other&&coopRunStays(s.elapsed,runElapsed)){if(!coop.network.pending.some(function(a){return a.type==='run';}))coopAction('run',{elapsed:runElapsed});return;}
+    // Another run, or an older copy of this one: what was counted here says nothing about it.
     coop.snapshotRevision=0;Object.values(coop.members).forEach(function(m){coop.members[m.id]=coopMember(m.id,m.slot,m,{});});
   }
   var revision=Number.isSafeInteger(s.revision)&&s.revision>=0&&s.revision<=1e9?s.revision:null;
