@@ -198,3 +198,14 @@ test('an error in one frame never ends the game', () => {
   g.ctx.fillRect = () => { throw new Error('one bad pixel'); };
   assert.throws(() => h.tick(16), /one bad pixel/); assert.equal(asked, 2, 'also the frame that fails');
 });
+
+test('the stone footing of a place is walked onto from the soil on both sides', () => {
+  const { game: g } = loadGame({ __randomSeed: 1 });
+  for (const [world, seed] of [[6, 41], [6, 51], [11, 4], [11, 36], [14, 1], [14, 16], [16, 4], [16, 5], [20, 1], [20, 2]]) for (const dir of [1, -1]) {
+    g.resetRogueRun('T', { classId: 'bulwark', difficulty: 'easy' }); g.rogueRun.seed = seed; g.runActive = true; g.activeStageLayout = null; g.enterLevel(world, 'local');
+    const pf = g.stageLayout().platforms.find(p => /:pf$/.test(p.id)), edge = dir > 0 ? pf.x : pf.x + pf.w, x = edge - dir * 45;
+    Object.assign(g.P, { x, y: g.surfaceY(x), vx: 0, vy: 0, grounded: true, st: 'free', platform: null });
+    for (let i = 0; i < 120 && (g.P.x - edge) * dir < 8; i++) g.updatePlayer(1 / 60, { axis: dir, top: 48 });
+    assert.ok((g.P.x - edge) * dir >= 8 && Math.abs(g.P.y - pf.y) < .01, `garden ${world}, seed ${seed}, going ${dir > 0 ? 'right' : 'left'}: stopped ${((edge - g.P.x) * dir).toFixed(1)} px before the footing`);
+  }
+});

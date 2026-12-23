@@ -129,7 +129,7 @@
       if (!p.solid || x1 + 4 <= p.x || x1 - 4 >= p.x + p.w || y1 <= p.y + 1 || y1 - 18 >= p.y + p.h) return;
       var r = hit || { x: x1, y: y1 };
       if (y0 - 18 >= p.y + p.h - 1e-6) { r.y = p.y + p.h + 18; r.ceil = true; }
-      else if (y0 >= p.y - 1e-6 && y0 - p.y <= 6 && y1 - p.y <= 7) {
+      else if (y0 >= p.y - 1e-6 && y0 - p.y <= 7 && y1 - p.y <= 8) { // A 6 px step, and the last pixel under a top that carries nobody.
         // Feet hold only within FOOT of an edge: walking in steps fully onto it, anything else slides off.
         var held = Math.max(p.x - FOOT, Math.min(p.x + p.w + FOOT, x1));
         if (held === x1 || (held - x1) * (x1 - x0) > 0) { r.x = held; r.y = p.y; r.top = p.id; r.step = true; }
