@@ -170,5 +170,5 @@ test('the world capture and compositor run before fixed HUD and never allocate w
   for(let i=0;i<5;i++)g.rememberAscentFrame();assert.equal(g.ascentFrame,null);
   const fs=require('node:fs'),source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
   const start=source.indexOf('function frame(now)'),world=source.indexOf('rememberAscentFrame();drawAscentPresentation(true);',start);
-  assert.ok(world>start);assert.ok(world<source.indexOf('drawWorldBanner(tSec)',start));assert.ok(world<source.indexOf('drawRunHud()',start));
+  assert.ok(world>start);assert.ok(world<source.indexOf('drawBossBar(dt)',start));assert.ok(world<source.indexOf('drawRunHud()',start));
 });
