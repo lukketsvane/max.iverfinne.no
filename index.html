@@ -950,6 +950,10 @@ var ANIM = {
   climb:   { row: 4, f: [2, 3, 4, 3], fps: 7, loop: true },
   hang:    { row: 4, f: [4, 5], fps: 2.2, loop: true }
 };
+// Max's run row is drawn as a standing start, five strides, a brake and a turn. A sprint loops
+// the strides alone, in the order the planted foot travels back: push-off, strike, down, support, passing.
+var MAX_RUN = { row: 2, f: [1, 2, 5, 4, 3], fps: 14, loop: true };
+function playerClip() { return P.anim === 'run' && (P.skin === 'tide' || P.skin === 'original') ? MAX_RUN : ANIM[P.anim]; }
 function setAnim(n) { if (P.anim !== n) { P.anim = n; P.frame = 0; P.clock = 0; P.done = false; } }
 
 var GRAV = 430, JUMP_V = -154, ACC = 720, BRAKE = 980, FRIC = 1100;
@@ -1256,7 +1260,7 @@ function animate(dt) {
     else setAnim('idle');
   }
 
-  var a = ANIM[P.anim], rate = a.fps;
+  var a = playerClip(), rate = a.fps;
   if(P.st==='ladder')rate=Math.abs(P.vy)/7;
   if (P.anim === 'walk') rate = spd / 2.55;
   else if (P.anim === 'run') rate = spd / 3.4;
@@ -6284,7 +6288,7 @@ function drawPlayer() {
     var sf = inTun < .3 ? sac[Math.min(3, Math.floor(inTun / .1))] : sac[2 + (Math.floor(performance.now() / 250) & 1)];
     if (sligoFxFrame(sf, px, py, bodyScale)) return;
   }
-  var a = ANIM[P.anim], native = window.MaxNativeArt && window.MaxNativeArt.playerImage(P.skin, a.sh === 2 ? 'interaction' : 'main');
+  var a = playerClip(), native = window.MaxNativeArt && window.MaxNativeArt.playerImage(P.skin, a.sh === 2 ? 'interaction' : 'main');
   var img = native || (a.sh === 2 ? sheet2 : sheet);
   if (!native && (a.sh === 2 ? !sheet2Ready : !sheetReady)) return;
   var fr = a.f[Math.min(P.frame, a.f.length - 1)];
@@ -6309,11 +6313,13 @@ function drawPlayer() {
       ctx.save();ctx.translate(px,py);if(P.face<0)ctx.scale(-1,1);
       sligoCell(img,fr*CELL,a.row*CELL,CELL,CELL/2,CELL-1,0,0,bodyScale);ctx.restore();return;
     }
+    // No body reaches the top pixel row of its cell; Max's sheet has stray marks there in two of them.
+    ctx.save(); ctx.beginPath(); ctx.rect(dx, dy + 1, CELL, CELL - 1); ctx.clip();
     if (P.face < 0) {
-      ctx.save(); ctx.translate(dx + CELL, dy); ctx.scale(-1, 1);
+      ctx.translate(dx + CELL, dy); ctx.scale(-1, 1);
       ctx.drawImage(img, fr * CELL, artRow * CELL, CELL, CELL, 0, 0, CELL, CELL);
-      ctx.restore();
     } else ctx.drawImage(img, fr * CELL, artRow * CELL, CELL, CELL, dx, dy, CELL, CELL);
+    ctx.restore();
   }
   if (wp && py > L) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, IW, L); ctx.clip(); sprite(); ctx.restore();
