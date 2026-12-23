@@ -2217,7 +2217,7 @@ function spawnFlyers() {
     var n = h1(p.b * 4.2) > 0.4 ? 2 : 1;
     for (var k = 0; k < n; k++) dflies.push({ pond: p, x: p.cx + (k ? 20 : -20), y: p.level - 14, tx: p.cx, ty: p.level - 14, wait: Math.random() * 2, face: 1, f: 0 });
   });
-  for (var d = dflies.length - 1; d >= 0; d--) if (Math.abs(dflies[d].x - P.x) > IW * 2.5) { dflies[d].pond.df = false; dflies.splice(d, 1); }
+  for (var d = dflies.length - 1; d >= 0; d--) if (Math.abs(dflies[d].x - P.x) > IW * 2.5) { var pond = dflies.splice(d, 1)[0].pond; pond.df = dflies.some(function (q) { return q.pond === pond; }); }
   while (orbs.length < 1) orbs.push({ x: P.x + (Math.random() - 0.5) * IW * 1.4, alt: 14 + Math.random() * 40, ph: Math.random() * 6.28, k: (Math.random() * 3) | 0 });
   for (var o = orbs.length - 1; o >= 0; o--) if (Math.abs(orbs[o].x - P.x) > IW * 1.1) orbs.splice(o, 1);
 }
@@ -4376,7 +4376,7 @@ function startWarp(){
   chime([392,523,659,784,1047,1319],.075,.05);
 }
 function updateWarp(dt){
-  if(worldBanner>0)worldBanner=Math.max(0,worldBanner-dt);
+  if(worldBanner>0&&!rogueRun.choice)worldBanner=Math.max(0,worldBanner-dt); // Hidden behind a boon choice, so it waits.
   if(!warp)return;
   warp.t+=dt;
   if(!warp.switched&&warp.t>=.8){warp.switched=true;enterLevel(warp.from+1);}

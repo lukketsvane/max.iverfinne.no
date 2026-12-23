@@ -180,6 +180,17 @@ test('seed, stage and source/frame changes invalidate authored water and recreat
   assert.deepEqual(copy(h.source), sourceSnapshot);
 });
 
+test('a dragonfly left behind does not call two more to the pond on every frame', () => {
+  const h = fresh(), g = h.game, pond = h.layout.ponds[0], here = () => g.dflies.filter(q => q.pond === pond).length;
+  g.IW = 130; g.P.x = pond.cx; g.camX = g.P.x - 65;
+  for (pond.b = 0; here() !== 2; pond.b++) { g.dflies.length = 0; pond.df = false; g.spawnFlyers(); }
+  g.P.x -= g.IW * 2.5; g.camX -= g.IW * 2.5;
+  for (let i = 0; i < 60; i++) g.spawnFlyers();
+  assert.equal(here(), 1, 'the near one of the pair stays alone');
+  g.P.x -= 400; g.camX -= 400; g.spawnFlyers(); assert.equal(here(), 0);
+  g.P.x = pond.cx; g.camX = g.P.x - 65; g.spawnFlyers(); assert.ok(here() > 0, 'the pond has dragonflies again on the next visit');
+});
+
 test('actual fauna updates retire replaced authored water and clear in-flight targets before recompilation', () => {
   const h = fresh(), g = h.game, L = h.layout, retired = L.ponds[0];
   g.camX = retired.cx - 500; g.IW = 1000;

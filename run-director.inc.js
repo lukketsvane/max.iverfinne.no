@@ -1392,8 +1392,8 @@ function drawRunExploration(t){
       var guardCount=encounterGuardCount(e);ctx.fillStyle='#879793';
       for(var g=0;g<guardCount;g++)ctx.fillRect(x-(guardCount-1)*2+g*4,y-31,2,2);
       ctx.fillRect(x,y-29,1,3);ctx.fillRect(x-2,y-27,1,1);ctx.fillRect(x+2,y-27,1,1);ctx.fillRect(x-1,y-26,3,1);
-      // The altar already displays its reward and seed cost. Keep only the action.
-      expeditionText('TEND',x,y-39);
+      // The altar already displays its reward and seed cost. Only the word tells it from the shrine.
+      expeditionText('TRIAL',x,y-39);
     }
   });
   runEncounters.forEach(function(e){if(!e.active||!e.ingress)return;

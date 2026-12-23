@@ -91,12 +91,14 @@ test('a chase says follow until the high light is near, and a gift left behind d
   g.gardenPlots = [plot({ x: 0, growth: .5, moisture: .9 })];
   const f = g.rogueRun.firefly = { step: 0, count: 2, left: 5, limit: 5, x: 140, y: -60, nx: 0, ny: -14 };
   assert.match(g.levelGuideObjective().text, /^FOLLOW THE LIGHT +1\/2$/);
-  f.x = 10; assert.match(g.levelGuideObjective().text, /^JUMP FOR IT/);
+  f.x = 10; assert.match(g.levelGuideObjective().text, /^FOLLOW THE LIGHT/, 'no jump from here reaches a light that high above');
+  f.y = P.y - 36; assert.match(g.levelGuideObjective().text, /^JUMP FOR IT/);
   f.step = 1; f.x = 90; assert.match(g.levelGuideObjective().text, /^BRING IT HOME/);
   g.rogueRun.firefly = null;
   g.runLoot = [{ id: 1, type: 'dew', x: 40, y: -38, choiceGroup: '1:1', choiceWorld: 1, choiceWave: 1, choiceArmed: true }];
   assert.equal(g.levelGuideObjective().id, 'choice');
   g.runLoot[0].x = 400; assert.equal(g.levelGuideObjective().id, 'prepare');
+  Object.assign(g.runLoot[0], { x: 40, y: P.y - g.IH }); assert.equal(g.levelGuideObjective().id, 'prepare', 'nor does one a whole screen above');
 });
 
 test('the exit plant can be taken from any ledge it grows past, and the guide says so exactly there', () => {
@@ -267,4 +269,18 @@ test('words in the world stand one above the other instead of covering each othe
   assert.equal(boxes.length, 4); assert.deepEqual([boxes[0].y, boxes[3].y], [78, 78], 'the first word and a word further on keep their places');
   boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'no word covers another')));
   assert.ok(boxes[2].y >= 78 - 2 * 13, 'the stack stays tight');
+});
+
+test('the arrow stands above a shrine in sight until the shrine marks itself up close', () => {
+  const { game: g } = setup(), P = g.P, q = { id: 'summon', target: { x: P.x + 60, y: P.y } };
+  Object.assign(g, { IW: 180, IH: 240 }); g.camX = P.x - 90; g.camY = P.y - 180;
+  const far = g.guideArrow(q, 26); assert.equal(far.dir, 'down'); assert.ok(Math.abs(far.x + 2 - (q.target.x - g.camX)) <= 1 && far.y < q.target.y - g.camY - 24, 'over the altar, not on it');
+  q.target.x = P.x + 40; assert.equal(g.guideArrow(q, 26), null);
+  assert.equal(g.guideArrow({ id: 'plant', target: { x: P.x + 60, y: P.y } }, 26), null);
+});
+
+test('the garden event stays to be read after a boon was chosen on arrival', () => {
+  const { game: g } = setup(); g.worldBanner = 4; g.rogueRun.choice = [{ id: 'sap' }];
+  for (let i = 0; i < 100; i++) g.updateWarp(.1);
+  assert.equal(g.worldBanner, 4); g.rogueRun.choice = null; g.updateWarp(1); assert.equal(g.worldBanner, 3);
 });

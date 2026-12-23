@@ -89,9 +89,9 @@ function gardenObjective(){
   var time=Math.ceil(gardenRaidT);
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
   var f=rogueRun.firefly;
-  if(f)return {id:'firefly',text:(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2&&Math.abs(f.x-P.x)<24?'JUMP FOR IT':'FOLLOW THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
+  if(f)return {id:'firefly',text:(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2&&Math.abs(f.x-P.x)<24&&P.y-f.y<50?'JUMP FOR IT':'FOLLOW THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
   var choice=rewardGuideObjective();
-  if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
+  if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
   if(last)return shrineObjective(control);
   if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
   if(!shrine&&gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
@@ -203,7 +203,10 @@ function guideArrow(q,top){
   if(!q.target)return null;
   var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'?null:guideWay(x,y),step=way&&way.first,dir='down',sx,sy;
   function seen(){sx=Math.round(x-camX);sy=Math.round(y-camY);return sx>=7&&sx<=IW-7&&sy>=top&&sy<=IH-20;}
-  if(seen()&&(!step||q.id!=='plant'&&q.id!=='summon'))return null;
+  if(seen()&&(!step||q.id!=='plant'&&q.id!=='summon')){
+    // The shrine marks itself only up close; seen from further away it could be any altar.
+    return q.id==='summon'&&(Math.abs(P.x-x)>=44||Math.abs(P.y-y)>=32)?{x:sx-2,y:Math.max(top+15,sy-29),dir:'down'}:null;
+  }
   if(step){
     x=step.x;y=step.y;
     if(step.ladder){dir=y<step.fy?'up':'down';y=(P.st==='ladder'?P.y:step.fy)-14;}

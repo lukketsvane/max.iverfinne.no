@@ -66,7 +66,7 @@ test('trial native idle/lit bodies retain real rewards, seed costs, guards and p
   const e = { id: 'trial', type: 'rain', x: 80.2, y: 40.2, active: false, done: false, locked: false, cost: 2, progress: 3, duration: 6, guardsRemaining: 2 };
   g.runEncounters = [e]; const x = Math.round(e.x - g.camX), y = Math.round(e.y - g.camY);
   let before = gameplay(g); g.drawRunExploration(0); nativeAltar(f, false, x, y);
-  assert.deepEqual(f.rewards, [['dew', x, y - 9, false]]); assert.deepEqual(f.labels, [['TEND', x, y - 39]]);
+  assert.deepEqual(f.rewards, [['dew', x, y - 9, false]]); assert.deepEqual(f.labels, [['TRIAL', x, y - 39]], 'not to be taken for the shrine, which says TEND');
   assert.equal(f.rectangles.filter(args => args[1] === y - 22 && args[2] === 2 && args[3] === 2).length, 2, 'actual seed cost remains visible');
   assert.equal(f.rectangles.filter(args => args[1] === y - 31 && args[2] === 2 && args[3] === 2).length, 4, 'actual guard count remains visible');
   assert.equal(f.rectangles.some(args => args[2] === 18 && args[3] === 5), false, 'ready PNG replaces the old flat trial body');
@@ -83,5 +83,5 @@ test('existing loading fallback keeps shrine/trial affordances without new art, 
   let before = gameplay(g); g.drawBossEvent(0);
   assert.equal(f.draws.length, 0); assert.ok(f.rectangles.some(args => args[2] === 19 && args[3] === 3)); assert.deepEqual(f.labels.map(args => args[0]), ['PLANT']); assert.equal(gameplay(g), before);
   g.bossEvent = null; g.runEncounters = [{ id: 'trial', type: 'rain', x: 80, y: 40, active: false, done: false, locked: false, cost: 2 }]; f.clear(); before = gameplay(g); g.drawRunExploration(0);
-  assert.equal(f.draws.length, 0); assert.ok(f.rectangles.some(args => args[2] === 18 && args[3] === 5)); assert.deepEqual(f.labels.map(args => args[0]), ['TEND']); assert.equal(gameplay(g), before);
+  assert.equal(f.draws.length, 0); assert.ok(f.rectangles.some(args => args[2] === 18 && args[3] === 5)); assert.deepEqual(f.labels.map(args => args[0]), ['TRIAL']); assert.equal(gameplay(g), before);
 });
