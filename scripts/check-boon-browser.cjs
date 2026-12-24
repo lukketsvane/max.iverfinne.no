@@ -23,6 +23,24 @@ const measure=game=>game.locator('#perkMenu').evaluate(menu=>{
  const textFits=[...menu.querySelectorAll('strong,small,.perkUnlock')].every(part=>{const text=part.getBoundingClientRect(),card=part.closest('button').getBoundingClientRect();return text.x>=card.x&&text.right<=card.right+.5&&text.y>=card.y&&text.bottom<=card.bottom-12+.5&&part.scrollWidth<=part.clientWidth+1&&part.scrollHeight<=part.clientHeight+1;});
  return {x:box.x,y:box.y,right:box.right,bottom:box.bottom,w:innerWidth,h:innerHeight,textFits};
 });
+// A thumb that starts on a card and drags steers like one that starts beside it. Only Chromium can move a real finger.
+async function dragFromCard(page,game,engine){
+ const card=game.locator('#perkMenu button:not([data-redraw])').first();await page.locator('iframe').evaluate(frame=>frame.scrollIntoView({block:'end'}));
+ const box=await card.boundingBox(),x=box.x+30,y=box.y+box.height/2;
+ const position=async()=>JSON.parse(await page.locator('#status').getAttribute('data-state')).x,before=await position();
+ let lift;
+ if(engine==='chromium'){
+  const cdp=await page.context().newCDPSession(page),touch=(type,dx)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:dx==null?[]:[{x:x+dx,y}]});
+  await touch('touchStart',0);for(const dx of [6,14,30,50,70])await touch('touchMove',dx);lift=()=>touch('touchEnd');
+ }else{
+  const send=(target,type,dx)=>target.evaluate((node,[type,dx])=>{const r=document.querySelector('#perkMenu button').getBoundingClientRect();node.dispatchEvent(new PointerEvent(type,{pointerId:91,pointerType:'touch',clientX:r.x+30+dx,clientY:r.y+r.height/2,bubbles:true,cancelable:true}));},[type,dx]);
+  await send(card,'pointerdown',0);await send(card,'pointermove',14);const stage=game.locator('#stage');await send(stage,'pointermove',70);lift=()=>send(stage,'pointerup',70);
+ }
+ await page.waitForFunction(from=>JSON.parse(document.querySelector('#status').dataset.state).x>from+15,before,{timeout:4000});
+ await lift();await page.waitForTimeout(400);const rest=await position();await page.waitForTimeout(500);
+ assert.equal(await position(),rest,'the gardener stops where the thumb lets go');
+ return rest-before;
+}
 async function run(){
  const requestedEngine=process.env.BOON_BROWSER_ENGINE;
  assert.ok(requestedEngine===undefined||['chromium','webkit'].includes(requestedEngine),'Empty or unknown browser engine');
@@ -47,6 +65,8 @@ async function run(){
     if(scenario.hint){assert.equal(await first.locator('.perkUnlock').textContent(),scenario.hint);assert.ok((await first.getAttribute('aria-label')).includes(scenario.hint),'the exact after-pick requirements are accessible');}
     const layout=await measure(game);assert.ok(layout.textFits,'every name, effect and requirement fits its card above the rank dots');
     assert.ok(layout.x>=0&&layout.y>=0&&layout.right<=layout.w+.5&&layout.bottom<=layout.h+.5,'all choices and redraw fit the viewport');
+    let steered=null;
+    if(viewport==='phone'&&scenario.fixture){steered=await dragFromCard(page,game,engine);assert.deepEqual(await names(game),before,'a drag from a card picks nothing');}
     const elapsed=JSON.parse(await page.locator('#status').getAttribute('data-state')).elapsed;
     const stem=engine+'-'+viewport+'-'+scenario.classId+'-'+(scenario.fixture||'progress');
     await page.locator('iframe').screenshot({path:path.join(output,stem+'-before.png')});
@@ -64,7 +84,7 @@ async function run(){
     if(viewport==='phone')await game.locator('#perkMenu button:not([data-redraw])').nth(chosenIndex).tap();
     else{await game.evaluate(()=>window.focus());await page.keyboard.press(String(chosenIndex+1));}
     await game.waitForFunction(()=>getComputedStyle(document.querySelector('#perkMenu')).display==='none');
-    assert.deepEqual(errors,[]);results.push({engine,viewport,classId:scenario.classId,fixture:scenario.fixture||'progress',hint:scenario.hint||null,before,after,layout,afterLayout,input:viewport==='phone'?'touch':'keyboard',worldLive:true,chosen:after[chosenIndex]});
+    assert.deepEqual(errors,[]);results.push({engine,viewport,classId:scenario.classId,fixture:scenario.fixture||'progress',hint:scenario.hint||null,before,after,layout,afterLayout,input:viewport==='phone'?'touch':'keyboard',steered,worldLive:true,chosen:after[chosenIndex]});
     await page.close();
    }
   }finally{await browser.close();}

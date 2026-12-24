@@ -162,6 +162,31 @@ test('Up and Down take the ladder that leads that way, also where two stand side
   assert.ok(count > 1000, String(count));
 });
 
+test('the floors the guide knows can be walked across, and every hop up it names arrives', () => {
+  const bad = []; let count = 0;
+  for (const stage of [1, 2, 4, 10, 16]) {
+    const { h, g, L } = enter(stage, 'bulwark'), P = g.P, o = L.origin, put = q => { h.advance(700); Object.assign(P, { x: q.x, y: q.y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: q.on || (L.platforms.find(p => Math.abs(p.y - q.y) < .01 && q.x >= p.x - 3 && q.x <= p.x + p.w + 3) || {}).id || null, coyote: .1, ladderId: null, ladderRegrab: 0, land: 0 }); };
+    put({ x: o, y: g.playerSupportY(o, g.surfaceY(o)) }); g.growGuideMap(); while (g.guideMap.done < g.guideMap.floors.length) g.growGuideMap();
+    for (const f of g.guideMap.floors) {
+      for (let i = 5; i + 6 < f.path.length; i++) if (f.path[i].on !== f.path[i + 1].on) for (const dir of [1, -1]) {
+        const from = f.path[dir > 0 ? i - 4 : i + 5], to = f.path[dir > 0 ? i + 3 : i - 2], low = Math.max(...f.path.slice(i - 5, i + 7).map(q => q.y)); put(from); count++;
+        for (let t = 0; t < .8 && (to.x - P.x) * dir > 0; t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis: dir, top: 48 }); }
+        if (P.y > low + 4) bad.push(`garden ${stage}: walking ${dir > 0 ? 'right' : 'left'} across ${Math.round(f.path[i].x - o)}, ${Math.round(f.path[i].y)} falls to ${Math.round(P.y)}`);
+      }
+      for (const w of f.ways) if (!w.ladder && w.fy - w.y > 6) {
+        let best = Infinity; count++;
+        for (const lead of [0, -1, 1]) {
+          put({ x: w.fx + lead, y: w.fy }); g.heldUp = true; g.doJump(false);
+          for (let t = 0; t < 1.5 && (t < .1 || !P.grounded); t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis: Math.abs(w.x - P.x) < 1.5 ? 0 : Math.sign(w.x - P.x), top: 48 }); if (P.vy > 0) g.heldUp = false; }
+          g.heldUp = false; best = Math.min(best, P.y - w.y);
+        }
+        if (best > 6) bad.push(`garden ${stage}: the hop from ${Math.round(w.fx - o)}, ${Math.round(w.fy)} to ${Math.round(w.x - o)}, ${Math.round(w.y)} ends ${Math.round(best)} px too low`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []); assert.ok(count > 500, String(count));
+});
+
 test('a gardener struck off a ledge lands below and stays there', () => {
   const { h, g, L } = enter(5, 'mech'), ledge = L.platforms.find(p => p.id === 'l1'); let below = 0;
   for (let back = 1; back < 40; back += 2) {

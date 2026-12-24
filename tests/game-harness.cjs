@@ -78,7 +78,7 @@ const functionNames = [
   'beginClimb',
   'useClassSkill', 'mossSlam', 'braceShove',
   'SLIGO_KINDS', 'plantGardenSeed',
-  'drawGardenScene', 'buildSurfCache', 'drawGround', 'drawBiomeSoil', 'plantFalls', 'liveBoss', 'plantCollection', 'lastChance', 'chanceSeconds', 'seedReviveNearby', 'drawRunHud', 'showRunResult', 'playerSupportY', 'updateGarden', 'startGardenGuardian', 'giftFall',
+  'drawGardenScene', 'buildSurfCache', 'drawGround', 'drawBiomeSoil', 'plantFalls', 'liveBoss', 'plantCollection', 'lastChance', 'chanceSeconds', 'seedReviveNearby', 'drawRunHud', 'showRunResult', 'playerSupportY', 'playerWetAt', 'updateGarden', 'startGardenGuardian', 'giftFall', 'updateHands', 'drawRunExploration',
 ];
 const exposure = `\nglobalThis.game = {${functionNames.join(',')}};\n` +
   stateNames.map(name => `Object.defineProperty(game, '${name}', {

@@ -49,7 +49,7 @@
     width:100%;min-height:126px;padding:10px 7px 16px;gap:6px;
     border:1px solid rgba(222,228,194,.35);border-radius:2px;
     background:rgba(5,8,8,.93);box-shadow:none;color:#e9ead5;
-    touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer;
+    touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer;
   }
   #perkMenu button:active{background:#25352b;border-color:#ebefc8}
   #perkMenu button:focus-visible,#perkMenu button.padFocus{outline:2px solid #e7d997;outline-offset:2px}
@@ -456,7 +456,7 @@ function updateLadder(dt,inp){
   var dir=ladderInput();P.x=q.x;P.vx=0;P.vy=dir*48;P.y=Math.max(q.top,Math.min(q.bottom,P.y+P.vy*dt));P.grounded=false;P.coyote=0;gardenPress=false;jumpBuf=0;
   if(dir&&((dir<0&&P.y<=q.top)||(dir>0&&P.y>=q.bottom))){
     var y=P.y;leaveLadder(false,0);P.ladderRegrab=0;P.y=y;var support=window.MaxStageLayout.at(stageLayout(),P.x,y,4);
-    if(support||Math.abs(y-window.MaxLevels.floorAt(activeTerrainLayout(),P.x,y,surfaceY))<5){P.grounded=true;P.platform=support?support.id:null;P.coyote=.1;P.vy=0;P.crouchGardenLatch=true;setAnim('idle');}
+    if(support||Math.abs(y-window.MaxLevels.floorAt(activeTerrainLayout(),P.x,y,surfaceY))<5){P.grounded=true;P.platform=support?support.id:null;P.coyote=.1;P.vy=0;P.crouchGardenLatch=chanceSeconds()==null;setAnim('idle');}
     return;
   }
   setAnim('climb');
@@ -900,6 +900,14 @@ stage.addEventListener('pointerup',endPointer);
 stage.addEventListener('pointercancel',endPointer);
 stage.addEventListener('lostpointercapture',endPointer);
 stage.addEventListener('contextmenu',function(e){e.preventDefault();});
+// A thumb that drags from a boon card steers as it does anywhere else. A tap still picks the card.
+var cardTouch=null;
+perkMenu.addEventListener('pointerdown',function(e){cardTouch=e.pointerType==='touch'?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;});
+perkMenu.addEventListener('pointermove',function(e){
+  var t=cardTouch;if(!t||t.id!==e.pointerId||Math.hypot(e.clientX-t.x,e.clientY-t.y)<10)return;
+  cardTouch=null;
+  [['pointerdown',t],['pointermove',{x:e.clientX,y:e.clientY}]].forEach(function(q){stage.dispatchEvent(new PointerEvent(q[0],{pointerId:e.pointerId,pointerType:'touch',clientX:q[1].x,clientY:q[1].y,cancelable:true}));});
+});
 stage.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse'||e.button===0||runIsPaused())return;var w=mouse.seen?screenToWorld(mouse.x,mouse.y):screenToWorld(e.clientX,e.clientY);if(e.button===2)requestDodge(w.x<P.x?-1:1);else if(e.button===1)useClassSkill();unlockAudio();e.preventDefault();});
 var mouse={x:0,y:0,t:-1e9,seen:false,locked:false,was:false};
 function mouseAt(e){
@@ -5077,16 +5085,9 @@ function crouchGardenAction() {
     return true;
   }
 
-  if (gardenSeeds > 0) {
-    // A step ahead, or at the feet or behind where rock, water or a drop is in the way.
-    for (var step = 6; step >= -6; step -= 6) {
-      var x = dryX(P.x + P.face * step);
-      if (waterAt(x) || nearestGardenPlot(x, 12) || Math.abs(surfaceY(x) - P.y) > 12 || window.MaxStageLayout.inRock(stageLayout(), x, surfaceY(x) - 3)) continue;
-      plantGardenSeed(x);
-      return true;
-    }
-  }
-  return false;
+  var x = gardenSeeds > 0 ? sowSpot(P.y) : null;
+  if (x != null) plantGardenSeed(x);
+  return x != null;
 }
 
 function poseExit() {

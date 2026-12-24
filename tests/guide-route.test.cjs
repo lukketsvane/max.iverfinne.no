@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadGame, plot } = require('./game-harness.cjs');
-const DT = 1 / 60;
+const { follow, DT } = require('./guide-walker.cjs');
 
 function garden(world, seed) {
   const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: seed }), g = h.game;
@@ -12,39 +12,6 @@ function garden(world, seed) {
   return g;
 }
 function phone(g) { g.IW = 130; g.IH = 173; g.camX = Math.round(g.P.x) - 65; g.camY = Math.round(g.P.y) - 110; }
-
-// The slowest gardener walks to the foot of each step the guide names, then hops, climbs or drops, and knows nothing else.
-// A function names the spot anew in every frame and none once they are there.
-function follow(g, target, top = 48) {
-  const P = g.P; let step = null, spot = target;
-  const toward = x => Math.abs(x - P.x) < 1.5 ? 0 : Math.sign(x - P.x);
-  for (let t = 0; t < 90; t += DT) {
-    g.tSec += DT; g.growGuideMap();
-    if (typeof target === 'function') { if (P.grounded && !target()) return t; spot = target() || spot; }
-    else if (P.grounded && Math.abs(P.x - spot.x) <= 10 && Math.abs(P.y - spot.y) <= 6) return t;
-    let axis = 0, climb = 0;
-    if (P.st === 'ladder') { climb = step && step.y < step.fy ? -1 : 1; if (step && step.y < step.fy ? P.y < step.y - 1 : P.y > step.y - 5) axis = climb = 1; }
-    else if (!P.grounded) axis = step ? toward(step.x) : 0;
-    else {
-      const way = g.guideWay(spot.x, spot.y);
-      if (!way) return 'no known way';
-      step = way.first;
-      if (!step) axis = toward(spot.x);
-      else if (Math.abs(P.x - step.fx) >= 2) axis = toward(step.fx);
-      else if (step.ladder) climb = step.y < step.fy ? -1 : 1;
-      else {
-        const fall = step.y - step.fy;
-        axis = Math.sign(step.x - P.x);
-        if (fall <= 6 || Math.abs(step.x - step.fx) > 40 * Math.sqrt(2 * fall / 430) + 2) { g.heldUp = true; g.doJump(false); }
-      }
-    }
-    g.heldL = axis < 0; g.heldR = axis > 0; g.heldDown = climb > 0;
-    if (climb) g.heldUp = climb < 0; else if (P.vy > 0 || P.grounded && !step) g.heldUp = false;
-    // Whoever runs slows down in front of the edge they step or jump off.
-    g.updatePlayer(DT, { axis, top: P.grounded && Math.abs(P.x - (step ? step.fx : spot.x)) > 12 ? top : 48 });
-  }
-  return 'out of time';
-}
 
 test('a gardener who follows nothing but the guide reaches every shrine of the twenty gardens and comes home again', () => {
   const lost = [];
@@ -78,6 +45,69 @@ test('from every gift, altar, shrine and cache the arrow leads the slowest garde
     }
   }
   assert.deepEqual(late, []);
+});
+
+test('a Tend held on the way down a ladder sows at its foot while the countdown runs, and spends no seed otherwise', () => {
+  let feet = 0;
+  for (const world of [1, 3, 5, 9]) {
+    const g = garden(world, 1), P = g.P;
+    for (const q of g.stageLayout().ladders.filter(q => q.bottom - q.top > 40 && Math.abs(q.bottom - g.surfaceY(q.x)) <= 4 && !g.waterAt(q.x))) for (const fell of [world, 0]) {
+      Object.assign(g, { gardenPlots: [], gardenSeeds: 1, floatKrek: [], heldDown: true }); Object.assign(g.rogueRun, { fell, worldElapsed: 3 });
+      stand(g, q.x, q.bottom - 30); Object.assign(P, { st: 'ladder', ladderId: q.id, grounded: false });
+      for (let t = 0; t < 1.2; t += DT) { g.updatePlayer(DT, { axis: 0, top: 48 }); g.updateHands(DT, { axis: 0, top: 48 }); }
+      assert.equal(P.grounded, true); assert.equal(g.gardenPlots.length, fell ? 1 : 0, `garden ${world}, ladder ${q.id}`); feet++; g.heldDown = false;
+    }
+  }
+  assert.ok(feet >= 6, String(feet));
+});
+
+// A garden in the countdown whose floors are all known.
+function waiting(world, seed) {
+  const g = garden(world, seed); g.growGuideMap(); while (g.guideMap.done < g.guideMap.floors.length) g.growGuideMap();
+  Object.assign(g, { gardenPlots: [], gardenSeeds: 1, floatKrek: [], gardenWave: 1 }); Object.assign(g.rogueRun, { fell: world, worldElapsed: 3 }); return g;
+}
+const at = (g, q) => `garden ${g.rogueRun.world}/${g.rogueRun.seed} at ${Math.round(q.x - g.stageLayout().origin)}, ${Math.round(q.y - g.surfaceY(g.stageLayout().origin))}`;
+
+test('on every floor PLANT AGAIN stands exactly where a Tend sows, and the arrow elsewhere leads to soil and never stands at the gardener\'s own feet', () => {
+  const wrong = []; let places = 0;
+  for (const [world, seed] of [...Array(20).keys()].map(i => [i + 1, 1]).concat([[2, 12345], [6, 3], [11, 3], [16, 3], [20, 2]])) {
+    const g = waiting(world, seed), P = g.P;
+    for (const q of g.guideMap.floors.flatMap(f => f.path.filter((_, i) => i % 5 === 0))) {
+      if (g.playerWetAt(q.x, q.y)) continue;
+      stand(g, q.x, q.y); P.platform = q.on || null; places++; const say = g.levelGuideObjective(), way = say.target && g.guideWay(say.target.x, say.target.y);
+      g.crouchGardenAction(); const sown = g.gardenPlots.length; Object.assign(g, { gardenPlots: [], gardenSeeds: 1, task: null }); P.st = 'free';
+      if (say.id !== (sown ? 'plant' : 'soil')) wrong.push(`${at(g, q)}: ${say.text}, but a Tend sows ${sown}`);
+      else if (!sown && !way) wrong.push(`${at(g, q)}: no way to soil`);
+      else if (!sown && !(way.first && way.first.ladder) && Math.hypot((way.first || say.target).x - q.x, (way.first || say.target).y - q.y) < 3) wrong.push(`${at(g, q)}: the arrow stands at their feet`);
+    }
+  }
+  assert.deepEqual(wrong, []); assert.ok(places > 9000, String(places));
+});
+
+test('from both ends and the middle of every floor the arrow brings the slowest gardener to soil in time', () => {
+  const late = []; let starts = 0;
+  for (const [world, seed] of [[2, 1], [5, 1], [10, 1], [16, 3], [17, 1]]) {
+    const g = waiting(world, seed), P = g.P, soil = () => { const q = g.levelGuideObjective(); return q.id === 'soil' ? q.target : null; };
+    for (const q of g.guideMap.floors.flatMap(f => [f.path[0], f.path[f.path.length >> 1], f.path.at(-1)])) {
+      stand(g, q.x, q.y); P.platform = q.on || null; const t = follow(g, soil, 88); starts++;
+      if (typeof t !== 'number' || t + 1.5 > g.CHANCE) late.push(`${at(g, q)}: ${t}`);
+    }
+  }
+  assert.deepEqual(late, []); assert.ok(starts > 300, String(starts));
+});
+
+test('the map knows no step that leads nowhere, and also the way out from under a ledge', () => {
+  for (const world of [2, 10, 12]) for (const f of waiting(world, 1).guideMap.floors) for (const w of f.ways) assert.ok(Math.hypot(w.x - w.fx, w.y - w.fy) >= 3, `garden ${world}: ${JSON.stringify(w)}`);
+  const g = waiting(1, 12345), L = g.stageLayout(), cellar = L.platforms.find(p => p.id === '1:d5'); // The hidden seed ledge below garden 1.
+  stand(g, cellar.x + cellar.w / 2, cellar.y); g.guideMap.done = 0; while (g.guideMap.done < g.guideMap.floors.length) g.growGuideMap();
+  const say = g.levelGuideObjective(); assert.equal(say.id, 'soil'); assert.ok(g.guideWay(say.target.x, say.target.y), 'out over the edge'); assert.equal(typeof follow(g, () => { const q = g.levelGuideObjective(); return q.id === 'soil' ? q.target : null; }), 'number');
+});
+
+test('the arrow turns in the very frame the gardener lands on another floor', () => {
+  const g = waiting(3, 1), P = g.P, L = g.stageLayout(), site = L.guardianSites[0], high = g.guideMap.floors.map(f => f.path[f.path.length >> 1]).filter(q => q.on && q.y < P.y - 60);
+  stand(g, P.x, P.y); g.guideWay(site.x, site.y); let turns = 0;
+  for (const q of high) { Object.assign(P, { x: q.x, y: q.y, platform: q.on }); g.growGuideMap(); const now = g.guideWay(site.x, site.y); g.tSec += 1; assert.deepEqual(now, g.guideWay(site.x, site.y), at(g, q)); turns++; }
+  assert.ok(turns > 5, String(turns));
 });
 
 test('the arrow leads to the ladder, not into the wall between the gardener and the shrine', () => {

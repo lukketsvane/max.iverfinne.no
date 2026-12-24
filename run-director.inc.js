@@ -116,7 +116,7 @@ function drawBossEvent(t){
   if(ready&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){
     var trial=runEncounters.some(function(e){return e.active&&!e.done;}),label=!readyPlant?(!turtle&&bossEvent.courtY-bossEvent.y>24?'PLANT BELOW':'PLANT'):trial?'TRIAL ACTIVE':liveBoss()||floatKrek.length>=MAX_ACTIVE_ENEMIES?'CLEAR PESTS':'TEND';
     var courtCue=!readyPlant&&nearCourt&&(Math.abs(bossEvent.courtX-bossEvent.x)>8||bossEvent.courtY-bossEvent.y>24);
-    if(!courtCue&&!rewardGuideObjective())drawGuideLabel(label,x,y-40);
+    if(!courtCue&&!rewardGuideObjective()&&chanceSeconds()==null)drawGuideLabel(label,x,y-40);
     // The guide's arrow already leads to a court without a plant.
     if(readyPlant)drawArrow(x-2,y-29+Math.round(Math.sin(t*4)),'down',ink);
   }else if(!turtle&&bossEvent.status==='active'&&bossEvent.courtY-bossEvent.y>24&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){
@@ -208,9 +208,12 @@ function walkFloor(cx,floor,range,wade){
   var L=stageLayout(),S=window.MaxStageLayout,path=[];
   [-2,2].forEach(function(step){
     for(var x=cx+Math.max(0,step),px=cx,y=floor,on=null;Math.abs(x-cx)<=range;px=x,x+=step){
-      var ledge=on&&S.support(L,on,x)||S.at(L,x,y,6),next=ledge?ledge.y:bodyFloorY(x,y),wall=S.solid(L,px,y,x,next);
+      // Between two ledges that do not meet there is a gap.
+      var kept=on&&S.support(L,on.id,x),ledge=kept||S.at(L,x,y,6);if(on&&!kept&&ledge&&!ledge.solid&&(ledge.y<y||ledge.x-on.x-on.w>=6||on.x-ledge.x-ledge.w>=6))ledge=null;
+      var next=ledge?ledge.y:bodyFloorY(x,y),wall=S.solid(L,px,y,x,next);
+      if(wall&&wall.step){next=wall.y;ledge=S.at(L,x,next,1);} // A low block lifts the feet onto itself.
       if(x!==roomX(x)||!ledge&&Math.abs(next-y)>6||!wade&&playerWetAt(x,next)||wall&&(wall.x-x)*step<0)break;
-      y=next;on=ledge&&ledge.id;path.push({x:x,y:y,on:on});
+      y=next;on=ledge;path.push({x:x,y:y,on:on&&on.id});
     }
   });
   return path;
@@ -1472,7 +1475,7 @@ function drawRunExploration(t){
       for(var g=0;g<guardCount;g++)ctx.fillRect(x-(guardCount-1)*2+g*4,y-31,2,2);
       ctx.fillRect(x,y-29,1,3);ctx.fillRect(x-2,y-27,1,1);ctx.fillRect(x+2,y-27,1,1);ctx.fillRect(x-1,y-26,3,1);
       // The altar already displays its reward and seed cost. Only the word tells it from the shrine.
-      expeditionText('TRIAL',x,y-39);
+      if(chanceSeconds()==null)expeditionText('TRIAL',x,y-39);
     }
   });
   runEncounters.forEach(function(e){if(!e.active||!e.ingress)return;
@@ -1771,7 +1774,7 @@ function drawExpedition(t){
     for(var j=0;j<=i;j++)ctx.fillRect(x-i*3+j*6,y-31,2,2);
     if(lit){ctx.fillStyle='#d9edaa';ctx.fillRect(x-3,y-11,6,1);ctx.fillRect(x-1,y-13,2,5);}
     if(e.watch===i&&!lit){ctx.fillStyle='#8ccbd3';ctx.fillRect(x-9,y-35,Math.round(e.charge*3),2);}
-    if(near&&!lit)expeditionText(E.mode==='bells'?'STRIKE IN ORDER':E.mode==='salvage'?'STRIKE':E.mode==='watch'?'HOLD TEND':'TEND',x,y-43);
+    if(near&&!lit&&chanceSeconds()==null)expeditionText(E.mode==='bells'?'STRIKE IN ORDER':E.mode==='salvage'?'STRIKE':E.mode==='watch'?'HOLD TEND':'TEND',x,y-43);
     if(i===2)drawRunItem(E.item,x+12,y-12,false);
   });
   E.rooms.forEach(function(r,i){
