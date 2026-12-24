@@ -4856,7 +4856,8 @@ function pestBird(k) {
 function drawBirdPest(k, sx, sy, t) {
   var bird = pestBird(k), im = bird.im;
   if (!ready(im) || k.boss) return false;
-  var asleep = k.roost > 1, row = k.flash > 0 || asleep ? 2 : k.windup > 0 ? 1 : 0, f = asleep ? 0 : Math.floor(t * 10 + (k.ph || 0)) % bird.n[row];
+  // Asleep it sits, and stirs now and then.
+  var asleep = sleeps(k) && k.roost > 1, row = k.flash > 0 || asleep ? 2 : k.windup > 0 ? 1 : 0, f = asleep ? +((t + k.ph * 3) % 4 < .3) : Math.floor(t * 10 + (k.ph || 0)) % bird.n[row];
   var dx = k.target ? k.target.x - k.x : k.vx || 0;
   ctx.save();
   if (dx < 0) { ctx.translate(sx * 2, 0); ctx.scale(-1, 1); }

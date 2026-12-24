@@ -1079,7 +1079,7 @@ function updatePestDive(k,dt){
   if(k.diveCool>0)return false;
   if(k.diver){ // High above and nearly over somebody before it falls.
     var prey=runPlayers().filter(function(a){return !seedDown(a.member);}).map(function(a){return a.p;}).sort(function(a,b){return Math.abs(a.x-k.x)-Math.abs(b.x-k.x);})[0];
-    if(prey&&Math.abs(prey.x-k.x)>34){k.vx=Math.sign(prey.x-k.x)*150;k.vy=(prey.y-72-k.y)*3;k.x+=k.vx*dt;k.y+=k.vy*dt;return true;}
+    if(prey&&Math.abs(prey.x-k.x)>34){k.target=null;k.vx=Math.sign(prey.x-k.x)*150;k.vy=(prey.y-72-k.y)*3;k.x+=k.vx*dt;k.y+=k.vy*dt;return true;}
   }
   var target=null,near=125;
   runPlayers().forEach(function(a){var d=Math.hypot(a.p.x-k.x,a.p.y-12-k.y);
