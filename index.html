@@ -4657,7 +4657,7 @@ function updateGardenFun(dt){
   }
 
   if(gardenRaidGrace<=0&&rogueRun.raidRemaining===0&&raidAlive===0){
-    gardenRaidActive=false;
+    gardenRaidActive=false;krekSpawnT=QUIET;
     var perfect=(gardenStats.lost||0)===raidLostStart&&!gardenPlots.some(function(p){return p.dead>0;});
     var luck=rogueRun.perks.luck||0;
     var reward=1+Math.floor(gardenWave/3)+(perfect?1:0)+Math.min(1,luck);
@@ -5578,12 +5578,13 @@ function explode(x, y, wet, build, source) {
       burst(k, o.x, o.y - 8, o.vx, o.vy); if (o.pond) o.pond.gone = tSec + 70; swans.splice(i, 1); n++;
     }
   }
-  var pestN=0,counters=0,wild=Math.random()<.12*(build.wild||0),hit=(1+(build.emberStacks||0)*.12)*(wild?3:1)*(1+.35*(build.high||0));
+  var pestN=0,caught=false,counters=0,wild=Math.random()<.12*(build.wild||0),hit=(1+(build.emberStacks||0)*.12)*(wild?3:1)*(1+.35*(build.high||0));
   if(build.high>=.5)for(i=0;i<8;i++)parts.push({x:x,y:y-4,vx:(Math.random()-.5)*50,vy:-10-Math.random()*40,l:.45,m:.45,c:'236,208,120'});
   if(wild){chime([880,1175,1568],.03,.05);for(i=0;i<10;i++)parts.push({x:x,y:y-4,vx:(Math.random()-.5)*70,vy:(Math.random()-.5)*70,l:.35,m:.35,c:'245,210,90'});}
   for(i=floatKrek.length-1;i>=0;i--){
     o=floatKrek[i];
     if(enemyDistance(o,x,y)<BR+(isRat(o)?0:7)){
+      caught=true;
       if(build.glue&&!o.boss)o.glue=Math.max(o.glue||0,.5*build.glue);
       var threat=mechContext?mechBombThreat(o,x,y):null;
       var counter=build.counter&&o.windup>0,dead=damagePest(o,hit*(counter?2:1)*(1+(build.charge||0))*mechWetBonus(mechContext,o),x,build);
@@ -5604,7 +5605,8 @@ function explode(x, y, wet, build, source) {
     var gp=gardenPlots[i],gd=Math.hypot(gp.x-x,(surfaceY(gp.x)-8)-y);
     if(gd<BR+13&&!gp.dead){
       if(wet||intercepted){gp.moisture=clamp01(gp.moisture+(wet?.55:.18));gp.health=clamp01(gp.health+.035);gp.pulse=1;}
-      else if(!roverShelters(gp)){gp.health=clamp01(gp.health-.075*difficultyProfile().damage*plantProtection(gp,false));gp.moisture=Math.max(0,gp.moisture-.035);gp.hit=1;}
+      // A blast that catches a pest spends itself on it and spares the plants.
+      else if(!caught&&!roverShelters(gp)){gp.health=clamp01(gp.health-.075*difficultyProfile().damage*plantProtection(gp,false));gp.moisture=Math.max(0,gp.moisture-.035);gp.hit=1;}
     }
   }
   scatterFrom(x);

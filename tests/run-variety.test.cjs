@@ -224,6 +224,18 @@ test('nobody comes before there has been time to look around and sow', () => {
   assert.ok(first(1, 1) > 6.9); assert.ok(first(6, 5) > 11.9); assert.ok(first(6, 99) < 18, 'but somebody comes for one who only waits');
 });
 
+test('a cleared wave leaves time to breathe before the next patrol', () => {
+  const { game: g } = fresh(); g.gardenWave = 1; g.gardenRaidActive = true; g.gardenRaidGrace = 0; g.rogueRun.raidRemaining = 0; g.rogueRun.raidTotal = 7;
+  g.runElapsed = g.rogueRun.worldElapsed = 40; g.updateGardenFun(.1); assert.equal(g.gardenRaidActive, false);
+  let quiet = 0; while (quiet < 30 && !g.floatKrek.length) { g.runElapsed += .1; g.rogueRun.worldElapsed += .1; quiet += .1; g.updateKrek(.1); }
+  assert.ok(quiet > 11.9 && quiet < 13, quiet + ' s of quiet');
+});
+
+test('a blast that catches a pest spares the plants beside it, an empty one does not', () => {
+  const blast = pests => { const { game: g } = fresh(), p = g.gardenPlots[0]; g.floatKrek = pests.map(q => Object.assign(g.makeKrek(1, false, 0), { x: p.x + q, y: g.P.y - 14 })); g.explode(p.x, g.surfaceY(p.x) - 4, false, {}); return p.health; };
+  const whole = blast([]) + .075; assert.ok(whole > .5); assert.equal(blast([8]), whole); assert.ok(Math.abs(blast([90]) - whole + .075) < 1e-9);
+});
+
 test('a won garden gives a full stay before the next roaming guardian, even one that was already on its way', () => {
   for (const [difficulty, stay] of [['easy', 240], ['medium', 110], ['hard', 90], ['insane', 70]]) {
     const { game: g } = fresh(difficulty); g.initRunStage();

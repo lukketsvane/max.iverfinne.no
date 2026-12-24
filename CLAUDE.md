@@ -117,7 +117,7 @@ Easy must actually feel easy. Do not tune every mode upward because late Hard/In
 
 Easy currently reduces damage, enemy durability, density, wave budget and time-pressure growth and gives a longer opening grace period.
 
-Friendly fire scales with the difficulty's damage factor but not with the clock: a dry blast costs a plant three quarters of an opening bite on every difficulty.
+Friendly fire scales with the difficulty's damage factor but not with the clock: a dry blast costs a plant three quarters of an opening bite on every difficulty. A blast that catches a pest spends itself on it and spares the plants (`caught` in `explode`).
 
 Rats were intentionally moved later and softened. Current entry gates are documented in `README.md`. Rat variants stage in after common rats; do not put plague/armoured rats back into the opening gardens.
 
@@ -693,8 +693,8 @@ Waves, gifts and lights:
   garden's clock starts afresh, so `lastChance()` counts `QUIET` seconds down to sow
   again. `rogueRun.fell` holds the garden it happened in and travels in the snapshot.
   An awake guardian and shrine guards stay. The relic modes keep their own endings.
-- Nobody comes in the first `QUIET` seconds of a new garden, and a patrol is hurried
-  only after them.
+- Nobody comes in the first `QUIET` seconds of a new garden, no patrol for `QUIET`
+  seconds after a cleared wave, and a patrol is hurried only after them.
 
 Guardians: a garden's own guardian fights three acts (`guardianActs`). Its health
 holds at each notch until a hit lands in a cyan opening; the bar dims meanwhile.
