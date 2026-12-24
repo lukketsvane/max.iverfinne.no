@@ -606,8 +606,8 @@ function mycelObjectivePoints(point,r){
     var z=wonders.pz,px=wonders.pzx,p;
     if(z==='crack'&&!wonders.pzd&&Math.abs(x-px)<18&&Math.abs(y-wonders.pzy)<24){p={x:px,y:wonders.pzy-2};if(reachable(p))points.push(p);}
     if(z==='bells'&&!wonders.pzd)[-30,0,30].forEach(function(o,i){if(Math.abs(x-px-o)<14&&Math.abs(y-surfaceY(px+o))<24&&!(wonders.pzs&1<<i)){var p={x:px+o,y:surfaceY(px+o)-2};if(reachable(p))points.push(p);}});
-    if(wonders.en==='beetle'&&!wonders.end&&!wonders.ens&&Math.abs(x-wonders.enx)<45){p={x:wonders.enx,y:wonders.eny-3};if(reachable(p))points.push(p);}
-    if(wonders.en==='statue'&&!wonders.end&&wonders.enq==='bomb'&&Math.abs(x-wonders.enx)<24){p={x:wonders.enx,y:wonders.eny-3};if(reachable(p))points.push(p);}
+    if(wonders.en==='beetle'&&!wonders.end&&!wonders.ens&&Math.abs(x-wonders.enx)<45&&Math.abs(y-wonders.eny)<45){p={x:wonders.enx,y:wonders.eny-3};if(reachable(p))points.push(p);}
+    if(wonders.en==='statue'&&!wonders.end&&wonders.enq==='bomb'&&Math.abs(x-wonders.enx)<24&&Math.abs(y-wonders.eny)<45){p={x:wonders.enx,y:wonders.eny-3};if(reachable(p))points.push(p);}
   }
   if(runActive)digSpots().forEach(function(d){var p={x:d.x,y:d.y-4};if(!d.dug&&Math.abs(x-d.x)<=18&&Math.abs(y-p.y)<=22&&reachable(p))points.push(p);});
   var e=runExpedition,E=stageLayout().expedition;

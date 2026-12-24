@@ -303,6 +303,13 @@ test('offerings debit two seeds once, lamp pacts require a real lit lamp and spr
   for (let i = 0; i < 30; i++) g.updateMeeting(.1); assert.equal(g.runLoot.length, loot);
 });
 
+test('the statue takes a blast beside it, not one on a gallery above, and Mycel pays for no Bloom that cannot reach', () => {
+  const by = (en, up) => { const { game: g } = fresh(); g.runActive = true; g.updateWonders(0); Object.assign(g.wonders, { t: 1, en, enx: g.P.x, eny: g.P.y, enq: 'bomb', ens: 0, end: 0, pz: '' }); return [g, g.P.x + 4, g.P.y - up]; };
+  const answers = (en, up) => { const [g, x, y] = by(en, up); g.wonderBlast(x, y); return !!g.wonders.end; };
+  const point = (en, up) => { const [g, x, y] = by(en, up); return g.mycelObjectivePoints({ x, y }, 48).some(p => p.x === g.wonders.enx); };
+  for (const en of ['statue', 'beetle']) for (const up of [4, 30, 44, 46]) { assert.equal(answers(en, up), up < 45, `${en}, ${up} px up`); assert.equal(point(en, up), up < 45, `${en} for a Bloom, ${up} px up`); }
+});
+
 test('the sleeping beetle wakes for a blast beside it, not for one on a gallery above', () => {
   const awake = up => { const { game: g } = fresh(); g.runActive = true; g.updateWonders(0); Object.assign(g.wonders, { t: 1, en: 'beetle', enx: g.P.x, eny: g.P.y, ens: 0, end: 0 }); g.wonderBlast(g.P.x + 20, g.P.y - up); return g.wonders.ens === 2; };
   assert.equal(awake(4), true); assert.equal(awake(30), true); assert.equal(awake(60), false);

@@ -177,7 +177,7 @@ function wonderBlast(x,y,context){
   if(z==='bells'&&!wonders.pzd)[-30,0,30].forEach(function(o,i){if(Math.abs(x-px-o)<14&&Math.abs(y-surfaceY(px+o))<24&&!(wonders.pzs&1<<i)&&(!context||context.canContact({x:px+o,y:surfaceY(px+o)-2}))){wonders.pzs|=1<<i;if(context)context.useful=true;wonders.pzt=12;chime([523+i*196],.2,.04);}});
   if(z==='bells'&&wonders.pzs===7&&!wonders.pzd)wonderDone(3,1,context);
   if(wonders.en==='beetle'&&!wonders.end&&!wonders.ens&&Math.abs(x-wonders.enx)<45&&Math.abs(y-wonders.eny)<45&&(!context||context.canContact({x:wonders.enx,y:wonders.eny-3}))){if(context)context.useful=true;wakeBeetle();}
-  if(wonders.en==='statue'&&!wonders.end&&wonders.enq==='bomb'&&Math.abs(x-wonders.enx)<24&&(!context||context.canContact({x:wonders.enx,y:wonders.eny-3}))){if(context)context.useful=true;meetDone(2,1,context);}
+  if(wonders.en==='statue'&&!wonders.end&&wonders.enq==='bomb'&&Math.abs(x-wonders.enx)<24&&Math.abs(y-wonders.eny)<45&&(!context||context.canContact({x:wonders.enx,y:wonders.eny-3}))){if(context)context.useful=true;meetDone(2,1,context);}
 }
 function meetDone(seeds,levels,context){wonders.end=Math.max(.01,wonders.t);foundWonder(wonders.en,wonders.enx,wonders.eny,seeds,levels,context);}
 function wakeBeetle(){
