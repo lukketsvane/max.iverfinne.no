@@ -4561,7 +4561,7 @@ function runHudBoons(){
 var latestBoons={counts:{},ids:[]};
 // One row holds the latest boons, so that the way up stays in sight. While a new one is chosen, all of them show.
 function hudBoonRows(){
-  var counts={},all=runHudBoons(),fits=Math.min(8,Math.floor((IW-10-levelTallyLayout(worldLevel()).width)/11)),rows=[];
+  var counts={},all=runHudBoons(),fits=Math.max(1,Math.min(8,Math.floor((IW-10-levelTallyLayout(worldLevel()).width)/11))),rows=[];
   all.forEach(function(b){
     if(latestBoons.counts[b.id]!==b.count)latestBoons.ids=[b.id].concat(latestBoons.ids.filter(function(id){return id!==b.id;}));
     counts[b.id]=b.count;

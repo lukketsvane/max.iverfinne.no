@@ -328,4 +328,5 @@ test('late in a run one row shows the latest boons, clear of the garden tally, a
   g.rogueRun.choice = ['magnet']; const all = g.hudBoonRows(); clear(all); assert.deepEqual(ids(all).flat().sort(), [...owned].sort()); assert.equal(all.length, 2); g.rogueRun.choice = null;
   g.rogueRun.perks = { ...perks }; for (const id of owned) g.rogueRun.perks[id] = 0; assert.equal(g.hudBoonRows().length, 0);
   for (const id of [...owned].reverse()) { g.rogueRun.perks[id] = id === 'water' ? 2 : 1; assert.equal(ids(g.hudBoonRows())[0][0], id, 'also in the next run'); }
+  g.IW = 1; assert.equal(g.hudBoonRows()[0].length, 1, 'a window that has no width for a moment does not hang the game');
 });
