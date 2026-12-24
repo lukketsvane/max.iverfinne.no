@@ -3501,7 +3501,7 @@ function resetRogueRun(reason,selection){
   gardenPlots.length=0;floatKrek.length=0;seedPickups.length=0;seedCollected={};
   gardenSeeds=0;seedDust=0;gardenScore=0;gardenCombo=0;gardenComboT=0;gardenPower=0;gardenFeverT=0;seedStreak=0;seedStreakT=0;
   seedSpawnClock=0;
-  gardenWave=0;gardenRaidT=difficulty==='easy'?28:(difficulty==='hard'?10:(difficulty==='insane'?7:12));gardenRaidActive=false;gardenRaidSpawn=0;gardenRaidGrace=0;roundLastSecond=-1;krekSpawnT=difficulty==='easy'?22:7;
+  gardenWave=0;gardenRaidT=difficulty==='easy'?28:(difficulty==='hard'?10:(difficulty==='insane'?7:12));gardenRaidActive=false;gardenRaidSpawn=0;gardenRaidGrace=0;krekSpawnT=difficulty==='easy'?22:7;
   runElapsed=0;runFinishT=0;runWon=false;raidLostStart=0;gardenBossSpawned=false;
   gardenStats={harvested:0,lost:0,defended:0};
   companion=null;soloCrew=[];blastScore=0;if(window.MaxNativeArt)window.MaxNativeArt.reset();
@@ -4428,7 +4428,7 @@ function enterLevel(n,ascenderId,physicalAscent){
   gardenPlots.length=0;floatKrek.length=0;bombs.length=0;
   seedPickups.length=0;
   gardenSeeds=Math.min(99,gardenSeeds+seedCount(2+Math.min(2,carried)));
-  gardenWave=0;gardenRaidT=openingRaidT();gardenRaidActive=false;gardenRaidSpawn=0;gardenRaidGrace=0;roundLastSecond=-1;
+  gardenWave=0;gardenRaidT=openingRaidT();gardenRaidActive=false;gardenRaidSpawn=0;gardenRaidGrace=0;
   krekSpawnT=QUIET;gardenBossSpawned=false;raidLostStart=gardenStats.lost||0;
   rogueRun.plantedThisWorld=false;rogueRun.raidTotal=0;rogueRun.raidRemaining=0;rogueRun.raidThreat=0;
   rogueRun.worldElapsed=0;rogueRun.world=n;rogueMeta.bestWorld=Math.max(rogueMeta.bestWorld|0,n);
@@ -4644,22 +4644,13 @@ function updateGardenFun(dt){
 
   if(!gardenRaidActive){
     if(active<1){
-      gardenRaidT=Math.min(gardenRaidT,openingRaidT());roundLastSecond=-1;
+      gardenRaidT=Math.min(gardenRaidT,openingRaidT());
       return;
     }
     if(!rogueRun.firefly)gardenRaidT-=dt;
-    var warning=Math.ceil(gardenRaidT);
-    if(warning>0&&warning<=3&&warning!==roundLastSecond){
-      roundLastSecond=warning;
-      chime([220+(3-warning)*55],0,.026);
-      for(var side=-1;side<=1;side+=2){
-        var wx=P.x+side*IW*.36,wy=surfaceY(wx)-18;
-        for(var spark=0;spark<7;spark++)parts.push({x:wx,y:wy+spark-3,vx:-side*(3+spark),vy:-5,l:.65,m:.65,c:'226,170,91'});
-      }
-    }
     if(gardenRaidT<=0){
       if(bossEvent&&bossEvent.status==='calling')bossEvent=null;
-      gardenWave++;gardenRaidActive=true;roundLastSecond=-1;
+      gardenWave++;gardenRaidActive=true;
       rogueRun.raidThreat=raidPressure();
       rogueRun.raidTotal=raidBudget(active);
       rogueRun.raidRemaining=rogueRun.raidTotal;
@@ -5890,7 +5881,21 @@ function guardianCue(kind,k){
   else if(kind==='open')chime([523,784],.065,.055,'guardian:open',dist);
   else if(kind==='break')chime([392,587,784],.04,.05,'guardian:break',dist);
 }
+// The last three seconds before a wave, heard and seen by everybody.
+function waveWarning(){
+  var left=Math.ceil(gardenRaidT),due=!relicRunMode()&&gardenWave<FINAL_WAVE&&rogueRun.clearedWorld!==worldLevel()&&!(bossEvent&&bossEvent.status==='active')&&gardenPlots.some(function(p){return !p.dead&&p.growth>.12;});
+  if(!due||left>3)roundLastSecond=-1;
+  else if(left>0&&left!==roundLastSecond){
+    roundLastSecond=left;
+    chime([220+(3-left)*55],0,.026);
+    for(var side=-1;side<=1;side+=2){
+      var wx=P.x+side*IW*.36,wy=surfaceY(wx)-18;
+      for(var spark=0;spark<7;spark++)parts.push({x:wx,y:wy+spark-3,vx:-side*(3+spark),vy:-5,l:.65,m:.65,c:'226,170,91'});
+    }
+  }
+}
 function listenRun(){
+  waveWarning();
   var b=heard,now={run:rogueRun,seed:rogueRun.seed,world:worldLevel(),t:tSec,fall:0,lost:gardenStats.lost||0,raid:gardenWave,clear:rogueRun.clearedWorld===worldLevel(),trial:0,done:0,level:rogueRun.choice?rogueRun.choiceRound||1:0,hit:{},boss:{},fuses:[]},hurt=null,fuse=null,matched=[];
   gardenPlots.forEach(function(p){now.hit[p.id]=p.hit||0;if(p.dead)now.fall++;else if(b&&p.hit>(b.hit[p.id]||0)+.2&&(!hurt||Math.abs(p.x-P.x)<Math.abs(hurt.x-P.x)))hurt=p;});
   runEncounters.forEach(function(e){if(e.done&&!e.failed)now.done++;else if(e.active)now.trial++;});
