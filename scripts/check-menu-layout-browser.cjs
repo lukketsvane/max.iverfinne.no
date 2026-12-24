@@ -52,6 +52,7 @@ async function measure(page) {
       overflow: document.querySelector('.max-menu-card').scrollWidth > document.querySelector('.max-menu-card').clientWidth + 1,
       descriptionFits: document.querySelector('.max-class-detail').scrollHeight <= document.querySelector('.max-class-detail').clientHeight + 1,
       readoutFits: document.querySelector('.max-skill-readout').scrollHeight <= document.querySelector('.max-skill-readout').clientHeight + 1,
+      difficulties: [...document.querySelectorAll('[data-difficulty]')].map(node => ({ id: node.dataset.difficulty, bounds: box(node), words: [...node.querySelectorAll('canvas, .max-role-ability')].map(child => { const range = document.createRange(); range.selectNodeContents(child); return box(child.matches('canvas') ? child : range); }) })),
       name: { text: name.textContent, bounds: nameBox, ink: nameInk, fullyVisible: nameInk.length > 0 && nameInk.every(word => word.contained) },
       card: { bounds: box(document.querySelector('.max-menu-card')), width: document.querySelector('.max-menu-card').clientWidth, scrollWidth: document.querySelector('.max-menu-card').scrollWidth, back },
     };
@@ -92,6 +93,8 @@ async function run() {
         assert.match(initial.alignment, /^(flex|flow)-start$/, 'setup is not recentered by content changes');
         assert.equal(initial.card.bounds.y, initial.paddingTop, 'setup starts at the top inset');
         assert.equal(initial.readout.height, 58);
+        assert.equal(initial.difficulties.length, 4);
+        for (const { id, bounds, words } of initial.difficulties) for (const word of words) assert.ok(word.width > 0 && word.x >= bounds.x && word.x + word.width <= bounds.x + bounds.width, `${engine}/${viewport}: ${id} fits its button ${JSON.stringify({ bounds, word })}`);
         const classes = await page.locator('[data-class-id]').evaluateAll(nodes => nodes.map(node => node.dataset.classId));
         assert.deepEqual(classes, ['mech', 'runner', 'bulwark', 'herbalist', 'polge', 'sligo']);
         for (const classId of classes) {

@@ -136,6 +136,8 @@
   .max-menu .max-character-name .pixel-label{width:auto!important;height:14px!important}
   .max-menu .max-class-detail{font-size:10px}
   .max-menu .max-role-choice{padding-left:10px;padding-right:8px}
+  .max-difficulty-grid{grid-template-columns:repeat(4,auto)}
+  .max-menu .max-difficulty-choice{padding-left:1px;padding-right:1px}
 }
 @media(max-height:600px){
   .max-menu{align-items:flex-start;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom))}
