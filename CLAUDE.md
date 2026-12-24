@@ -684,8 +684,11 @@ Floors (`stage-layout.js`):
 - In a fall faster than any jump ends, the camera runs ahead (`fall` in `frame()`), so the
   floor shows before the feet reach it. It never aims below the floor under the gardener, so
   it does not swing back, and an ordinary stomp leaves it at rest. `tests/fall-camera.test.cjs`.
-- Rattus' charge climbs a painted stair and pays for the rise out of its path;
-  going down it leaps off the top. Mycel's drift still passes under one.
+- Rattus' charge climbs a painted stair and every small rise of the ground and pays for it out
+  of its path; going down it leaps off the top. Mycel's drift still passes under one. The host
+  lets a guest's charge climb the same steps (`coopRunnerClimbs`) and slide 3 px round a corner,
+  and a guest's packet names the charge that is already over (`driven`), or the host would throw
+  them back from every wall and edge.
 - A Tend sows one step ahead, or at the feet or just behind where rock, water or a
   drop is in the way. `sowSpot()` is that one rule; the words TO PLANT, PLANT AGAIN and
   FIND SOIL ask it too, so they never promise what a Tend does not do.

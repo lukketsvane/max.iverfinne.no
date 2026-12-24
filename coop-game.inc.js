@@ -3,7 +3,7 @@ function coopGuest(){return !!(coop&&!coop.host);}
 function coopAction(type,data){return !!(coopGuest()&&coop.network.action(type,Object.assign({},data,{world:worldLevel()})));}
 function coopMembers(){return coop?Object.values(coop.members).filter(function(m){return !m.left;}):[];}
 function coopSize(){return coop?coopMembers().length:1;}
-function coopAvatar(){var a={place:coop&&coop.members[coop.me]?coop.members[coop.me].place|0:0,world:worldLevel(),classId:rogueRun.classId,skin:P.skin,x:P.x,y:P.y,vx:P.vx,vy:P.vy,face:P.face,anim:P.anim,frame:P.frame,st:P.st,pounce:rogueRun.classId==='runner'?P.pounce||0:0,rattleMove:P.pounce===1?'salto':P.pounce===2?'splits':P.rattlePose>0?P.rattleMove:'',rattlePose:P.rattlePose||0,rattleClock:P.rattleClock||0,motionName:P.motionName||'',motionTime:P.motionTime||0,motionInput:!!P.motionInput,ladderId:P.st==='ladder'?P.ladderId:null,grounded:P.grounded,wet:!!P.wet,dodging:P.dodgeT>0,lampLit:P.lampLit,exitClimb:!!(climb&&climb.exit),bracing:P.brace>0,curled:P.tun>0,sligoId:P.sligoId||1,sligoMass:sligoMass(P),evo:sligoEvo(),reviveHeld:(lastSeedMode()||campaignDamageMode())&&seedHeld(),tideTend:highTideMode()&&seedHeld(),relayTend:nightRelayMode()&&!!(heldDown||heldSpace||swipeDown),gardenTend:!relicRunMode()&&P.st!=='ladder'&&!!(heldDown||heldSpace||swipeDown)};if(rogueRun.classId==='herbalist')a.mycelInput=coopMycelRequest();return a;}
+function coopAvatar(){var a={place:coop&&coop.members[coop.me]?coop.members[coop.me].place|0:0,world:worldLevel(),classId:rogueRun.classId,skin:P.skin,x:P.x,y:P.y,vx:P.vx,vy:P.vy,face:P.face,anim:P.anim,frame:P.frame,st:P.st,pounce:rogueRun.classId==='runner'?P.pounce||0:0,rattleMove:P.pounce===1?'salto':P.pounce===2?'splits':P.rattlePose>0?P.rattleMove:'',rattlePose:P.rattlePose||0,rattleClock:P.rattleClock||0,motionName:P.motionName||'',motionTime:P.motionTime||0,motionInput:!!P.motionInput,ladderId:P.st==='ladder'?P.ladderId:null,grounded:P.grounded,wet:!!P.wet,dodging:P.dodgeT>0,lampLit:P.lampLit,exitClimb:!!(climb&&climb.exit),bracing:P.brace>0,curled:P.tun>0,sligoId:P.sligoId||1,sligoMass:sligoMass(P),evo:sligoEvo(),reviveHeld:(lastSeedMode()||campaignDamageMode())&&seedHeld(),tideTend:highTideMode()&&seedHeld(),relayTend:nightRelayMode()&&!!(heldDown||heldSpace||swipeDown),gardenTend:!relicRunMode()&&P.st!=='ladder'&&!!(heldDown||heldSpace||swipeDown)};if(rogueRun.classId==='herbalist')a.mycelInput=coopMycelRequest();var motion=P.rattusMotionObserved;if(motion&&motion.kind==='driving'&&motion.completed)a.driven=motion.serial;return a;}
 function coopMemberAvatar(m){return (coopActor?m.id===coopActor.id:m.id===coop.me)?P:m.avatar;}
 function coopCleanAvatar(a){
   if(!a||!['x','y','vx','vy','world'].every(function(k){return Number.isFinite(a[k])&&Math.abs(a[k])<1e7;})||!Object.hasOwn(ANIM,a.anim))return null;
@@ -237,18 +237,26 @@ function coopRunnerSweep(before,after){
   var layout=stageLayout(),steps=Math.max(1,Math.ceil(Math.hypot(after.x-before.x,after.y-before.y)/2)),previous=before;
   for(var i=1;i<=steps;i++){
     var next={x:before.x+(after.x-before.x)*i/steps,y:before.y+(after.y-before.y)*i/steps},hit=window.MaxStageLayout.solid(layout,previous.x,previous.y,next.x,next.y);
-    if(hit&&(Math.abs(hit.x-next.x)>.6||Math.abs(hit.y-next.y)>.6))return false;
+    // On the way they may have slid up to 3 px round a corner.
+    if(hit&&(Math.abs(hit.x-next.x)>(i<steps?3:.6)||Math.abs(hit.y-next.y)>.6))return false;
     previous=next;
   }
   return true;
 }
-function coopRunnerValidate(m,a,now){
+// A charge along the floor climbs the steps it meets: up first, then on, to a floor or halfway up the next step.
+function coopRunnerClimbs(before,after){
+  var corner={x:before.x,y:after.y},ahead=after.x+(after.x<before.x?-6:6);
+  return after.y<before.y&&coopRunnerSweep(before,corner)&&coopRunnerSweep(corner,after)&&(coopSupportY(after.x,after.y)!==null||!!window.MaxStageLayout.at(stageLayout(),ahead,after.y-7,7)||after.y-bodyFloorY(ahead,after.y)>=0&&after.y-bodyFloorY(ahead,after.y)<=6);
+}
+// `driven`: the charge that is already over on the player's screen. From there on they move as ever.
+function coopRunnerValidate(m,a,now,driven){
   rattusRefreshMotion(m,now);
   if(rattusWetBody(m.avatar,m))rattusCancelMotion(m,'water');
   var q=wrestlerState(m),kind=coopRunnerKind(m,a),before=m.avatar,slack=.1,policy=rattusPhasePolicy(m),distance=Math.hypot(a.x-before.x,a.y-before.y);
   if(policy.lockLadder&&(a.st==='climb'||a.st==='ladder'||a.exitClimb))return false;
-  if(kind==='walk')return true;
-  if(a.st!=='free'||!coopRunnerSweep(before,a))return false;
+  if(kind==='walk'||kind==='drive'&&driven===q.driveSerial)return true;
+  var climbs=kind==='drive'&&coopRunnerClimbs(before,a);
+  if(a.st!=='free'||!climbs&&!coopRunnerSweep(before,a))return false;
   var floor=highTideMode()?rogueRun.survival.base+110:bodyFloorY(a.x,a.y),crossed=a.y>=before.y?window.MaxStageLayout.landing(stageLayout(),before.x,before.y,a.x,a.y):null;
   if(a.y>floor+1||crossed&&a.y>crossed.y+1)return false;
   var intent=rattusMotionIntent(m,0);
@@ -258,7 +266,7 @@ function coopRunnerValidate(m,a,now){
     if(travel+distance>Math.min(limit,180*(age+(kind==='drive'?slack:0))+1)+1e-6)return false;
     var elapsed=Math.max(0,Math.min(.5,(now-(m.runnerObserved&&m.runnerObserved.clock||m.last))/1000));
     if(distance>180*(elapsed+slack)+1e-6)return false;
-    if(distance>.01){var dot=(a.x-before.x)*intent.vx+(a.y-before.y)*intent.vy,clippedFloor=intent.vy>0&&a.grounded&&Math.abs(a.y-before.y)<1&&coopSupportY(a.x,a.y)!==null;if(dot<-.01||!clippedFloor&&Math.abs((a.x-before.x)*intent.vy-(a.y-before.y)*intent.vx)>distance*180*.35+1)return false;}
+    if(distance>.01){var dot=(a.x-before.x)*intent.vx+(a.y-before.y)*intent.vy,clippedFloor=intent.vy>0&&a.grounded&&Math.abs(a.y-before.y)<1&&coopSupportY(a.x,a.y)!==null;if(dot<-.01||!clippedFloor&&!climbs&&Math.abs((a.x-before.x)*intent.vy-(a.y-before.y)*intent.vx)>distance*180*.35+1)return false;}
   }else{
     var up=Math.max(0,before.y-a.y),age=q.stompAge+slack,peak=Math.min(age,Math.max(0,-q.stompLaunchVY/GRAV)),rise=Math.min(q.stompRiseLimit,Math.max(0,-q.stompLaunchVY*peak-.5*GRAV*peak*peak));
     if(q.stompAirStart&&up>.01||q.stompPhase===2&&up>.5||q.stompRiseUsed+up>Math.min(q.stompRiseLimit,rise+1)+1e-6||a.y<q.stompOriginY-rise-1||a.y-q.apexY>500*age+1||Math.abs(a.x-q.stompOriginX)>180*age+1)return false;
@@ -271,7 +279,7 @@ function coopRunnerValidate(m,a,now){
   }
   return true;
 }
-function coopRunnerObserve(m,before,after,now){
+function coopRunnerObserve(m,before,after,now,driven){
   var kind=coopRunnerKind(m,after),q=wrestlerState(m),serial=kind==='latch'?q.latchSerial:kind==='drive'?q.driveSerial:kind==='stomp'?q.stompSerial:0;
   var previous=m.runnerObserved,dt=previous&&previous.world===worldLevel()?Math.max(0,Math.min(.5,(now-previous.clock)/1000)):kind!=='walk'?Math.max(0,Math.min(.5,(now-m.last)/1000)):0;
   m.runnerObserved={world:worldLevel(),clock:now};
@@ -284,7 +292,9 @@ function coopRunnerObserve(m,before,after,now){
     observedBefore=Object.assign({},before,{grounded:Math.abs(before.y-playerSupportY(before.x,before.y))<=.5});
     observedAfter=Object.assign({},after,{grounded:Math.abs(after.y-playerSupportY(after.x,after.y))<=.5});
   }
-  coopWithMember(m,function(){rattusMovement(m,observedBefore,observedAfter,dt,context);
+  var over=kind==='drive'&&driven===q.driveSerial;
+  if(over){var part=Math.min(1,(q.driveLimit-q.driveTravel)/(distance||1));observedAfter=Object.assign({},after,{x:before.x+(after.x-before.x)*part,y:before.y+(after.y-before.y)*part});}
+  coopWithMember(m,function(){rattusMovement(m,observedBefore,observedAfter,dt,context);if(over)rattusDrivingCancelWorld(q.driveStartTag);
     if(kind==='stomp'&&!observedBefore.grounded&&observedAfter.grounded&&after.y>=before.y&&coopSupportY(after.x,after.y)!==null){
       var platform=window.MaxStageLayout.landing(stageLayout(),before.x,before.y,after.x,after.y),floor=highTideMode()?rogueRun.survival.base+110:bodyFloorY(after.x,after.y),landing=platform&&platform.y<floor?platform:{id:null,y:floor};
       if(Math.abs(after.y-landing.y)<=1&&rattusLanding(m,landing,observedBefore,observedAfter,Object.assign({},context,{landing:true}))){m.avatar.pounce=0;m.avatar.grounded=true;m.avatar.vy=0;coopRunnerCorrect(m,m.avatar,'accepted-cast');}
@@ -325,13 +335,13 @@ function coopInput(id,packet){
   if(m.classId==='herbalist'){coopMycelReceiveInput(m,packet.avatar);if(mycelMotion){a=m.avatar;accepted=mycelMotion.accepted;m.trust=false;coopMycelCorrect(m,m.avatar,'canonical-replay');m.last=now;}}
   if(a&&a.world===worldLevel()&&!mycelMotion){
     // The time they had to get there: a gap in the connection counts in full, and a refusal does not start it anew.
-    var elapsed=Math.max(.066,(now-m.seen)/1000);
-    var runnerValid=m.classId!=='runner'||coopRunnerValidate(m,a,now),cairnValid=m.classId!=='bulwark'||coopCairnValidate(m,a);
+    var elapsed=Math.max(.066,(now-m.seen)/1000),driven=packet.avatar.driven;
+    var runnerValid=m.classId!=='runner'||coopRunnerValidate(m,a,now,driven),cairnValid=m.classId!=='bulwark'||coopCairnValidate(m,a);
     if(runnerValid&&cairnValid&&(m.trust||Math.abs(a.x-m.avatar.x)<180*elapsed+18&&Math.abs(a.y-m.avatar.y)<500*elapsed+24)){
       if(nightRelayMode())relayConstrain(a);a.wet=playerWetAt(a.x,a.y);if(m.classId==='runner')a.wet=rattusWetBody(a,m);a.grounded=a.grounded&&coopSupportY(a.x,a.y)!==null&&!a.wet;
       if(m.classId==='runner'&&m.trust)m.runnerObserved=null;
       m.avatar=a;m.seen=now;m.reviveHeld=!!a.reviveHeld;m.trust=false;accepted=true;
-      if(m.classId==='runner'){if(a.wet){var carried=coopRunnerKind(m)!=='walk';rattusCancelMotion(m,'water');if(carried)coopRunnerCorrect(m,m.avatar,'accepted-cast');}else coopRunnerObserve(m,before,a,now);}
+      if(m.classId==='runner'){if(a.wet){var carried=coopRunnerKind(m)!=='walk';rattusCancelMotion(m,'water');if(carried)coopRunnerCorrect(m,m.avatar,'accepted-cast');}else coopRunnerObserve(m,before,a,now,driven);}
       if(!a.grounded||a.st==='climb'){m.airTop=m.airTop==null?a.y:Math.min(m.airTop,a.y);m.landAt=0;}
       else{if(!m.landAt)m.landAt=now;if(now-m.landAt>800)m.airTop=null;}
       if(m.braceUntil&&(!a.bracing||!a.grounded||a.wet||Math.abs(a.x-m.braceX)>6))m.braceUntil=0;

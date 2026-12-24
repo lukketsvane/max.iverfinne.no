@@ -3,12 +3,14 @@ const assert=require('node:assert/strict');
 const {loadGame}=require('./game-harness.cjs');
 const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'];
 function close(a,b,label){assert.ok(Math.abs(a-b)<1e-6,`${label}: ${a} != ${b}`);}
+// Garden 1 with nothing but its flat court. The game would replace a layout of one's own by the drawn garden at once.
+function bare(g){return Object.assign(g.stageLayout(),{platforms:[],ladders:[],hazards:[]});}
 function party(mode='garden'){
   const room={id:'room',host:ids[0],mode,members:ids.map((id,i)=>({id,slot:i+1,ready:true}))},loadouts={[ids[0]]:{classId:'herbalist',skinId:'moon'},[ids[1]]:{classId:'runner',skinId:'rattus'}};
   const peers=ids.map(id=>{const h=loadGame(),pending=[];let seq=0;h.game.beginCoop({room,loadouts,user:{id},host:id===ids[0],action(type,data){pending.push({id:++seq,type,...data});return true;},tick(){},fail(reason){throw Error(reason);}});return {...h,pending};});
   const host=peers[0].game,guest=peers[1].game,member=host.coop.members[ids[1]];
-  host.floatKrek=[];host.activeStageLayout={stage:1,platforms:[],ladders:[],hazards:[],origin:host.P.x};
-  function sync(){guest.coopState(JSON.parse(JSON.stringify(host.coopCapture())));guest.activeStageLayout={stage:1,platforms:[],ladders:[],hazards:[],origin:guest.P.x};}
+  host.floatKrek=[];bare(host);
+  function sync(){guest.coopState(JSON.parse(JSON.stringify(host.coopCapture())));bare(guest);}
   function send(actions=peers[1].pending,avatar=guest.coopAvatar()){host.coopInput(ids[1],{avatar,actions});}
   function advance(ms){peers.forEach(p=>p.advance(ms));}
   sync();return {host,guest,member,peers,send,sync,advance};
@@ -63,7 +65,7 @@ test('active C and V cannot bypass speed/path caps through trust, tiny packets o
   const origin=member.avatar.x;member.trust=true;send([],{...guest.coopAvatar(),x:origin+80,y:member.avatar.y,vx:180});assert.equal(member.avatar.x,origin,'trust cannot skip accepted cast speed budget');
   advance(100);send([],{...guest.coopAvatar(),x:origin+18,y:member.avatar.y,vx:180});close(q.driveTravel,18,'one allowed segment');
   for(let i=0;i<8;i++)send([],{...guest.coopAvatar(),x:member.avatar.x+1,y:member.avatar.y,vx:180});assert.ok(q.driveTravel<=19,'one quantization allowance is cumulative');
-  host.activeStageLayout.platforms=[{id:'solid-wall',x:member.avatar.x+3,y:member.avatar.y-24,w:8,h:40,solid:true}];advance(100);const saved=member.avatar.x;
+  host.stageLayout().platforms=[{id:'solid-wall',x:member.avatar.x+3,y:member.avatar.y-24,w:8,h:40,solid:true}];advance(100);const saved=member.avatar.x;
   send([],{...guest.coopAvatar(),x:saved+18,y:member.avatar.y,vx:180});assert.equal(member.avatar.x,saved,'accepted path cannot pass through a real wall');
   assert.equal(q.momentum,35,'forged movement cannot refund the committed spend');
 });
@@ -200,16 +202,17 @@ test('the first validated Driving segment after rejection can contact once while
 
 // One guest over a connection with a delay and unevenly arriving packets, 15 of them a second each way.
 function lagged(delay,jitter,prepare,act,seconds=1.6){
-  const step=1/60,p=party(),{host,guest,member,peers,send,sync,advance}=p,up=[],down=[];let sent=0,n=0;host.wrestlerState(member).momentum=100;prepare(p);sync();
-  const wobble=()=>jitter*((n*7919)%11/10-.5),from={x:guest.P.x,y:guest.P.y};let high=0,far=0;
-  const run=time=>{for(let t=0;t<time;t+=step){
-    n++;advance(step*1000);guest.updatePlayer(step,{axis:0,top:88});guest.updateRattusCombat(step);host.updateRattusCombat(step);high=Math.max(high,from.y-guest.P.y);far=Math.max(far,guest.P.x-from.x);sent+=step;
+  const step=1/60,p=party(),{host,guest,member,peers,send,sync,advance}=p,up=[],down=[];let sent=0,n=0;host.wrestlerState(member).momentum=100;prepare(p);sync();const lay=()=>Object.assign(bare(guest),{platforms:host.stageLayout().platforms,ground:host.stageLayout().ground});lay();
+  const wobble=()=>jitter*((n*7919)%11/10-.5),from={x:guest.P.x,y:guest.P.y};let high=0,far=0,thrown=0;
+  const run=(time,axis=0)=>{for(let t=0;t<time;t+=step){
+    const was={x:guest.P.x,y:guest.P.y};n++;advance(step*1000);guest.updatePlayer(step,{axis,top:88});guest.updateRattusCombat(step);host.updateRattusCombat(step);high=Math.max(high,from.y-guest.P.y);far=Math.max(far,guest.P.x-from.x);sent+=step;
     if(sent>=.066){sent=0;up.push({at:n*step+delay+wobble(),avatar:JSON.parse(JSON.stringify(guest.coopAvatar())),actions:peers[1].pending.map(a=>({...a}))});down.push({at:n*step+delay+wobble(),state:JSON.parse(JSON.stringify(host.coopCapture()))});}
     while(up.length&&up[0].at<=n*step){const q=up.shift();send(q.actions,q.avatar);}
-    while(down.length&&down[0].at<=n*step){guest.coopState(down.shift().state);guest.activeStageLayout={stage:1,platforms:host.activeStageLayout.platforms,ladders:[],hazards:[],origin:from.x};}
+    while(down.length&&down[0].at<=n*step){guest.coopState(down.shift().state);lay();}
+    thrown=Math.max(thrown,Math.abs(guest.P.x-was.x)-180*step,Math.abs(guest.P.y-was.y)-340*step);
   }};
   run(.5);const before=member.runnerCorrection?member.runnerCorrection.serial:0;act(guest,run,from);run(seconds);
-  return {high,far,corrections:(member.runnerCorrection?member.runnerCorrection.serial:0)-before,q:host.wrestlerState(member)};
+  return {high,far,thrown,corrections:(member.runnerCorrection?member.runnerCorrection.serial:0)-before,q:host.wrestlerState(member)};
 }
 const connections=[[.02,0],[.06,.02],[.06,.04],[.12,.04],[.2,.05]],named=([delay,jitter])=>`${delay*1000} ms, jitter ${jitter*1000} ms`;
 
@@ -227,6 +230,25 @@ test('a guest drives as far as anyone alone at every delay',()=>{
   }
 });
 
+test('a guest charges up a stair as far as anyone alone at every delay',()=>{
+  for(const dir of [1,-1])for(const rise of [4,8,14])for(const c of connections){
+    const stair=p=>{const {host,guest}=p,x=guest.P.x,y=guest.P.y-40,at=(id,near,far,top)=>({id,x:Math.min(x+dir*near,x+dir*far),y:top,w:far-near,h:3});
+      host.stageLayout().ground={steps:true};host.stageLayout().platforms=[at('low',-40,16,y),at('step',16,38,y-rise),at('high',38,160,y-2*rise)];Object.assign(guest.P,{y,platform:'low',grounded:true});};
+    let end;const r=lagged(...c,stair,(guest,run,from)=>{const aim={x:guest.P.x+dir*200,y:guest.P.y-12};assert.equal(guest.rattusDrivingStart(aim),true);run(.7);assert.equal(guest.rattusDrivingRelease(aim),true);end=()=>[dir*(guest.P.x-from.x),from.y-guest.P.y];});
+    const [far,up]=end(),label=`${named(c)}, ${rise} px steps, ${dir>0?'right':'left'}`;
+    assert.ok(far>76-2*rise,`${label}: ${far.toFixed(1)} of ${80-2*rise} px`);assert.ok(Math.abs(up-2*rise)<1,`${label}: ${up.toFixed(1)} px up`);assert.equal(r.q.drivePhase,0,`${label}: the drive is over`);assert.ok(r.corrections<=2,`${label}: ${r.corrections} corrections`);
+  }
+});
+
+test('a guest whose charge ends at a wall or over an edge is not thrown back, whatever they press next',()=>{
+  const slab=(id,x,y,w,more)=>({id,x,y,w,h:3,...more}),ends={wall:[0,(x,y,d)=>[slab('wall',d>0?x+40:x-60,y-80,20,{h:120,solid:true})]],edge:[40,(x,y,d)=>[slab('low',d>0?x-60:x-40,y,100)]]};
+  for(const [name,[up,lay]] of Object.entries(ends))for(const d of [1,-1])for(const c of connections){
+    let phase;const place=({host,guest,member})=>{phase=()=>host.wrestlerState(member).drivePhase;const x=guest.P.x,y=guest.P.y-up;host.stageLayout().platforms=lay(x,y,d);Object.assign(guest.P,{y,platform:up?'low':null,grounded:true});};
+    const r=lagged(...c,place,(guest,run)=>{const aim={x:guest.P.x+d*200,y:guest.P.y-12};assert.equal(guest.rattusDrivingStart(aim),true);run(.7);assert.equal(guest.rattusDrivingRelease(aim),true);run(.45);if(c===connections[0]&&!up)assert.equal(phase(),0,'the host knows at once that the wall ended it');run(.25);run(.6,-d);}),label=`${name}, ${named(c)}, ${d>0?'right':'left'}`;
+    assert.ok(r.thrown<1,`${label}: thrown ${r.thrown.toFixed(1)} px`);assert.ok(r.corrections<=1,`${label}: ${r.corrections} corrections`);assert.equal(r.q.drivePhase,0,`${label}: the charge is over`);
+  }
+});
+
 test('a guest latched onto something heavy is pulled there at every delay',()=>{
   for(const c of connections){
     const r=lagged(...c,({host,guest})=>anchor(host,guest.P.x+80,guest.P.y-12),(guest,run,from)=>assert.equal(guest.rattusLatch({x:from.x+80,y:from.y-12}),true));
@@ -236,8 +258,8 @@ test('a guest latched onto something heavy is pulled there at every delay',()=>{
 
 test('a guest whose stomp clips the corner of a rock slides round it and is not thrown back',()=>{
   for(const side of [-1,1])for(const clip of [1,2,3])for(const c of connections){
-    const rock=p=>{const {host,guest}=p,x=guest.P.x,y=guest.P.y;host.activeStageLayout.platforms=[{id:'rock',solid:true,x:side<0?x+4-clip:x-44+clip,y:y-60,w:40,h:36}];};
+    const rock=p=>{const {host,guest}=p,x=guest.P.x,y=guest.P.y;host.stageLayout().platforms=[{id:'rock',solid:true,x:side<0?x+4-clip:x-44+clip,y:y-60,w:40,h:36}];};
     const r=lagged(...c,rock,guest=>assert.equal(guest.rattusStomp(),true));
-    assert.ok(r.high>40,`${named(c)}, ${clip} px: ${r.high.toFixed(1)} of 43 px`);assert.ok(r.corrections<=2,`${named(c)}, ${clip} px: ${r.corrections} corrections`);assert.equal(r.q.stompPhase,0);
+    assert.ok(r.high>40,`${named(c)}, ${clip} px: ${r.high.toFixed(1)} of 43 px`);assert.ok(r.thrown<1,`${named(c)}, ${clip} px: thrown ${r.thrown.toFixed(1)} px`);assert.ok(r.corrections<=2,`${named(c)}, ${clip} px: ${r.corrections} corrections`);assert.equal(r.q.stompPhase,0);
   }
 });

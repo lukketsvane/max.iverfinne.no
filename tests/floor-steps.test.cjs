@@ -97,6 +97,28 @@ test("Rattus' charge along the floor follows every rise that carries a walking g
   assert.ok(count > 100, `${count} rises`);
 });
 
+test("Rattus' charge goes on over every small rise of the ground that a running gardener takes", () => {
+  let count = 0;
+  for (const stage of [5, 7, 8, 10, 12, 13, 17, 19]) {
+    const { h, g, L, S } = enter(stage, 'runner'), q = g.wrestlerState(), floor = x => g.bodyFloorY(x, 9999);
+    for (let x = Math.ceil(L.bounds.x0) + 30; x < L.bounds.x1 - 30; x++) for (const dir of [1, -1]) {
+      const rise = floor(x) - floor(x + dir), from = x - dir * 8; if (rise < 1 || rise > 6 || S.solid(L, from, floor(from), from, floor(from))) continue;
+      const past = charge => {
+        Object.assign(g.P, { x: from, y: floor(from), vx: 0, vy: 0, grounded: true, st: 'free', wet: false, coyote: .1, ladderId: null, platform: null, utilityCool: 0 });
+        Object.assign(q, { momentum: 100, utilityCool: 0, drivePhase: 0, driveRecoveryT: 0 }); g.floatKrek.length = g.gardenPlots.length = g.runHazards.length = 0;
+        const aim = { x: from + dir * 80, y: g.P.y - 12 }, tag = ++count;
+        if (charge) { if (!g.rattusDrivingStartWorld(aim, tag)) return NaN; h.advance(600); assert.ok(g.rattusDrivingReleaseWorld(aim, tag)); }
+        for (let t = 0; t < .5; t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis: charge ? 0 : dir, top: 88 }); g.updateRattusCombat(dt); }
+        return g.P.wet ? NaN : dir * (g.P.x - x);
+      };
+      // Where water or a wall stops a runner, it may stop the charge.
+      const run = past(false); if (!(run >= 16)) continue;
+      const drive = past(true); assert.ok(!(drive < 16), `garden ${stage}, x ${Math.round(x - g.levelOriginX(stage))}, ${rise.toFixed(1)} px up: a runner gets ${run.toFixed(0)} px past it, the charge ${drive.toFixed(0)}`);
+    }
+  }
+  assert.ok(count > 100, `${count} rises`);
+});
+
 test('the rubble stairs of garden 2 carry a gardener who just holds the key to the top', () => {
   for (const classId of ['mech', 'bulwark', 'herbalist', 'runner', 'polge', 'sligo']) {
     const { h, g, L } = enter(2, classId);
