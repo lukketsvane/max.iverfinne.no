@@ -273,7 +273,7 @@ function drawWonders(t){
   if(z==='stars'){wonderDraw('tablet',x,y);if(!done&&wonders.pzt>0)for(var i=0;i<3;i++)if(!(wonders.pzs&1<<i)&&((t*3+i)|0)%4){var q=wonderStarPos(i);ctx.fillStyle='#e8dca0';ctx.fillRect(q.x,q.y,1,1);ctx.fillRect(q.x-1,q.y,1,1);ctx.fillRect(q.x+1,q.y,1,1);ctx.fillRect(q.x,q.y-1,1,1);ctx.fillRect(q.x,q.y+1,1,1);}}
   if(z==='bells')[-30,0,30].forEach(function(o,i){wonderDraw('bell',x+o,surfaceY(x+o)-((wonders.pzs&1<<i)&&blink?1:0));});
   if(z==='echo')wonderDraw('drum',x,y);
-  if(z==='offering'||z==='lantern'){wonderDraw(z==='offering'?'tablet':done?'lantern':'dark',x,y);if(!done&&wonderOn(x,y,24))drawGuideLabel(z==='offering'?'2 SEEDS':'LIGHT LAMP',x-camX,y-camY-16,'#d9c27a');}
+  if(z==='offering'||z==='lantern'){wonderDraw(z==='offering'?'tablet':done?'lantern':'dark',x,y);if(!done&&wonderOn(x,y,24))drawGuideLabel(z==='offering'?'2 SEEDS':'LIGHT LAMP',x-camX,y-camY-40,'#d9c27a');}
   var e=wonders.en,ex=wonders.enx,ey=wonders.eny;
   if(e&&(wonders.t>=(e==='flock'?wonders.ena:0))){
     var gone=wonders.end&&wonders.t-wonders.end>3;

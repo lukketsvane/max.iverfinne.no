@@ -50,6 +50,7 @@ async function measure(page) {
       paddingTop: parseFloat(getComputedStyle(overlay).paddingTop),
       width: innerWidth,
       overflow: document.querySelector('.max-menu-card').scrollWidth > document.querySelector('.max-menu-card').clientWidth + 1,
+      descriptionFits: document.querySelector('.max-class-detail').scrollHeight <= document.querySelector('.max-class-detail').clientHeight + 1,
       readoutFits: document.querySelector('.max-skill-readout').scrollHeight <= document.querySelector('.max-skill-readout').clientHeight + 1,
       name: { text: name.textContent, bounds: nameBox, ink: nameInk, fullyVisible: nameInk.length > 0 && nameInk.every(word => word.contained) },
       card: { bounds: box(document.querySelector('.max-menu-card')), width: document.querySelector('.max-menu-card').clientWidth, scrollWidth: document.querySelector('.max-menu-card').scrollWidth, back },
@@ -106,6 +107,7 @@ async function run() {
           assert.equal(layout.overflow, false, `${engine}/${viewport}/${classId}: no horizontal card overflow ${JSON.stringify(layout.card)}`);
           assert.equal(layout.backClear, true, `${engine}/${viewport}/${classId}: Back cannot cover a character name or selector`);
           assert.equal(layout.readoutFits, true, 'ability effect fits the separate readout');
+          assert.equal(layout.descriptionFits, true, `${engine}/${viewport}/${classId}: the whole description is on screen, without scrolling`);
           assert.equal(layout.name.fullyVisible, true, `${engine}/${viewport}/${classId}: every actual native name canvas and painted pixel fits the title, intro and hero ${JSON.stringify(layout.name)}`);
           for (const icon of layout.icons) {
             assert.ok(icon.width >= 44 && icon.height >= 44, 'each icon has a usable touch target');
