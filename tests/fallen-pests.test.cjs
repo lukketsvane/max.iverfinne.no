@@ -39,10 +39,9 @@ test('a blast throws the body away from itself, and a wall stops it', () => {
 });
 
 test('a body that falls into water splashes and is gone', () => {
-  const { g } = garden(9); let pool = null;
-  for (let x = g.levelOriginX(9) - 500; x < g.levelOriginX(9) + 600 && !pool; x += 4) if (g.waterAt(x)) pool = { x: x + 12, level: g.waterAt(x).level };
+  const { g } = garden(1), pool = { x: -213, level: g.waterAt(-213).level };
   g.camX = pool.x - g.IW / 2; g.camY = pool.level - 80; g.dropPest(pest(g, { x: pool.x, y: pool.level - 20 })); fall(g, 1);
-  assert.equal(g.fallenPests.length, 0); assert.ok([...g.swanRipples].some(r => r.kind === 'splash' && Math.abs(r.x - pool.x) < 20));
+  assert.equal(g.fallenPests.length, 0); assert.ok([...g.waterRings].some(q => Math.abs(q.x - pool.x) < 20) && g.waterDrops.length > 0);
 });
 
 test('the fall is only drawn: no dice are thrown for it and nothing of it is sent', () => {

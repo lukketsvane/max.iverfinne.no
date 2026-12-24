@@ -60,7 +60,10 @@
       "98f5f9b was published on 23 December; its page and map scripts were compared byte for byte with the tested build",
       "tests/world-light.test.cjs, tests/floors.test.cjs, tests/blast.test.cjs, tests/plant-life.test.cjs, tests/fallen-pests.test.cjs, tests/place-sounds.test.cjs: light that stops at floors and throws shadows, blasts that burn and splash, plants that turn brown, bend and topple, beaten pests that fall and crumble for friends too, and quiet steps by what the floor is made of. Drawing and sound only: no picture file, no change to what is computed or sent",
       "tests/floor-steps.test.cjs: Rattus' charge over every low edge and through every low door; tests/rattus-network.test.cjs: the same as a guest at four connections, stomps and latches while running, and no flicker after a refused packet",
-      "tests/coop-reliability.test.cjs, tests/rattus-network.test.cjs: when the host leaves, everybody stays where they are; before, the others were put beside the new host"
+      "tests/coop-reliability.test.cjs, tests/rattus-network.test.cjs: when the host leaves, everybody stays where they are; before, the others were put beside the new host",
+      "docs/design/waves.md, tests/waves.test.cjs: two of a garden's three waves have a character, by the seed: a swarm that running through scatters, thieves to be touched in the air, sleepers in nests on the floors around, divers that a side step makes crash. Host-owned, seen alike by friends, kept through a handoff",
+      "tests/victory.test.cjs: the end of a garden: the guardian breaks apart, the exit plant shoots up through the galleries and the floors bloom; the plant can be climbed at once, and the boon cards wait 2.4 seconds",
+      "tests/air.test.cjs, tests/water.test.cjs, tests/ground-marks.test.cjs: fog, rain, dripping ceilings and Christmas snow between the distance and the rock; ponds and painted pools that mirror and ring; shadows, dust, scorch marks and prints on the floor below. Drawing only"
     ],
     "limits": "Played by scripts and in Chromium, not by people. Safari is covered only by the menu, pixel and run-finish checks in CI. With the processor slowed four times, a raid now runs at 56-59 frames a second in the heaviest gardens (48-51 before); no real slow phone has been measured.",
     "nextStep": "A full run on a real phone. Proposed to the owner: spreading the boon choices, which now end around garden 10, over all twenty gardens."
@@ -262,7 +265,8 @@
     {
       "id": "M5",
       "name": "Encounter identity and rhythm",
-      "status": "pending"
+      "status": "in_progress",
+      "firstTask": "Waves with a character of their own, December 2026: docs/design/waves.md. Still open: guardians that enter instead of appearing"
     },
     {
       "id": "M6",

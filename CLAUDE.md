@@ -812,6 +812,16 @@ None of it changes what the game computes, hits or sends, or the order of `Math.
   above a climber. `openChoice()` holds the boon cards back for 2.4 s, or they hide it on a low screen; ask that,
   not `rogueRun.choice`, wherever the cards matter. A body still vanishes exactly at the end of its own clip
   (`native-art.mjs`); the heap comes from `remains()`. The king, roaming guardians and the relic modes stay out.
+- `air.inc.js`: weather hangs in the open air. `drawFarAir()` draws fog, rain, snow and what drifts between the
+  distance and the painted rock, so that rock covers it by itself; `drawNearAir()` lays banks of fog and fallen snow
+  on the floors, behind everybody. Rain falls only in gardens with a sky (`AIR_SKY`); the closed ones drip from
+  their ceilings (`AIR_TIPS`). From 24 to 26 December it snows. At most one large piece of work per picture
+  (`airBusy`).
+- `water.inc.js`: ponds and painted pools mirror what stands above them (`mirrorWater`, every other picture) and
+  ring where something moves in them; whoever climbs out drips and leaves wet prints. `WATER_PAINT` names the
+  colours that are water in each painted room, so a new picture needs its own line there.
+- `ground-marks.inc.js`: shadows on the floor a body really stands over, dust and flying earth in the colours of
+  that floor, scorch marks, and prints in the snow. A mark ends where its floor ends (`floorRuns`).
 
 Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
 asked for again every four seconds, and plain ledges, ladders and ground stand in

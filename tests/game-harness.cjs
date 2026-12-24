@@ -5,6 +5,7 @@ const html = require('../scripts/game-source.cjs')();
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const stateNames = [
   'pondCache', 'POND_B', 'swans', 'dflies', 'tSec',
+  'worldWeather', 'secretToday', 'secretClock', 'airLayout', 'airAge', 'airShow', 'airSheets', 'airSquares', 'airTreads', 'airLeaves', 'airTips', 'airGust', 'AIR_TIPS',
   'mycelSerial', 'wonders', 'secrets', 'stageWeather', 'runExpedition', 'seedCollected',
   'ascentPresentation', 'ascentFrame', 'ascentLive', 'worldCovered',
   'rattusSerial',
@@ -13,7 +14,7 @@ const stateNames = [
   'yeet', 'YEET_SHEET',
   'classShots', 'classFighters', 'runActive', 'pad', 'padAx', 'heldL', 'heldRun', 'lampToggle',
   'sligoMeat', 'sligoPendingSwap',
-  'parts', 'fallenPests', 'swanRipples', 'bloomBeds', 'risen', 'fell',
+  'parts', 'fallenPests', 'bloomBeds', 'risen', 'fell',
   'rogueRun', 'rogueMeta', 'gardenPlots', 'gardenSeeds', 'gardenStats',
   'gardenScore',
   'gardenWave', 'gardenRaidT', 'gardenRaidActive',
@@ -25,6 +26,8 @@ const stateNames = [
   'bossEvent', 'guardianView', 'worldBanner', 'guideMap', 'guideLabelQueue', 'CHANCE',
   'WALK_V',
   'COMBAT_PROFILES', 'GARDEN_BOSSES', 'PEST_BIRDS',
+  'waterRings', 'waterDrops', 'wetPrints', 'waders', 'waterSlots',
+  'scorches', 'prints', 'floorsSeen',
 ];
 const functionNames = [
   'listenHaptics', 'setRumble', 'rumble',
@@ -49,7 +52,10 @@ const functionNames = [
   'coopRunnerCorrect', 'coopRunnerValidate', 'coopRunnerObserve', 'coopRunnerKind', 'coopRunnerCleanCorrection',
   'engineerState', 'mechFan', 'mechFanWorld', 'mechOverload', 'mechOverloadWorld', 'updateMechCombat', 'mechCircuitCare', 'mechCaptureEngineer', 'mechRestoreEngineer', 'mechApplyWet', 'mechWetFactor', 'mechUpdateWet', 'mechPrimaryContext', 'mechBombThreat', 'mechBombInterrupted', 'mechBombReward', 'mechWetBonus', 'mechPlanted', 'useClassUtility',
   'ensureCrew', 'updateCompanion', 'companionEnv', 'dispatchWorld', 'dispatchTargets', 'dispatchReady', 'mechDispatch', 'mechFanWater', 'waterGardenPlot', 'waterGardenPlotTick', 'launchBomb', 'explode', 'pestSlow', 'moveEnemyTo', 'updatePestDive', 'ratMove', 'updateHighTideBoss',
+  'puff', 'stepDust', 'updateParts', 'drawParts', 'updateFeathers', 'drawFeathers', 'drawPlayer', 'columnFloor', 'bodyShadow', 'drawShadows', 'drawMarks', 'burnFloor',
   'drawPlatforms', 'buildSurfCache', 'stalkInReach', 'growGuideMap', 'guideWay', 'guideRoutes', 'guideFloor', 'guideArrow', 'updateWarp', 'levelGuideObjective', 'rewardGuideObjective', 'guideLines', 'drawGuideLabel', 'beginGuideLabels', 'flushGuideLabels', 'drawGuideStack', 'drawLevelGuide',
+  'drawFarAir', 'drawNearAir', 'airColumn', 'findTips', 'drawDrips',
+  'WATER_PAINT', 'waterFace', 'waterRow', 'wetFloor', 'updateWater', 'drawWater', 'mirrorWater',
   'floorUnder', 'groundInk', 'drawBlast', 'drawStrike', 'drawSmallArt', 'drawGlow', 'bakeArt', 'dropPest','updateFallenPests','burstKrek', 'exitStalk', 'makeStalk', 'stalkRise', 'updateRise', 'openChoice', 'boonCards', 'guardianFalls', 'drawBlooms', 'drawReturn', 'requestClimb', 'initBossEvent','listenFeet', 'listenFires', 'floorStuff', 'placeCue', 'effectVoice', 'shownGardeners', 'plantLean', 'drawGardenPlots', 'plantHeight', 'plantPush', 'sickColour', 'sickLevel', 'castLight', 'worldLights', 'drawWorldLight', 'lanternPos', 'lightsInView',
   'campaignAtmosphere', 'drawCampaignBackdrop', 'drawCampaignAtmosphere', 'cavernGarden', 'drawClimbSky',
   'updateYeet', 'drawYeet', 'yeetSync', 'yeetArt',
