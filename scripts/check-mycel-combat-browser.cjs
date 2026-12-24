@@ -308,7 +308,7 @@ function browserProbe() {
         if(delayed)ownTraits().embers=3;
         if(kind==='fever'||kind==='burn-fever'){gardenPower=99;gardenFeverT=0;}
         k.hp=amount*(1+.12*(delayed?3:0))*runPlayerPower()/runDurabilityScale(k)+
-          (delayed?.06:-.05);k.maxHp=100;
+          (delayed?.26:-.05);k.maxHp=100; // Below .2 it would fall at once instead of burning.
       }
       mycelRebaseClocks(mycelMember());return api.state;
     },
@@ -649,7 +649,7 @@ async function causal(page,game,engine,results) {
     assert.ok(s.restores.some(r=>r.serial===cast.serial&&
       (r.request.water>.05||r.request.health>.04)),kind+' traverses the actual causal restoration seam');
     for(const d of cast.plots){assert.ok(d.healthUsed<=.12+1e-8);assert.ok(d.waterUsed<=.15+1e-8);}
-    if(kind==='burn'||kind==='burn-fever')assert.ok(s.damage.some(d=>d.context?.serial===cast.serial),'Accepted E creates the real burn cause');
+    if(kind==='burn'||kind==='burn-fever')assert.ok(s.damage.some(d=>d.context?.serial===cast.serial&&d.after>0),'Accepted E leaves the pest alive in the real burn');
     evidence.push({kind:'bloom-'+kind,cast:cast,delivered:delivered,restores:s.restores});
   }
   for(const kind of ['spore','echo','mulch','burn','fever','burn-fever']) {
@@ -659,6 +659,7 @@ async function causal(page,game,engine,results) {
     if(kind==='burn'||kind==='burn-fever')await game.waitForFunction(()=>window.__mycelCombat.state.targets.length===0,null,{timeout:1500});
     else await game.waitForTimeout(100);
     const s=await state(game);
+    if(kind==='burn'||kind==='burn-fever')assert.ok(s.damage.some(d=>d.after>0),'The first Cloud pulse leaves the pest alive in the real burn');
     assert.ok(s.plants[0].health<=before.plants[0].health+.002,kind+' Cloud restores no friendly health');
     assert.ok(s.plants[0].moisture<=before.plants[0].moisture+.002,kind+' Cloud restores no friendly water');
     assert.equal(s.restores.filter(r=>r.delivered.health||r.delivered.water).length,0);

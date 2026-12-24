@@ -89,7 +89,7 @@ function gardenObjective(){
   var time=Math.ceil(gardenRaidT);
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
   var f=rogueRun.firefly;
-  if(f)return {id:'firefly',text:!f.step&&f.limit-f.left<2?'LIGHTS FOR A SHIELD':(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2&&Math.abs(f.x-P.x)<24&&P.y-f.y<50?'JUMP FOR IT':'FOLLOW THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
+  if(f)return {id:'firefly',text:!f.step&&f.limit-f.left<2?'LIGHTS FOR A SHIELD':(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2&&Math.abs(f.x-P.x)<24&&P.y-f.y<50?'JUMP FOR IT':'CHASE THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
   var choice=rewardGuideObjective();
   if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
   if(last)return shrineObjective(control);

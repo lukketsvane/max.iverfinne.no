@@ -204,6 +204,16 @@ test('patrols come between waves, wait for a chase of lights, then leave the gar
 test('the way up counts a third on the enemies\' clock, this garden counts in full, and camping stays dangerous', () => {
   const { game: g } = fresh(), pace = (world, run, here) => { Object.assign(g.rogueRun, { world, worldElapsed: here }); g.runElapsed = run; return [g.runTimeThreat(), g.runRaidLimit(), g.runPatrolLimit(2)]; };
   assert.deepEqual(pace(3, 600, 0), pace(1, 200, 200)); assert.deepEqual(pace(3, 690, 90), pace(1, 290, 290));
+  // Whatever else reads the pace: waves, patrols, elites, how long a hit staggers and which rats come.
+  const rest = (run, here) => {
+    const { game: g } = fresh(); Object.assign(g.rogueRun, { world: 10, worldElapsed: here, patrolIndex: 2 }); g.runElapsed = run; g.gardenPlots = [plot({ id: 1, x: g.P.x, growth: .5 })]; g.gardenWave = 1; g.gardenRaidT = 20;
+    const k = Object.assign(g.makeKrek(1, false, 0), { hp: 99, maxHp: 99 }); g.floatKrek = [k]; g.damagePest(k, 1, k.x - 10); g.floatKrek = []; g.krekSpawnT = 0; g.updateKrek(.001);
+    const rats = new Set(); for (let i = 0; i < 80; i++) rats.add(g.makeRat(1, false).ratVariant);
+    return [g.raidPressure(), g.runRaidInterval(), g.runPatrolInterval(), g.raidBudget(2), k.hitStaggerCooldown, g.floatKrek[0].elite, [...rats].sort().join()];
+  };
+  assert.deepEqual(rest(600, 0), rest(200, 200));
+  // High Tide and Night Relay keep no clock for a garden, so their enemies read the whole run.
+  for (const mode of ['high-tide', 'night-relay']) { const { game: g } = fresh(); Object.assign(g.rogueRun, { mode, worldElapsed: 0 }); g.runElapsed = 300; assert.equal(g.pressureClock(), 300, mode); }
   assert.ok(pace(4, 690, 0)[0] < pace(3, 690, 90)[0], 'climbing on is a relief');
   assert.ok(pace(3, 1200, 600)[0] > 4 * pace(3, 600, 0)[0], 'staying is not');
 });
@@ -232,8 +242,8 @@ test('a cleared wave leaves time to breathe before the next patrol', () => {
 });
 
 test('a blast that catches a pest spares the plants beside it, an empty one does not', () => {
-  const blast = pests => { const { game: g } = fresh(), p = g.gardenPlots[0]; g.floatKrek = pests.map(q => Object.assign(g.makeKrek(1, false, 0), { x: p.x + q, y: g.P.y - 14 })); g.explode(p.x, g.surfaceY(p.x) - 4, false, {}); return p.health; };
-  const whole = blast([]) + .075; assert.ok(whole > .5); assert.equal(blast([8]), whole); assert.ok(Math.abs(blast([90]) - whole + .075) < 1e-9);
+  const blast = (pests, kind = 0) => { const { game: g } = fresh(), p = g.gardenPlots[0]; g.floatKrek = pests.map(q => Object.assign(g.makeKrek(1, false, kind), { x: p.x + q, y: g.P.y - 14 })); g.explode(p.x, g.surfaceY(p.x) - 4, false, {}); return p.health; };
+  const whole = blast([]) + .075; assert.ok(whole > .5); assert.equal(blast([8]), whole); assert.equal(blast([8], 8), whole, 'a rat counts too'); assert.ok(Math.abs(blast([90]) - whole + .075) < 1e-9);
 });
 
 test('a won garden gives a full stay before the next roaming guardian, even one that was already on its way', () => {
@@ -291,6 +301,11 @@ test('offerings debit two seeds once, lamp pacts require a real lit lamp and spr
   for (let i = 0; i < 21; i++) g.updateMeeting(.1);
   assert.equal(g.gardenPlots[0].moisture, 1); const loot = g.runLoot.length;
   for (let i = 0; i < 30; i++) g.updateMeeting(.1); assert.equal(g.runLoot.length, loot);
+});
+
+test('the sleeping beetle wakes for a blast beside it, not for one on a gallery above', () => {
+  const awake = up => { const { game: g } = fresh(); g.runActive = true; g.updateWonders(0); Object.assign(g.wonders, { t: 1, en: 'beetle', enx: g.P.x, eny: g.P.y, ens: 0, end: 0 }); g.wonderBlast(g.P.x + 20, g.P.y - up); return g.wonders.ens === 2; };
+  assert.equal(awake(4), true); assert.equal(awake(30), true); assert.equal(awake(60), false);
 });
 
 test('cache keepers have exact ingress warnings, require actual kills and cannot pay out on escape or timeout', () => {
