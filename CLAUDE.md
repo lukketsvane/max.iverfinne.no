@@ -770,6 +770,21 @@ a way to it has no entry there.
 every change to the map.
 The exit plant can be taken from a ledge as well as from the ground.
 
+World details (24 December): how the world looks, one file per topic, drawn in code at 1:1 pixels.
+None of it changes what the game computes, hits or sends, or the order of `Math.random()`.
+
+- `world-light.inc.js`: lamps, fires, blasts and chase lights brighten the picture behind them.
+  `castLight()` sends rays that end a few pixels inside ledges, blocks and soil; a body throws a
+  shadow. It is worked out every other picture. `color-dodge` glares on a bright sky, so gardens
+  12, 15, 17 and 20 get `soft-light`. Do not bring back rings or haze around a lamp.
+- `floors.inc.js`: `floorUnder(x,y)` is the ledge, block or soil below a point. `groundInk()` holds the
+  three colours of each garden's floor, read once from the real pictures.
+- `blast.inc.js`: `drawBlast()` shades a heap of balls that cool from white to red, then a few puffs of
+  smoke; in water a column of spray. Both stop at ledges (`blastRoom`). The dotted ring in `drawBooms`
+  shows the reach, so it stays.
+- `plant-life.inc.js`: a sick plant turns brown instead of see-through. `plantSick` and `plantBend` are
+  set only while a plant is being drawn, because `plantLean` also places climbers and Mycel's network.
+
 Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
 asked for again every four seconds, and plain ledges, ladders and ground stand in
 until it arrives. Play refuses to start without the map scripts.
