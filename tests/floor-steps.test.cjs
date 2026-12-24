@@ -119,6 +119,56 @@ test("Rattus' charge goes on over every small rise of the ground that a running 
   assert.ok(count > 100, `${count} rises`);
 });
 
+// Starts Rattus at x on the floor given; returns how far they get to that side, as a runner or in a charge.
+let casts = 0;
+function rush({ h, g }, x, y, id, dir, charge) {
+  const q = g.wrestlerState(), aim = { x: x + dir * 80, y: y - 12 }; let top = y, low = y;
+  Object.assign(g.P, { x, y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, coyote: .1, ladderId: null, platform: id, utilityCool: 0, face: dir });
+  Object.assign(q, { momentum: 100, utilityCool: 0, drivePhase: 0, driveRecoveryT: 0 }); g.floatKrek.length = g.gardenPlots.length = g.runHazards.length = 0;
+  if (charge) { assert.ok(g.rattusDrivingStartWorld(aim, ++casts)); h.advance(600); assert.ok(g.rattusDrivingReleaseWorld(aim, casts)); }
+  for (let t = 0; t < (charge ? .5 : .75); t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis: charge ? 0 : dir, top: 110 }); if (charge) g.updateRattusCombat(dt); top = Math.min(top, g.P.y); low = Math.max(low, g.P.y); if (g.P.wet) return null; }
+  return { far: dir * (g.P.x - x), up: y - top, down: low - y };
+}
+
+test("no low edge stops Rattus' charge where a running gardener goes on, neither up nor down", () => {
+  let count = 0;
+  for (const stage of [4, 5, 7, 9, 12, 13, 15, 18]) {
+    const room = enter(stage, 'runner'), { g, L, S } = room, seen = new Set();
+    const edges = L.platforms.flatMap(p => [1, -1].map(side => ({ x: side > 0 ? p.x + p.w : p.x, y: p.y, side })));
+    // And where the soil itself ends in a step.
+    if (L.bounds) for (let x = Math.ceil(L.bounds.x0) + 30; x < L.bounds.x1 - 30; x++) if (Math.abs(g.bodyFloorY(x, 9999) - g.bodyFloorY(x + 1, 9999)) >= 1.5) edges.push({ x: x + .5, y: g.bodyFloorY(x, 9999), side: 1 });
+    for (const { x: edge, y: top, side } of edges) {
+      const step = g.floorUnder(edge + side * 3, top - 7) - g.floorUnder(edge - side * 3, top - 7), key = `${Math.round(edge)} ${Math.round(top)}`; if (Math.abs(step) < .9 || Math.abs(step) > 6 || seen.has(key)) continue; seen.add(key);
+      for (const way of [1, -1]) for (const back of [8, 17.1]) {
+        const x = edge - side * way * back, y = g.floorUnder(x, top - 7); if (Math.abs(y - top) > 7 || S.solid(L, x, y, x, y) || g.waterAt(x)) continue;
+        const floor = S.at(L, x, y, 1), go = charge => rush(room, x, y, floor ? floor.id : null, side * way, charge), ran = go(false); if (!ran || ran.far < 66 || ran.down > 60) continue;
+        const went = go(true); if (!went) continue; count++;
+        assert.ok(went.far + went.up > 64, `garden ${stage}, edge ${Math.round(edge - g.levelOriginX(stage))} at ${Math.round(top)}, step ${step.toFixed(1)}, ${side * way > 0 ? 'right' : 'left'}: a runner gets ${ran.far.toFixed(0)} px, the charge ${went.far.toFixed(0)} px and ${went.up.toFixed(0)} up`);
+      }
+    }
+  }
+  assert.ok(count > 150, `${count} edges`);
+  // The last gap a runner bridges, six pixels wide, on the way up garden 18.
+  const room = enter(18, 'runner'), org = room.g.levelOriginX(18);
+  for (let x = -107.2; x < -100.4; x += .7) { const went = rush(room, org + x, -409, 'l18', 1, true); assert.ok(went.far > 30, `from ${x.toFixed(1)}: ${went.far.toFixed(1)} px`); }
+});
+
+test("Rattus' charge passes the low doors of every generated place", () => {
+  let count = 0;
+  for (const stage of [6, 11, 14, 16]) {
+    const room = enter(stage, 'runner'), { g } = room;
+    for (let seed = 1; seed <= 9; seed++) {
+      g.rogueRun.seed = seed; g.activeStageLayout = null; const L = g.stageLayout(), foot = L.platforms.find(p => /:pf$/.test(p.id)); if (!foot) continue;
+      for (const dir of [1, -1]) for (const back of [6, 20.3, 34.6]) {
+        const x = (dir > 0 ? foot.x : foot.x + foot.w) - dir * back, y = g.bodyFloorY(x, 9999); if (g.waterAt(x) || room.S.solid(L, x, y, x, y)) continue;
+        const ran = rush(room, x, y, null, dir, false); if (!ran || ran.far < 66) continue; const went = rush(room, x, y, null, dir, true); count++;
+        assert.ok(went.far + went.up > 64, `garden ${stage}, seed ${seed}, ${dir > 0 ? 'left' : 'right'} door, ${back} px before it: a runner gets ${ran.far.toFixed(0)} px, the charge ${went.far.toFixed(0)} px`);
+      }
+    }
+  }
+  assert.ok(count > 60, `${count} charges`);
+});
+
 test('the rubble stairs of garden 2 carry a gardener who just holds the key to the top', () => {
   for (const classId of ['mech', 'bulwark', 'herbalist', 'runner', 'polge', 'sligo']) {
     const { h, g, L } = enter(2, classId);

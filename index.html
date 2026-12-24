@@ -2946,9 +2946,12 @@ function rattusBoundMovement(before,motion,dt){
   var accepted={x:before.x,y:before.y};
   for(var n=0;n<32;n++){var mid=(lo+hi)/2,p=point(mid);if(within(p)&&legal(p)){lo=mid;accepted=p;}else hi=mid;}
   // A legal step can spend this segment's path on its real rise first.
-  if(grounded&&finalY<before.y){var rise=Math.min(limit,before.y-finalY),stepPoint={x:before.x,y:before.y-rise};if(legal(stepPoint)&&within(stepPoint)&&Math.hypot(stepPoint.x-before.x,stepPoint.y-before.y)>Math.hypot(accepted.x-before.x,accepted.y-before.y))accepted=stepPoint;}
+  if(grounded&&finalY<before.y){var rise=Math.min(limit,before.y-finalY),stepPoint={x:before.x,y:before.y-rise};if(legal(stepPoint)&&within(stepPoint)&&(accepted.y>before.y||Math.hypot(stepPoint.x-before.x,stepPoint.y-before.y)>Math.hypot(accepted.x-before.x,accepted.y-before.y)))accepted=stepPoint;}
+  // No low edge carries the charge down: it leaps off and keeps its height.
+  if(before.grounded&&grounded&&finalY>before.y&&accepted.x===before.x&&accepted.y===before.y)accepted={x:before.x+Math.max(-limit,Math.min(limit,finalX-before.x)),y:before.y};
   if(!within(accepted)||!legal(accepted))accepted={x:before.x,y:before.y};
-  P.x=accepted.x;P.y=accepted.y;
+  // A step too short for the whole way still ends with the feet on that top, not a hair above it.
+  P.x=accepted.x;P.y=rim&&Math.abs(accepted.y-rim.y)<1?rim.y:accepted.y;
   var support=window.MaxStageLayout.at(layout,P.x,P.y,1e-7),floor=highTideMode()?rogueRun.survival.base+110:window.MaxLevels.floorAt(activeTerrainLayout(),P.x,P.y,surfaceY);
   P.grounded=!!support||Math.abs(P.y-floor)<1e-7;P.platform=support?support.id:null;
   // Halfway up a stair the foot stays on the ledge it is climbing, so the next step goes on from there.

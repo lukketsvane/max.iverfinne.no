@@ -240,6 +240,15 @@ test('a guest charges up a stair as far as anyone alone at every delay',()=>{
   }
 });
 
+test('a guest charges off a low step as far as anyone alone at every delay',()=>{
+  for(const dir of [1,-1])for(const drop of [1,3,6])for(const c of connections){
+    const steps=({host,guest})=>{const x=guest.P.x,y=guest.P.y-40,at=(id,near,far,top)=>({id,solid:true,x:Math.min(x+dir*near,x+dir*far),y:top,w:far-near,h:30});
+      host.stageLayout().platforms=[at('high',-40,21,y),at('low',21,240,y+drop)];Object.assign(guest.P,{y,platform:'high',grounded:true});};
+    let end;const r=lagged(...c,steps,(guest,run,from)=>{const aim={x:guest.P.x+dir*200,y:guest.P.y-12};assert.equal(guest.rattusDrivingStart(aim),true);run(.7);assert.equal(guest.rattusDrivingRelease(aim),true);end=()=>[dir*(guest.P.x-from.x),guest.P.y-from.y];}),[far,down]=end(),label=`${named(c)}, ${drop} px down, ${dir>0?'right':'left'}`;
+    assert.ok(far>76,`${label}: ${far.toFixed(1)} of 80 px`);assert.equal(down,drop,`${label}: ends on the lower floor`);assert.ok(r.thrown<1,`${label}: thrown ${r.thrown.toFixed(1)} px`);assert.equal(r.q.drivePhase,0,`${label}: the drive is over`);assert.ok(r.corrections<=2,`${label}: ${r.corrections} corrections`);
+  }
+});
+
 test('a guest whose charge ends at a wall or over an edge is not thrown back, whatever they press next',()=>{
   const slab=(id,x,y,w,more)=>({id,x,y,w,h:3,...more}),ends={wall:[0,(x,y,d)=>[slab('wall',d>0?x+40:x-60,y-80,20,{h:120,solid:true})]],edge:[40,(x,y,d)=>[slab('low',d>0?x-60:x-40,y,100)]]};
   for(const [name,[up,lay]] of Object.entries(ends))for(const d of [1,-1])for(const c of connections){
