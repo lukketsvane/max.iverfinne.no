@@ -308,7 +308,7 @@ test('divers sweep in high from the side of their group, one after the other, an
     run(w, 7, now => {
       Object.assign(P, { x, y: ground, vx: 0, vy: 0, st: 'free', grounded: true });
       for (const k of raid(g)) {
-        if (!came.has(k)) { came.set(k, { now, side: Math.sign(k.x - x) }); assert.ok(Math.abs(k.x - x) > 90 && Math.abs(k.y - ground + 72) < 4, `garden ${stage}: ${Math.round(k.x - x)},${Math.round(k.y - ground)}`); }
+        if (!came.has(k)) { came.set(k, { now, side: Math.sign(k.x - x) }); assert.ok(Math.abs(k.x - x) > 90 && Math.abs(k.y - ground + 60) < 4, `garden ${stage}: ${Math.round(k.x - x)},${Math.round(k.y - ground)}`); }
         const q = came.get(k); if (k.divePhase === 1 && !q.warned) { q.warned = now; const h = g.runHazards.find(h => h.id === k.diveHazard); assert.ok(h && h.x === x && h.type === 'gust' && Math.abs(h.tell - 1.21) < .05, 'the mark on the floor under the gardener'); assert.ok(Math.abs(k.x - x) <= 36, `it falls steeply, from ${Math.round(k.x - x)} px beside`); }
         if (k.divePhase === 2 && !q.fell) { q.fell = now; falls.push(now); assert.ok(now - q.warned > .8, `${(now - q.warned).toFixed(2)} s of warning`); }
       }
@@ -335,6 +335,19 @@ test('a step aside and the diver crashes; a hit sends it on to the plant with a 
     g.floatKrek = [k]; g.rogueRun.raidRemaining = 0; P.x = x - 300; k.x = x + 6; k.y = ground - 20; let bitten = 0;
     run(w, 8, () => { if (k.divePhase) dives++; bitten = 1 - p.health; return bitten > 0; }); assert.ok(bitten > 0 && dives === 1, `${dives} dives, ${bitten}`);
     const plain = { ...k, diver: undefined }, full = { ...p, health: 1 }; p.health = 1; g.biteGarden(k, p); const small = 1 - p.health; p.health = 1; g.biteGarden(plain, p); assert.ok(Math.abs(small / (1 - p.health) - .4) < .02, `${small} of ${1 - p.health}`);
+  }
+});
+
+test('a diver scared or hit in its fall brakes instead of sinking into the floor', () => {
+  for (const how of ['lantern', 'hit']) {
+    const w = before('divers', { stage: 8 }), { g } = w, P = g.P, ground = P.y; let k, broken = 0, low = -999;
+    run(w, 8, () => {
+      k ||= raid(g)[0]; Object.assign(P, { y: ground, vx: 0, vy: 0, st: 'free', grounded: true }); if (!k) return;
+      if (k.divePhase === 2 && k.diveT < .2) { if (how === 'lantern') P.lampLit = 1; else { k.hp = k.maxHp = 50; g.damagePest(k, .1, P.x); } }
+      if (k.diveCool > 0 && !k.divePhase) { broken++; low = Math.max(low, k.y - g.surfaceY(k.x)); }
+      return broken > 60;
+    });
+    assert.ok(broken > 60, how); assert.ok(low < 0, `${how}: ${low.toFixed(1)} px below the floor`);
   }
 });
 
