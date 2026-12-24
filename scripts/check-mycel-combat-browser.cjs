@@ -161,7 +161,7 @@ function browserProbe() {
     classShots = []; bombs = []; booms = []; runHazards = []; floatKrek = [];
     runEncounters = []; gardenPlots = []; runLoot = [];
     rogueRun.mode = 'garden'; rogueRun.ended = false; rogueRun.choice = null;
-    rogueRun.next = 1e9; rogueRun.plantedThisWorld = false;
+    rogueRun.next = 1e9; rogueRun.plantedThisWorld = false; rogueRun.fell = 0; // A second chance used up earlier would end the scene before its plants stand.
     gardenRaidActive = false; krekSpawnT = gardenRaidT = 9999;
     gardenFeverT=gardenPower=gardenCombo=gardenComboT=0;
     runActive = true; menuPaused = false; activeStageLayout = null;
