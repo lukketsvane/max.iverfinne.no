@@ -6,6 +6,7 @@ After a wave, choosing a gift can start a short chase: catch each firefly before
 
 - A chase starts when a gardener takes a wave's gift, the garden has no shield, and at least eight seconds remain before the next wave (always after the last wave). Each wave offers one.
 - The trail starts at the plant. Every light is one hop, one ground step or one ladder from the last, and never further than the slowest gardener can jump without upgrades (`MaxStageLayout.hopable(0, …)`). The last light goes home to the plant.
+- The highest light never hangs where rock closes the air for the throw. Such a ledge can still be a step on the way.
 - Later waves lead further. The climb goes on until it is 70, 140 or 210 px long, as far as the garden allows.
 - Ledges and ladders come first. A step in the ground counts only where neither is within reach. With nothing to climb, the lights run along the plant's own floor and end in a jump.
 - Every light has its own time: 3 seconds plus one second for each 30 px.

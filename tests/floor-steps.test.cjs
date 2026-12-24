@@ -162,6 +162,31 @@ test('Up and Down take the ladder that leads that way, also where two stand side
   assert.ok(count > 1000, String(count));
 });
 
+test('a held key rests at every landing, and a fresh press or a step aside takes the next ladder', () => {
+  let ends = 0, next = 0;
+  for (let stage = 1; stage <= 20; stage++) {
+    const { g, L, S } = enter(stage, 'mech'), P = g.P;
+    for (const q of L.ladders || []) for (const dir of [-1, 1]) {
+      const end = dir < 0 ? q.top : q.bottom, hold = on => { g.heldUp = on && dir < 0; g.heldDown = on && dir > 0; g.updatePlayer(dt, { axis: 0, top: 48 }); };
+      const from = dir < 0 ? q.bottom : q.top, on = S.at(L, q.x, from, 6);
+      Object.assign(P, { x: q.x, y: on ? on.y : from, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: on ? on.id : null, ladderId: null, ladderRegrab: 0 });
+      for (let t = 0; t < Math.abs(end - from) / 48 + 1; t += dt) hold(true);
+      assert.ok(P.st !== 'ladder' && Math.abs(P.y - end) < 7, `garden ${stage}, ${q.id} ${dir < 0 ? 'up' : 'down'}: ${P.st} at ${Math.round(P.y)} instead of ${end}`); ends++;
+      if (!L.ladders.some(l => Math.abs(l.x - q.x) <= 8 && Math.abs((dir < 0 ? l.bottom : l.top) - end) <= 3)) continue;
+      hold(false); if (dir < 0) g.doJump(false); next++;
+      for (let t = 0; t < .6 && P.st !== 'ladder'; t += dt) hold(true); // Down first gets a crouching gardener up.
+      assert.ok(P.st === 'ladder' && P.ladderId !== q.id, `garden ${stage}: a fresh press leads on from ${q.id}`); hold(false);
+      Object.assign(P, { x: q.x, y: from, grounded: true, st: 'free', platform: on ? on.id : null, ladderId: null, ladderRegrab: 0 });
+      for (let t = 0; t < Math.abs(end - from) / 48 + 1; t += dt) hold(true);
+      const beside = L.ladders.find(l => l !== q && Math.abs(l.x - q.x) <= 8 && Math.abs((dir < 0 ? l.bottom : l.top) - end) <= 3), side = Math.sign(beside.x - q.x);
+      for (let t = 0; t < .6 && Math.abs(P.x - q.x) < 2; t += dt) g.updatePlayer(dt, { axis: side, top: 48 });
+      for (let t = 0; t < .6 && P.st !== 'ladder'; t += dt) hold(true);
+      assert.ok(P.st === 'ladder' && P.ladderId === beside.id, `garden ${stage}: so does a step aside with the key still held`); hold(false);
+    }
+  }
+  assert.ok(ends > 200 && next > 1, `${ends} ${next}`);
+});
+
 test('the floors the guide knows can be walked across, and every hop up it names arrives', () => {
   const bad = []; let count = 0;
   for (const stage of [1, 2, 4, 10, 16]) {

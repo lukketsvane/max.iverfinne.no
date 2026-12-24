@@ -669,7 +669,8 @@ Floors (`stage-layout.js`):
   a block never catches the feet, and a gardener in the air belongs to no ledge. A head
   that clips a block's corner by up to 3 px slides round it, so no jump is swallowed.
 - Up and Down take the ladder that leads that way (`ladderAt` with a direction), also
-  where two stand side by side.
+  where two stand side by side. A held key rests where a ladder ends (`P.ladderRest`);
+  the next ladder beside it takes a fresh press or a step aside.
 - Two ledges overlap on a stair, so recognise a floor by its ledge id, never by
   height alone. `tests/floor-steps.test.cjs` covers stairs, blocks, jumps and hits.
 - Rattus' charge climbs a painted stair and pays for the rise out of its path;
@@ -681,7 +682,8 @@ Floors (`stage-layout.js`):
 Waves, gifts and lights:
 
 - `fireflyTrail()` lays the chase over ledges and ladders (`docs/design/light-trails.md`)
-  and is computed again from seed, garden, wave and plant, never stored. The next
+  and is computed again from seed, garden, wave and plant, never stored. It never ends
+  where rock hangs less than 90 px above, or nobody is thrown up there. The next
   wave, patrols and a roaming guardian wait during a chase.
 - The highest light throws its gardener up (`liftByLights`) and `P.carried` lets the
   lights carry them until they land: sinking slowly and through ledges, unless down

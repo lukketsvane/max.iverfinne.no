@@ -455,7 +455,7 @@ function updateLadder(dt,inp){
   if(inp.axis){leaveLadder(heldUp,inp.axis);return;}
   var dir=ladderInput();P.x=q.x;P.vx=0;P.vy=dir*48;P.y=Math.max(q.top,Math.min(q.bottom,P.y+P.vy*dt));P.grounded=false;P.coyote=0;gardenPress=false;jumpBuf=0;
   if(dir&&((dir<0&&P.y<=q.top)||(dir>0&&P.y>=q.bottom))){
-    var y=P.y;leaveLadder(false,0);P.ladderRegrab=0;P.y=y;var support=window.MaxStageLayout.at(stageLayout(),P.x,y,4);
+    var y=P.y;leaveLadder(false,0);P.ladderRegrab=0;P.ladderRest=dir;P.y=y;var support=window.MaxStageLayout.at(stageLayout(),P.x,y,4);
     if(support||Math.abs(y-window.MaxLevels.floorAt(activeTerrainLayout(),P.x,y,surfaceY))<5){P.grounded=true;P.platform=support?support.id:null;P.coyote=.1;P.vy=0;P.crouchGardenLatch=chanceSeconds()==null;setAnim('idle');}
     return;
   }
@@ -1072,7 +1072,9 @@ function updatePlayer(dt, inp) {
     var stonePolicy=cairnPolicy();if(stonePolicy.blockTend){gardenPress=false;task=holdWater=null;}if(stonePolicy.blockJump)jumpBuf=0;if(stonePolicy.lockSteer)P.vx=0;
     var fungalPolicy=typeof mycelPhasePolicy==='function'?mycelPhasePolicy():{};if(fungalPolicy.blockTend){gardenPress=false;task=holdWater=null;}if(fungalPolicy.blockJump)jumpBuf=0;
     var held=P.tun>0||planted||runnerPolicy.lockSteer||stonePolicy.lockSteer||fungalPolicy.lockSteer?{axis:0,top:inp.top}:inp;
-    if(P.st==='free'&&!held.axis&&!fungalPolicy.blockClimb&&ladderInput())beginLadder(ladderInput());
+    // The key that led up or down a ladder rests at its end; a fresh press or a step aside takes the next one beside it.
+    var way=ladderInput();if(held.axis||way!==P.ladderRest)P.ladderRest=0;
+    if(P.st==='free'&&!held.axis&&!fungalPolicy.blockClimb&&way)beginLadder(P.ladderRest?0:way);
     updateHands(step,taskSteer(held));
     if(P.st==='burrow')updateBurrow(step,inp);
     else if(P.st==='climb')updateClimb(step,inp);

@@ -211,8 +211,8 @@ function walkFloor(cx,floor,range,wade){
       // Between two ledges that do not meet there is a gap.
       var kept=on&&S.support(L,on.id,x),ledge=kept||S.at(L,x,y,6);if(on&&!kept&&ledge&&!ledge.solid&&(ledge.y<y||ledge.x-on.x-on.w>=6||on.x-ledge.x-ledge.w>=6))ledge=null;
       var next=ledge?ledge.y:bodyFloorY(x,y),wall=S.solid(L,px,y,x,next);
-      if(wall&&wall.step){next=wall.y;ledge=S.at(L,x,next,1);} // A low block lifts the feet onto itself.
-      if(x!==roomX(x)||!ledge&&Math.abs(next-y)>6||!wade&&playerWetAt(x,next)||wall&&(wall.x-x)*step<0)break;
+      if(wall&&wall.step){next=wall.y;ledge=S.at(L,x,next,1);} // A low block lifts the feet onto itself, a little before they stand on it.
+      if(x!==roomX(x)||!ledge&&!(wall&&wall.step)&&Math.abs(next-y)>6||!wade&&playerWetAt(x,next)||wall&&(wall.x-x)*step<0)break;
       y=next;on=ledge;path.push({x:x,y:y,on:on&&on.id});
     }
   });
@@ -296,7 +296,7 @@ function fireflyTrail(f){
       !walked.some(function(q){return Math.abs(q.x-x)<=2&&Math.abs(q.y-y)<=2;});
   }
   (function climb(x,y,path,way){
-    if(way>best){best=way;climbed=path;}
+    if(way>best&&jumpRoom(x,y,72)){best=way;climbed=path;} // The last light throws its gardener up, so nothing may hang over it.
     var floor=walkFloor(x,y,180).map(function(q){return {x:q.x,y:q.y,w:0};}),next=[];
     walked=walked.concat(floor);
     L.platforms.forEach(function(p){
