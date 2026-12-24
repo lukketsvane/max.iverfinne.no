@@ -784,6 +784,9 @@ None of it changes what the game computes, hits or sends, or the order of `Math.
   shows the reach, so it stays.
 - `plant-life.inc.js`: a sick plant turns brown instead of see-through. `plantSick` and `plantBend` are
   set only while a plant is being drawn, because `plantLean` also places climbers and Mycel's network.
+- `place-sounds.inc.js`: steps, landings, rungs and fires, by what each garden's floor is made of
+  (`FLOOR_STUFF`). They play with priority -1: six decibels below placing a bomb, within 150 px, silent
+  as soon as five other sounds play, and without taking a place in the voice budget.
 
 Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
 asked for again every four seconds, and plain ledges, ladders and ground stand in

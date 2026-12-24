@@ -54,13 +54,12 @@ function castLight(px,w,h,ox,oy,q,bodies){
   }
 }
 function worldLights(t){
-  var lights=[],who=[P];
+  var lights=[];
   function add(x,y,r,p,c){
     x=Math.round(x);y=Math.round(y);r=Math.min(LIGHT_MAX,Math.round(r));
     if(p>.03&&x>camX-r&&x<camX+IW+r&&y>camY-r&&y<camY+IH+r)lights.push({x:x,y:y,r:r,p:p,c:c});
   }
-  if(coop)coopMembers().forEach(function(m){if(m.id!==coop.me&&m.draw)who.push(m.draw);});
-  who.forEach(function(p){var L=lanternPos(p);add(L.x,L.y,46+Math.sin(t*2.3+p.x*.1),p.lampLit||0,LANTERN_LIGHT);});
+  shownGardeners().forEach(function(who){var p=who.p,L=lanternPos(p);add(L.x,L.y,46+Math.sin(t*2.3+p.x*.1),p.lampLit||0,LANTERN_LIGHT);});
   if(gardenReady&&!masterMapMode())lightsInView(function(l){
     var fire=l.kind==='fire',wave=fire?Math.sin(t*13+l.b)*.5+Math.sin(t*7.3)*.5:Math.sin(t*2.2+l.b)*.3;
     add(l.x+(fire?Math.round(Math.sin(t*9+l.b)):0),surfaceY(l.x)-(fire?8:13),(fire?52:38)+wave*2,Math.min(1.25,(fire?1:.85)*(1+(lightBoost(l)-1)*.3)+wave*.06),fire?FIRE_LIGHT:LANTERN_LIGHT);

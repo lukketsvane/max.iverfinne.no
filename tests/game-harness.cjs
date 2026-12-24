@@ -50,7 +50,7 @@ const functionNames = [
   'engineerState', 'mechFan', 'mechFanWorld', 'mechOverload', 'mechOverloadWorld', 'updateMechCombat', 'mechCircuitCare', 'mechCaptureEngineer', 'mechRestoreEngineer', 'mechApplyWet', 'mechWetFactor', 'mechUpdateWet', 'mechPrimaryContext', 'mechBombThreat', 'mechBombInterrupted', 'mechBombReward', 'mechWetBonus', 'mechPlanted', 'useClassUtility',
   'ensureCrew', 'updateCompanion', 'companionEnv', 'dispatchWorld', 'dispatchTargets', 'dispatchReady', 'mechDispatch', 'mechFanWater', 'waterGardenPlot', 'waterGardenPlotTick', 'launchBomb', 'explode', 'pestSlow', 'moveEnemyTo', 'updatePestDive', 'ratMove', 'updateHighTideBoss',
   'drawPlatforms', 'buildSurfCache', 'stalkInReach', 'growGuideMap', 'guideWay', 'guideRoutes', 'guideFloor', 'guideArrow', 'updateWarp', 'levelGuideObjective', 'rewardGuideObjective', 'guideLines', 'drawGuideLabel', 'beginGuideLabels', 'flushGuideLabels', 'drawGuideStack', 'drawLevelGuide',
-  'floorUnder', 'groundInk', 'drawBlast', 'plantLean', 'drawGardenPlots', 'plantHeight', 'plantPush', 'sickColour', 'sickLevel', 'castLight', 'worldLights', 'drawWorldLight', 'lanternPos', 'lightsInView',
+  'floorUnder', 'groundInk', 'drawBlast', 'listenFeet', 'listenFires', 'floorStuff', 'placeCue', 'effectVoice', 'shownGardeners', 'plantLean', 'drawGardenPlots', 'plantHeight', 'plantPush', 'sickColour', 'sickLevel', 'castLight', 'worldLights', 'drawWorldLight', 'lanternPos', 'lightsInView',
   'campaignAtmosphere', 'drawCampaignBackdrop', 'drawCampaignAtmosphere', 'cavernGarden', 'drawClimbSky',
   'updateYeet', 'drawYeet', 'yeetSync', 'yeetArt',
   'pollPads', 'configurePad',
@@ -87,8 +87,8 @@ const exposure = `\nglobalThis.game = {${functionNames.join(',')}};\n` +
   });`).join('\n');
 const instrumented = source.replace(/\}\)\(\);\s*$/, `${exposure}\n})();`);
 
-// An AudioContext that only notes the pitch every tone starts at.
-function fakeAudio(tones) {
+// An AudioContext that only notes the pitch every tone starts at, and the pitch of every noise.
+function fakeAudio(tones, noises = []) {
   const param = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, node = () => ({ gain: param, Q: param, frequency: param, threshold: param, knee: param, ratio: param, attack: param, release: param, connect() {}, disconnect() {}, start() {}, stop() {} });
   let now = 0;
   return class {
@@ -96,7 +96,7 @@ function fakeAudio(tones) {
     get currentTime() { return now += 1; }
     createOscillator() { return { ...node(), frequency: { ...param, setValueAtTime(pitch) { tones.push(pitch); } } }; }
     createBuffer(channels, length) { return { getChannelData: () => new Float32Array(length) }; }
-    createGain() { return node(); } createBiquadFilter() { return node(); } createDynamicsCompressor() { return node(); } createBufferSource() { return node(); }
+    createGain() { return node(); } createBiquadFilter() { return { ...node(), frequency: { ...param, setValueAtTime(pitch) { noises.push(pitch); } } }; } createDynamicsCompressor() { return node(); } createBufferSource() { return node(); }
   };
 }
 

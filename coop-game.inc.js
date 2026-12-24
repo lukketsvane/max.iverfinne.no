@@ -2,6 +2,10 @@ var coop=null,coopApplying=false,coopActor=null,coopFxId=0,COOP_NO_PERKS=window.
 function coopGuest(){return !!(coop&&!coop.host);}
 function coopAction(type,data){return !!(coopGuest()&&coop.network.action(type,Object.assign({},data,{world:worldLevel()})));}
 function coopMembers(){return coop?Object.values(coop.members).filter(function(m){return !m.left;}):[];}
+// Everybody this device shows: the own gardener first, then friends the way they are drawn here.
+function shownGardeners(){
+  var all=[{id:'',p:P}];if(coop)coopMembers().forEach(function(m){if(m.id!==coop.me&&m.draw)all.push({id:m.id,p:m.draw});});return all;
+}
 function coopSize(){return coop?coopMembers().length:1;}
 function coopAvatar(){var a={place:coop&&coop.members[coop.me]?coop.members[coop.me].place|0:0,world:worldLevel(),classId:rogueRun.classId,skin:P.skin,x:P.x,y:P.y,vx:P.vx,vy:P.vy,face:P.face,anim:P.anim,frame:P.frame,st:P.st,pounce:rogueRun.classId==='runner'?P.pounce||0:0,rattleMove:P.pounce===1?'salto':P.pounce===2?'splits':P.rattlePose>0?P.rattleMove:'',rattlePose:P.rattlePose||0,rattleClock:P.rattleClock||0,motionName:P.motionName||'',motionTime:P.motionTime||0,motionInput:!!P.motionInput,ladderId:P.st==='ladder'?P.ladderId:null,grounded:P.grounded,wet:!!P.wet,dodging:P.dodgeT>0,lampLit:P.lampLit,exitClimb:!!(climb&&climb.exit),bracing:P.brace>0,curled:P.tun>0,sligoId:P.sligoId||1,sligoMass:sligoMass(P),evo:sligoEvo(),reviveHeld:(lastSeedMode()||campaignDamageMode())&&seedHeld(),tideTend:highTideMode()&&seedHeld(),relayTend:nightRelayMode()&&!!(heldDown||heldSpace||swipeDown),gardenTend:!relicRunMode()&&P.st!=='ladder'&&!!(heldDown||heldSpace||swipeDown)};if(rogueRun.classId==='herbalist')a.mycelInput=coopMycelRequest();var motion=P.rattusMotionObserved;if(motion&&motion.kind==='driving'&&motion.completed)a.driven=motion.serial;return a;}
 function coopMemberAvatar(m){return (coopActor?m.id===coopActor.id:m.id===coop.me)?P:m.avatar;}

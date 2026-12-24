@@ -5771,14 +5771,14 @@ function effectsBus(ac){
 }
 function effectVoice(kind,duration,spacing,priority,dist){
   var ac=effectsAudio();if(!ac)return null;
-  var mix=effectsBus(ac),now=ac.currentTime,d=Math.max(0,Number(dist)||0),reach=kind==='fuse'?160:480;
+  var mix=effectsBus(ac),now=ac.currentTime,d=Math.max(0,Number(dist)||0),reach=priority<0?150:kind==='fuse'?160:480;
   if(d>=reach)return null;
   if(kind==='guardian:warn')priority=3;
   mix.voices=mix.voices.filter(function(v){return v.end>now;});
   if(mix.last[kind]!=null&&now-mix.last[kind]<spacing)return null;
   var alike=mix.voices.filter(function(v){return v.kind===kind;}).length;
-  if((kind==='boom'&&alike>=3)||(kind.indexOf('strike:')===0&&alike>=2)||(priority<2&&mix.voices.length>=9)||(priority<3&&mix.voices.length>=12)||mix.voices.length>=14)return null;
-  mix.last[kind]=now;mix.voices.push({kind:kind,end:now+duration,priority:priority});
+  if((kind==='boom'&&alike>=3)||(kind.indexOf('strike:')===0&&alike>=2)||(priority<0&&mix.voices.length>=5)||(priority<2&&mix.voices.length>=9)||(priority<3&&mix.voices.length>=12)||mix.voices.length>=14)return null;
+  mix.last[kind]=now;if(priority>=0)mix.voices.push({kind:kind,end:now+duration,priority:priority});
   if(priority===3&&d<240)mix.focusUntil=Math.max(mix.focusUntil,now+.27);
   var distance=Math.pow(Math.max(0,1-d/reach),1.5),layer=kind==='boom'?1/(1+alike*.48):1;
   if(priority<2&&now<mix.focusUntil)layer*=.42;
@@ -6418,6 +6418,7 @@ function drawVignette() {
 "MAX_WORLD_LIGHT";
 "MAX_BLAST";
 "MAX_PLANT_LIFE";
+"MAX_PLACE_SOUNDS";
 "MAX_ASCENT_PRESENTATION";
 "MAX_RAT_ENEMIES";
 "MAX_SECRETS";
@@ -6674,7 +6675,7 @@ function frame(now) {
     updateFeathers(dt);
   }
   if(!runIsPaused())updateHazardContact();
-  if(!runIsPaused()){listenRun();listenHaptics();}
+  if(!runIsPaused()){listenRun();listenFeet();listenFires(dt);listenHaptics();}
   if(!runIsPaused()&&!relicRunMode()&&!masterMapMode())updateSecrets(dt);
   if(!runIsPaused()&&!relicRunMode()&&!masterMapMode())updateYeet(dt);
   if(!runIsPaused()&&!relicRunMode()&&!masterMapMode())updateWonders(dt);
