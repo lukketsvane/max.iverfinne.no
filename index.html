@@ -5061,8 +5061,10 @@ function crouchGardenAction() {
   }
 
   if (gardenSeeds > 0) {
-    var x = dryX(P.x + P.face * 6);
-    if (!waterAt(x) && !nearestGardenPlot(x, 12) && !window.MaxStageLayout.inRock(stageLayout(), x, surfaceY(x) - 3)) {
+    // A step ahead, or at the feet or behind where rock, water or a drop is in the way.
+    for (var step = 6; step >= -6; step -= 6) {
+      var x = dryX(P.x + P.face * step);
+      if (waterAt(x) || nearestGardenPlot(x, 12) || Math.abs(surfaceY(x) - P.y) > 12 || window.MaxStageLayout.inRock(stageLayout(), x, surfaceY(x) - 3)) continue;
       plantGardenSeed(x);
       return true;
     }

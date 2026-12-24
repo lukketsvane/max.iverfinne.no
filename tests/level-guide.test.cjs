@@ -62,6 +62,24 @@ test('the guide only promises a Tend that works where the gardener stands', () =
   P.y -= 12; P.grounded = false; assert.equal(text(), 'SPACE TO WATER', 'a hop does not make the label flicker');
 });
 
+test('beside a rock or a drop the seed goes in at the feet instead of nowhere', () => {
+  const h = loadGame({ __pictures: true, __scenes: true }), g = h.game, P = g.P; g.resetRogueRun('test'); g.runActive = true;
+  const rock = x => h.window.MaxStageLayout.inRock(g.stageLayout(), x, g.surfaceY(x) - 3), spots = [];
+  const blocks = { rock: q => rock(q + 6), drop: q => !rock(q + 6) && Math.abs(g.surfaceY(q + 6) - g.surfaceY(q)) > 12 };
+  for (let world = 1; world <= 20; world++) {
+    if (world > 1) g.enterLevel(world, 'test'); g.stageLayout();
+    for (const [name, blocked] of Object.entries(blocks)) {
+      const from = g.levelOriginX(world), x = Array.from({ length: 700 }, (_, i) => from + i).find(q => blocked(q) && !rock(q) && !rock(q - 6) && !g.waterAt(q) && !g.waterAt(q - 6));
+      if (x === undefined) continue; spots.push(name);
+      Object.assign(P, { x, y: g.surfaceY(x), face: 1, vx: 0, vy: 0, st: 'free', platform: null, grounded: true, wet: false });
+      Object.assign(g, { gardenSeeds: 1, gardenPlots: [], bossEvent: null, runEncounters: [], runLoot: [], task: null }); g.rogueRun.choice = null;
+      assert.match(g.levelGuideObjective().text, /^SPACE TO PLANT$/); g.crouchGardenAction();
+      assert.equal(g.gardenPlots.length, 1, `garden ${world}: ${name} at ${x - from}`); assert.ok(Math.abs(g.gardenPlots[0].x - x) <= 6);
+    }
+  }
+  assert.ok(['rock', 'drop'].every(name => spots.filter(q => q === name).length > 5), `only looked at ${spots}`);
+});
+
 test('a Tend at a raised shrine calls the guardian although a plant grows right below it', () => {
   const { game: g } = setup(), P = g.P, e = g.bossEvent;
   g.gardenPlots = [plot({ x: 120, growth: .5, moisture: .2 })]; e.x = 120; e.y = g.surfaceY(120) - 40; e.courtX = 120; e.courtLeft = 40; e.courtRight = 200;

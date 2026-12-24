@@ -43,12 +43,12 @@ function follow(g, spot) {
   return 'out of time';
 }
 
-test('a gardener who follows nothing but the guide reaches every shrine of the twenty gardens', () => {
+test('a gardener who follows nothing but the guide reaches every shrine of the twenty gardens and comes home again', () => {
   const lost = [];
   for (let world = 1; world <= 20; world++) {
-    const g = garden(world, 1);
-    for (const site of g.stageLayout().guardianSites) {
-      const t = follow(g, site); // from the entrance to the first shrine, and on to the next ones
+    const g = garden(world, 1), home = { id: world + ':home', x: g.P.x, y: g.P.y };
+    for (const site of [...g.stageLayout().guardianSites, home]) {
+      const t = follow(g, site); // from the entrance to the first shrine, on to the next ones, and back
       if (typeof t !== 'number') lost.push(`${site.id}: ${t}`);
     }
   }

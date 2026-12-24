@@ -148,8 +148,8 @@ function mapGuideLedge(f,p){
   var path=f.path,best=null;
   if(p.x>path[path.length-1].x+28||p.x+p.w<path[0].x-28)return;
   for(var i=guideSpot(f,p.x-28),last=guideSpot(f,p.x+p.w+28);i<=last;i++){
-    var q=path[i],x=Math.max(p.x+2,Math.min(p.x+p.w-2,q.x)),d=Math.abs(x-q.x);
-    if(q.y-p.y>GUIDE_RISE||p.y>q.y+6||best&&d>=best.d||p.solid&&!d&&p.y<q.y||!guideHop(q,x,p.y))continue;
+    var q=path[i],x=Math.max(p.x+2,Math.min(p.x+p.w-2,q.x)),d=Math.abs(x-q.x),own=path[guideSpot(f,x)];
+    if(q.y-p.y>GUIDE_RISE||p.y>q.y+6||best&&d>=best.d||p.solid&&!d&&p.y<q.y||p.y>q.y&&own.y<p.y&&Math.abs(own.x-x)<=2||!guideHop(q,x,p.y))continue; // Nobody drops through the floor they stand on.
     best={q:q,x:x,d:d};
   }
   if(best)addGuideWay(best.q,best.x,p.y);
@@ -162,12 +162,13 @@ function mapGuideEnds(f){
   });
   [-1,1].forEach(function(side){
     var q=f.path[side<0?0:f.path.length-1],seen=[];
-    for(var d=8;d<=28;d+=4){
+    // Right beside the edge comes last: it only adds a gap too narrow for the wider steps.
+    [8,12,16,20,24,28,4].forEach(function(d){
       var x=q.x+side*d,y=bodyFloorY(x,q.y-GUIDE_RISE),ledge=null;
-      if(y>q.y-6){y=bodyFloorY(x,q.y);ledge=window.MaxStageLayout.landing(guideMap.layout,x,q.y+1,x,y);if(ledge&&(x<ledge.x+2||x>ledge.x+ledge.w-2))continue;if(ledge)y=ledge.y;}
-      if(seen.indexOf(y)>=0||!guideHop(q,x,y))continue;
+      if(y>q.y-6){y=bodyFloorY(x,q.y);ledge=window.MaxStageLayout.landing(guideMap.layout,x,q.y+1,x,y);if(ledge&&(x<ledge.x+2||x>ledge.x+ledge.w-2))return;if(ledge)y=ledge.y;}
+      if(seen.indexOf(y)>=0||!guideHop(q,x,y))return;
       seen.push(y);addGuideWay(q,x,y);
-    }
+    });
   });
 }
 function growGuideMap(){
