@@ -101,7 +101,7 @@ function gardenObjective(){
   var shrine=bossEvent&&bossEvent.status==='ready',last=shrine&&gardenWave>=FINAL_WAVE;
   if(gardenRaidActive){
     var raid=floatKrek.filter(function(k){return k.raid&&k.hp>0;}).sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});
-    var nests=raid.filter(sleeps),up=raid.filter(function(k){return !sleeps(k);}),loose=raid.filter(function(k){return k.diver&&k.diveCool>9;});
+    var nests=raid.filter(sleeps),up=raid.filter(function(k){return !sleeps(k);}),loose=raid.filter(function(k){return k.diver&&!k.divePhase&&k.diveCool>9;});
     // Sleepers come first until one that woke is at a plant.
     if(nests.length&&!up.some(function(k){var p=nearestGardenPlot(k.x);return p&&Math.hypot(p.x-k.x,surfaceY(p.x)-10-k.y)<30;})){
       var wake=Math.ceil(Math.min.apply(null,nests.map(function(k){return k.roost;})));

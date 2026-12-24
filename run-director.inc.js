@@ -967,6 +967,7 @@ function updateHazardContact(){
       hazardHits[key]=true;
       var member=coop&&coop.members[coop.me],fresh=spendCrownRingContact(h,member);
       if(P.dodgeT>0){if(fresh)polgeAvoidedWarning(member,polgeHazardWarning(h));continue;}
+      P.struck=h.id;
       if(!h.headContactOwner)cairnStrike(member,cairnContact(h,{kind:h.cairnContactKind||'hazard',pointX:P.x,pointY:P.y-12,accepted:true}));
       if(P.brace>0||P.tun>0)continue;
       var resistance=ownClass().id==='runner'?rattusKnockbackFactor():1;if(ownClass().id==='runner')rattusCancelMotion(rattusMember(),'hazard');
@@ -1061,8 +1062,16 @@ function standoff(k,x,dx,dy){
 function cancelPestDive(k){
   if(k.divePhase===2){k.vx*=.2;k.vy=-12;} // Broken off in its fall it brakes, or it would sink into the floor.
   if(k.diveHazard){runHazards=runHazards.filter(function(h){return h.id!==k.diveHazard||h.tell<=0;});}
-  k.diveHazard=0;k.divePhase=0;k.diveT=0;k.warnedAttack=false;k.diveCool=k.diver?0:2.8; // One of the DIVERS has its one fall still ahead.
+  k.diveHazard=0;k.divePhase=0;k.diveT=0;k.warnedAttack=false;k.diveCool=k.diver?k.diveCool:2.8; // DIVERS fall once each: one that is broken off before has it still ahead.
 }
+// One dive for each of the DIVERS: whoever lands on nobody crashes, whoever hits a gardener goes on to the plant. Whether a
+// friend got away in time only their own device knows, so the bird lies there until it says so (struck), .4 s at most.
+function diverLands(k){
+  var under=runPlayers().filter(function(a){return !seedDown(a.member)&&!gardenerDodging(a.member,a.p)&&runHazardTouches({x:k.diveX,y:k.diveY,r:12},a.p.x,a.p.y);});
+  if(!under.length)diverCrashes(k);
+  else if(!under.some(function(a){return a.p===P;})){k.divePhase=3;k.diveT=.4;}
+}
+function diverCrashes(k){floatKrek.splice(floatKrek.indexOf(k),1);burstKrek(k);}
 function updatePestDive(k,dt){
   if(k.kind!==2||worldLevel()<2&&runElapsed<75&&!k.scout)return false;
   k.diveCool=Math.max(0,(k.diveCool||0)-dt);
@@ -1079,9 +1088,14 @@ function updatePestDive(k,dt){
     var step=Math.min(dt,k.diveT),wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*step*wet;k.y+=k.vy*step*wet;k.diveT=Math.max(0,k.diveT-dt);k.attackT=k.diveT;
     if(!k.diveT){
       k.divePhase=0;k.diveCool=k.diver?99:3.8;k.vx*=.2;k.vy=-12;k.bite=.65;
-      // One dive for each of the DIVERS: whoever lands on nobody crashes, whoever hits a gardener goes on to the plant.
-      if(k.diver&&!runPlayers().some(function(a){return !gardenerDodging(a.member,a.p)&&runHazardTouches({x:k.diveX,y:k.diveY,r:12},a.p.x,a.p.y);})){floatKrek.splice(floatKrek.indexOf(k),1);burstKrek(k);}
+      if(k.diver)diverLands(k);
     }
+    return true;
+  }
+  if(k.divePhase===3){
+    k.diveT-=dt;
+    if(runPlayers().some(function(a){return a.p.struck===k.diveHazard;}))k.divePhase=0;
+    else if(k.diveT<=0)diverCrashes(k);
     return true;
   }
   if(k.diveCool>0)return false;
@@ -1090,7 +1104,7 @@ function updatePestDive(k,dt){
     if(prey&&Math.abs(prey.x-k.x)>34){k.target=null;k.vx=Math.sign(prey.x-k.x)*150;k.vy=(prey.y-60-k.y)*3;k.x+=k.vx*dt;k.y+=k.vy*dt;return true;}
   }
   var target=null,near=125;
-  runPlayers().forEach(function(a){var d=Math.hypot(a.p.x-k.x,a.p.y-12-k.y);
+  runPlayers().forEach(function(a){var d=Math.hypot(a.p.x-k.x,a.p.y-12-k.y);if(k.diver&&seedDown(a.member))return;
     if(a.p.st!=='float'&&!(a.p===P&&climb&&climb.exit)&&d<near&&d>30){target=a.p;near=d;}
   });
   if(!target)return false;

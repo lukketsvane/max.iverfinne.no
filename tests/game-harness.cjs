@@ -69,7 +69,7 @@ const functionNames = [
   'classSkillCooldown', 'updateClassCombat', 'boxerDodge', 'fighterState', 'polgeClinch', 'polgeClinchWorld', 'polgeAvoidedWarning', 'polgeUtilityReady', 'polgePunch', 'polgeFlurryWorld', 'combatLineClear', 'classAttackCooldown', 'updateRunHazards', 'updateHazardContact', 'addRunHazard', 'polgeEnemyWarning', 'finishRatBite', 'updateRat', 'updateEnemyRole', 'updateStageBoss', 'dodgeSweep', 'useClassSecondary',
   'SLIGO_LIFE', 'sligoColony', 'sligoBody', 'sligoFeed', 'sligoHeight', 'sligoMass', 'spawnSligoMeat', 'updateSligoLife', 'requestSligoSwap',
   'chargeStart', 'chargeRelease', 'updateCharge', 'finalizeRogueRun', 'runResultInfo', 'setEffectsVolume',
-  'beginCoop', 'coopInput', 'coopState', 'coopCapture', 'coopPlain', 'coopDepart', 'coopAvatar', 'stopCoop',
+  'beginCoop', 'coopInput', 'coopDodgeContact', 'coopState', 'coopCapture', 'coopPlain', 'coopDepart', 'coopAvatar', 'stopCoop',
   'chooseRoguePerk', 'redrawRogueChoice', 'offerRogueChoice', 'renderRogueChoice', 'grantRogueLevel', 'coopOffer', 'coopRedraw',
   'readInput', 'crouchGardenAction', 'requestClimb', 'ensureCompanion', 'spawnLooseSeeds', 'coopRoster', 'coopJoin', 'drawResultScene', 'endRogueRun', 'winRogueRun', 'resetRogueRun', 'updateRunCompetition',
   'updatePlayer', 'doJump', 'requestDodge', 'throwBomb', 'updateBombs', 'makeKrek', 'updateKrek', 'waterAt',

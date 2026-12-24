@@ -1032,7 +1032,7 @@ function dodgeSweep(x0,y0,x1,y1){
     var k=floatKrek[i],along=length?clamp01(((k.x-x0)*dx+(k.y-(y0-12))*dy)/length):0;
     if((!k.dodgeHits||k.dodgeHits[actor]!==P.dodgeId)&&Math.hypot(k.x-(x0+dx*along),k.y-(y0-12+dy*along))<18){
       if(!k.dodgeHits)k.dodgeHits={};k.dodgeHits[actor]=P.dodgeId;
-      if(!(k.divePhase===1||isRat(k)&&k.windup>0||k.healing||!(k.startle>0)))continue;
+      if(k.diver&&k.divePhase>1||!(k.divePhase===1||isRat(k)&&k.windup>0||k.healing||!(k.startle>0)))continue;
       k.lastDodge=actor+':'+P.dodgeId;staggerKrek(k,.5*ownClass().stagger);k.vx=P.dodgeDir*65*ownClass().stagger;k.vy=-15;k.flash=.6;k.startle=4;
     }
   }
@@ -4749,7 +4749,7 @@ function updateKrek(dt){
     if(k.flee>0&&!k.boss&&!k.raid&&!k.eventId&&pestGone(k,k.leaving)){floatKrek.splice(i,1);continue;}
     if(k.leaving&&!(k.flee>0)){booms.push({x:k.x,y:k.y,t:0,poof:true,big:false});floatKrek.splice(i,1);continue;}
     if(k.flee>0&&!k.boss&&!isRat(k)){if(k.divePhase)cancelPestDive(k);k.windup=0;k.attackTarget=null;k.flee-=dt;var dir=k.x<(Number.isFinite(k.fleeFromX)?k.fleeFromX:P.x)?-1:1;if(k.flee>1)k.face=dir;k.vx+=(dir*(k.leaving?76:38)-k.vx)*dt*2;k.vy+=(-18-k.vy)*dt*1.5;var wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wet;k.y+=k.vy*dt*wet;continue;}
-    var lamp=!k.boss&&k.lampCooldown<=0&&runPlayers().find(function(a){return a.p.lampLit>.45&&Math.hypot(k.x-a.p.x,k.y-(a.p.y-12))<42;});
+    var lamp=!k.boss&&k.lampCooldown<=0&&k.divePhase!==3&&runPlayers().find(function(a){return a.p.lampLit>.45&&Math.hypot(k.x-a.p.x,k.y-(a.p.y-12))<42;});
     if(lamp){k.lampCooldown=7;staggerKrek(k,.85);k.fleeFromX=lamp.p.x;continue;}
     if(lastSeedEnemy(k,dt))continue;
     if(campaignEnemyContact(k,dt))continue;

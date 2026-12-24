@@ -7,7 +7,7 @@ Every garden has three waves. One is the mixed wave it always was, except that a
 | SWARM | Groups of about five small birds. They start at most 60 px above their plant, and each pecks a quarter as hard as another. | Run through them. A bird that is scared flies off for good and counts as beaten. |
 | THIEVES | Lines of about four with a stolen seed each, 36 px above the floor. They hurt nobody and are gone after 260 px. | Jump into them. A touch makes them drop the seed, and three from the leader of the last wave. |
 | SLEEPERS | Nests of four on the floors around the plant, asleep for twelve seconds. A small z rises above them. | Climb and hit them before they wake. Asleep they fall to any hit, and whoever stands in the middle of a nest reaches all four. |
-| DIVERS | Groups of about three sweep in 60 px up, just below the label on a phone held sideways, and fall where a gardener stands, one after the other. | Step aside. A diver that hits nobody crashes. One that hits goes on to the plant with .4 of a bite. One whose fall is broken off, by a lantern or a hit, comes back for it. |
+| DIVERS | Groups of about three sweep in 60 px up, just below the label on a phone held sideways, and fall where a gardener stands, one after the other. | Step aside. A diver that hits nobody crashes. One that hits goes on to the plant with .4 of a bite. One whose fall is broken off, by a lantern or a hit, comes back for it. A roll never stops the fall. |
 
 ## Which wave comes
 
@@ -33,4 +33,6 @@ Every garden has three waves. One is the mixed wave it always was, except that a
 
 ## Shared state
 
-Nothing new in the snapshot. A bird carries plain numbers: `swarm` and `diver` (the size of its bite), `hop` (the height a thief keeps), `roost` (seconds of sleep left) and `perch` (its seat). The group and its side follow from how many have come (`waveGroup`, `waveSide`).
+Whether a diver hit a friend is for that friend's own device to say: their place reaches the host too late. It sends the number of the last strike that touched it with its place (`struck`), and the bird lies on the floor until that number comes, .4 seconds at most (`divePhase` 3).
+
+Nothing else is new in the messages. A bird carries plain numbers: `swarm` and `diver` (the size of its bite), `hop` (the height a thief keeps), `roost` (seconds of sleep left) and `perch` (its seat). The group and its side follow from how many have come (`waveGroup`, `waveSide`).

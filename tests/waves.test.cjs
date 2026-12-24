@@ -459,6 +459,55 @@ test('divers end their wave alone where the gardener stands far from the plant',
   }); return !g.gardenRaidActive; }) > 0);
 });
 
+test("whether a diver hit a friend is for the friend's own device to say, however late the host hears of it", () => {
+  for (const how of ['steps aside', 'dodges', 'stands', 'says nothing']) for (const late of [.06, .24]) {
+    const { host, guest, sync, x, ids } = together('divers', 5, 2), m = host.coop.members[ids[1]], fx = x - 260, fy = host.surfaceY(fx), y = host.P.y, w = { h: { advance() {} }, g: host }, label = () => host.levelGuideObjective().text;
+    let k, landed = -1, told = false; const defended = host.gardenStats.defended || 0;
+    const end = run(w, 24, now => {
+      Object.assign(host.P, { x, y, vx: 0, vy: 0, st: 'free', grounded: true }); Object.assign(m.avatar, { x: fx, y: fy, vx: 0, vy: 0, st: 'free', grounded: true, world: 5 }); m.last = 1e12; host.gardenPlots[0].health = 1;
+      if (!k) { k = raid(host).find(q => q.divePhase === 1 && q.diveX === fx); if (!k) return; }
+      const h = host.runHazards.find(q => q.id === k.diveHazard); if (landed < 0 && h && h.tell <= 0) { landed = now; host.floatKrek = [k]; }
+      if (landed >= 0 && k.divePhase) assert.doesNotMatch(label(), /HIT/, 'not before the word is there');
+      // By then the friend's own screen shows it land, too; the host still sees them under it.
+      if (landed >= 0 && !told && now >= landed + late) { told = true; sync(); Object.assign(guest.P, { x: how === 'steps aside' ? fx + 18 : fx, y: fy, vx: 0, vy: 0, st: 'free', grounded: true, dodgeT: how === 'dodges' ? .1 : 0, hurt: 0 }); guest.updateHazardContact(); assert.equal(guest.P.hurt > 0, how === 'stands' || how === 'says nothing'); if (how !== 'says nothing') host.coopInput(ids[1], { avatar: JSON.parse(JSON.stringify(guest.coopAvatar())), actions: [] }); }
+      return landed >= 0 && (!host.floatKrek.includes(k) || !k.divePhase);
+    });
+    assert.ok(end >= 0 && end - landed <= .5, `${how}: decided after ${end - landed}`); assert.equal(host.floatKrek.includes(k), how === 'stands', `${how}, ${late} s later`);
+    if (how !== 'stands') assert.equal(host.gardenStats.defended - defended >= 1, true, 'it counts as beaten'); else assert.equal(label(), 'HIT THE BIRD');
+  }
+});
+
+test('a diver that is hit or scared while it lies there does not fall a second time', () => {
+  const { host, x, ids } = together('divers', 5, 2), m = host.coop.members[ids[1]], fx = x - 260, fy = host.surfaceY(fx), y = host.P.y; let k;
+  run({ h: { advance() {} }, g: host }, 24, () => {
+    Object.assign(host.P, { x, y, vx: 0, vy: 0, st: 'free', grounded: true }); Object.assign(m.avatar, { x: fx, y: fy, vx: 0, vy: 0, st: 'free', grounded: true, world: 5 }); m.last = 1e12; host.gardenPlots[0].health = 1;
+    k ||= raid(host).find(q => q.divePhase === 1 && q.diveX === fx); return k && k.divePhase === 3;
+  });
+  assert.equal(k.divePhase, 3); host.damagePest(k, .01); assert.equal(k.divePhase, 0); assert.ok(k.diveCool > 9);
+});
+
+test("a friend's roll or lantern that reaches the host late does not send the bird on to the plant", () => {
+  for (const how of ['roll', 'roll under the falling bird', 'lantern']) {
+    const { host, x, ids } = together('divers', 5, 2), m = host.coop.members[ids[1]], fx = x - 260, fy = host.surfaceY(fx), y = host.P.y; let k, lies = 0;
+    run({ h: { advance() {} }, g: host }, 24, () => {
+      Object.assign(host.P, { x, y, vx: 0, vy: 0, st: 'free', grounded: true }); Object.assign(m.avatar, { x: fx + lies, y: fy, vx: 0, vy: 0, st: 'free', grounded: true, world: 5 }); m.last = 1e12; host.gardenPlots[0].health = 1;
+      k ||= raid(host).find(q => q.divePhase === 1 && q.diveX === fx); if (!k || !(k.divePhase === 3 || how.endsWith('bird') && k.divePhase === 2 && k.y > fy - 30)) return lies > 0 && !k.divePhase;
+      host.floatKrek = [k]; lies += 6; assert.ok(lies < 90, 'not for ever');
+      if (how === 'lantern') m.avatar.lampLit = 1; else { m.dodge ||= { world: 5, id: 7, dir: 1, origin: fx, x: fx, y: fy, progress: 0, expires: 1e12 }; host.coopDodgeContact(m, 0); }
+    });
+    assert.ok(k && lies, how); assert.ok(!host.floatKrek.includes(k), `${how}: it crashes`);
+  }
+});
+
+test('no diver falls on a gardener who is down', () => {
+  const { host, x, ids } = together('divers', 5, 2), m = host.coop.members[ids[1]], y = host.P.y; host.rogueRun.difficulty = 'hard'; m.vital = { hp: 0, max: 100 }; const dives = [];
+  run({ h: { advance() {} }, g: host }, 14, () => {
+    Object.assign(host.P, { x, y, vx: 0, vy: 0, st: 'free', grounded: true }); Object.assign(m.avatar, { x: x - 20, y, vx: 0, vy: 0, st: 'free', grounded: true, world: 5 }); m.last = 1e12; host.gardenPlots[0].health = 1; if (host.coop.members[ids[0]].vital) host.coop.members[ids[0]].vital.hp = 100;
+    for (const k of raid(host)) if (k.divePhase === 1 && !dives.includes(k)) { dives.push(k); assert.equal(k.diveX, x, 'at the one who stands'); }
+  });
+  assert.ok(dives.length > 2, `${dives.length} dives`);
+});
+
 test('the second group dives at the friend, whose dodge counts as well', () => {
   const { host, x, ids } = together('divers', 5, 2), m = host.coop.members[ids[1]], fx = x - 260, fy = host.surfaceY(fx), y = host.P.y, w = { h: { advance() {} }, g: host }, own = [], friends = [];
   const still = () => {
@@ -467,7 +516,7 @@ test('the second group dives at the friend, whose dodge counts as well', () => {
   };
   run(w, 20, () => { still(); return friends.length; }); assert.ok(own.length >= 3 && own.every(k => k.diveX === x), 'the first group dives at the host'); const [k] = friends; assert.ok(k);
   m.dodge = { world: 5, expires: 1e12 }; run(w, 3, () => { still(); return !k.divePhase; }); assert.ok(!host.floatKrek.includes(k), 'past the friend it crashes');
-  m.dodge = null; run(w, 4, () => { still(); return friends.length > 1 && !friends[1].divePhase; }); assert.ok(host.floatKrek.includes(friends[1]), 'the next one hits');
+  m.dodge = null; run(w, 4, () => { still(); if (friends[1]) m.avatar.struck = friends[1].diveHazard; return friends.length > 1 && !friends[1].divePhase; }); assert.ok(host.floatKrek.includes(friends[1]), 'the next one hits');
   // The third was on its way to the friend when the friend went down: it turns to the gardener who still stands.
   host.floatKrek = []; let k3; run(w, 20, () => { still(); k3 = raid(host).find(k => k.diver && !k.divePhase && !k.diveCool); return k3; }); host.rogueRun.difficulty = 'hard'; m.vital = { hp: 0, max: 100 }; host.P.x = x; k3.x = fx + 40;
   run(w, .2, () => { still(); }); assert.ok(k3.vx > 100, `toward the host, ${k3.vx}`);

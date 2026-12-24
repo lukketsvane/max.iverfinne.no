@@ -57,6 +57,21 @@ test('a strike aimed at somebody in the air is shown where it hits, one on a gal
   for (const q of painted(g, strike(g, 'root', x, 12, .05, low)).boxes.filter(b => AMBER.includes(b.ink) && b.w === 1 && Math.abs(b.x - x) > 3)) assert.equal(q.y, (q.x < x ? low : low - 7) - 2, 'and follows a step');
 });
 
+test('beside a wall or at the edge of a gallery the mark is as wide as elsewhere, at the height it strikes', () => {
+  const seen = { above: 0, below: 0 };
+  for (const stage of [2, 8, 12]) {
+    const { g } = garden(stage), ledges = g.stageLayout().platforms, spots = ledges.filter(q => q.w > 40).slice(0, 12).flatMap(q => [[q.x + 3, q.y], [q.x + q.w - 3, q.y]]);
+    for (let x = Math.min(...ledges.map(q => q.x)); x < Math.max(...ledges.map(q => q.x)); x += 6) spots.push([x, g.surfaceY(x)]);
+    for (const [x, y] of spots) {
+      const off = Array.from({ length: 24 }, (_, i) => g.floorUnder(x + i - 12, y - 10) - y).filter(d => Math.abs(d) > 20); if (!off.length || off.length > 20) continue;
+      const side = off[0] < 0 ? 'above' : 'below'; if (seen[side]++ > 30) continue;
+      const boxes = painted(g, strike(g, 'gust', x, 12, .1, y)).boxes.filter(q => AMBER.includes(q.ink) && q.h === 1 && q.w === 1);
+      assert.equal(new Set(boxes.map(q => q.x)).size, 24, `garden ${stage}, ${x}: whole`); assert.ok(boxes.every(q => Math.abs(q.y - y) < 24), `garden ${stage}, ${x}: at its height, ${side}`);
+    }
+  }
+  assert.ok(seen.above > 5 && seen.below > 5, JSON.stringify(seen));
+});
+
 test('drawing a strike throws no dice and leaves nothing for friends to receive', () => {
   const { h, g } = garden(6), x = Math.round(g.P.x) + 10; let rolls = 0; const dice = h.window.Math.random; h.window.Math.random = () => { rolls++; return dice(); };
   for (const type of ['root', 'spore', 'gust']) for (const tell of [.6, 0]) {
