@@ -18,7 +18,7 @@ function fixture(loaded = true) {
     P: { x: 80, y: 40 }, rogueRun: { seed: 7 }, gardenPlots: [], gardenSeeds: 3,
     camX: 10.4, camY: -2.6, IW: 130, IH: 282,
     rect: (...args) => rectangles.push(args), drawBossWord: (...args) => labels.push(args), drawArrow: (...args) => arrows.push(args),
-    drawGuideLabel: (...args) => labels.push(args.slice(0, 3)), disc() {}, coopSize: () => 1, liveBoss: () => null,
+    drawGuideLabel: (...args) => labels.push(args.slice(0, 3)), disc() {}, coopSize: () => 1, liveBoss: () => null, rewardGuideObjective: () => null,
   };
   vm.runInNewContext(readFileSync(path.join(__dirname, '../run-director.inc.js'), 'utf8'), g);
   Object.assign(g, { runLoot: [], runEncounters: [], floatKrek: [], stageWeather: null,

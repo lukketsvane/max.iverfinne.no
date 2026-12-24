@@ -73,6 +73,26 @@ test('the arrow leads to the ladder, not into the wall between the gardener and 
   assert.ok(near.y <= step.fy - g.camY - 24, 'above the gardener, who would hide it');
 });
 
+test('on a ladder with a landing halfway the arrow turns where the way gets off', () => {
+  let stops = 0;
+  for (const world of [2, 17, 18]) {
+    const g = garden(world, 1), L = g.stageLayout();
+    while (!g.guideMap.floors.length || g.guideMap.done < g.guideMap.floors.length) g.growGuideMap();
+    for (const q of L.ladders) for (const p of L.platforms.filter(p => !p.solid && p.y > q.top + 30 && p.y < q.bottom - 30 && q.x > p.x + 2 && q.x < p.x + p.w - 2)) for (const from of [q.top, q.bottom]) {
+      stand(g, q.x, from);
+      const step = (g.guideWay(q.x, p.y) || {}).first, on = Math.sign(p.y - from);
+      if (!step || !step.ladder || step.fx !== q.x || step.y !== p.y) continue;
+      const climb = y => { Object.assign(g.P, { x: q.x, y, st: 'ladder', grounded: false, platform: null }); g.tSec += 1; g.growGuideMap(); phone(g); };
+      climb(p.y - on * 20);
+      assert.equal(g.guideArrow({ id: 'summon', target: { x: q.x, y: p.y } }, 26).dir, on < 0 ? 'up' : 'down', `garden ${world}: on the way to the landing at ${p.y}`);
+      climb(p.y); climb(p.y + on * 20); stops++;
+      const next = g.guideWay(q.x, p.y).first;
+      assert.ok(!next || next.ladder && Math.sign(next.y - next.fy) === -on, `garden ${world}: past the landing at ${p.y} the arrow still says ${on < 0 ? 'up' : 'down'}`);
+    }
+  }
+  assert.ok(stops > 4, String(stops));
+});
+
 test('one arrow: on a landing within view, at an edge towards a step beyond it, none over a target in plain sight', () => {
   const g = garden(1, 2); g.growGuideMap(); phone(g);
   const ledge = g.stageLayout().platforms.find(p => !p.solid && Math.abs(p.x + p.w / 2 - g.P.x) < 50 && g.P.y - p.y > 20 && g.P.y - p.y < 70);

@@ -2943,11 +2943,13 @@ function rattusBoundMovement(before,motion,dt){
   var accepted={x:before.x,y:before.y};
   for(var n=0;n<32;n++){var mid=(lo+hi)/2,p=point(mid);if(within(p)&&legal(p)){lo=mid;accepted=p;}else hi=mid;}
   // A legal stone step can spend this segment's path on its real rise first.
-  if(grounded&&platformId&&platformId!==before.platform&&finalY<before.y){var rise=Math.min(limit,before.y-finalY),stepPoint={x:before.x,y:before.y-rise};if(legal(stepPoint)&&within(stepPoint)&&Math.hypot(stepPoint.x-before.x,stepPoint.y-before.y)>Math.hypot(accepted.x-before.x,accepted.y-before.y))accepted=stepPoint;}
+  if(grounded&&platformId&&finalY<before.y){var rise=Math.min(limit,before.y-finalY),stepPoint={x:before.x,y:before.y-rise};if(legal(stepPoint)&&within(stepPoint)&&Math.hypot(stepPoint.x-before.x,stepPoint.y-before.y)>Math.hypot(accepted.x-before.x,accepted.y-before.y))accepted=stepPoint;}
   if(!within(accepted)||!legal(accepted))accepted={x:before.x,y:before.y};
   P.x=accepted.x;P.y=accepted.y;
   var support=window.MaxStageLayout.at(layout,P.x,P.y,1e-7),floor=highTideMode()?rogueRun.survival.base+110:window.MaxLevels.floorAt(activeTerrainLayout(),P.x,P.y,surfaceY);
   P.grounded=!!support||Math.abs(P.y-floor)<1e-7;P.platform=support?support.id:null;
+  // Halfway up a stair the foot stays on the ledge it is climbing, so the next step goes on from there.
+  if(!P.grounded&&before.grounded&&grounded&&finalY<P.y&&layout.platforms.some(function(p){return p.id===platformId&&!p.solid;})){P.grounded=true;P.platform=platformId;}
   if(motion.overrideX&&P.vx)P.vx=(P.x-before.x)/dt;
   if(motion.overrideY)P.vy=P.grounded?0:(P.y-before.y)/dt;
 }

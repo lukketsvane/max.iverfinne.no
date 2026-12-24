@@ -116,7 +116,7 @@ function drawBossEvent(t){
   if(ready&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){
     var trial=runEncounters.some(function(e){return e.active&&!e.done;}),label=!readyPlant?(!turtle&&bossEvent.courtY-bossEvent.y>24?'PLANT BELOW':'PLANT'):trial?'TRIAL ACTIVE':liveBoss()||floatKrek.length>=MAX_ACTIVE_ENEMIES?'CLEAR PESTS':'TEND';
     var courtCue=!readyPlant&&nearCourt&&(Math.abs(bossEvent.courtX-bossEvent.x)>8||bossEvent.courtY-bossEvent.y>24);
-    if(!courtCue)drawGuideLabel(label,x,y-40);
+    if(!courtCue&&!rewardGuideObjective())drawGuideLabel(label,x,y-40);
     // The guide's arrow already leads to a court without a plant.
     if(readyPlant)drawArrow(x-2,y-29+Math.round(Math.sin(t*4)),'down',ink);
   }else if(!turtle&&bossEvent.status==='active'&&bossEvent.courtY-bossEvent.y>24&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){

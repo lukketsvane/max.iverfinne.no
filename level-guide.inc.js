@@ -174,7 +174,8 @@ function mapGuideEnds(f){
 function growGuideMap(){
   var m=guideMap,L=stageLayout(),end=performance.now()+2;
   if(m.layout!==L)m=guideMap={layout:L,floors:[],done:0,ledge:0,here:-1};
-  if(P.grounded)m.here=addGuideFloor(P.x,P.y);
+  // A ladder is got off at every landing it passes, so there the way goes on from the landing.
+  if(P.grounded||P.st==='ladder'&&window.MaxStageLayout.at(L,P.x,P.y,2))m.here=addGuideFloor(P.x,P.y);
   while(m.done<m.floors.length&&performance.now()<=end){
     var f=m.floors[m.done];
     if(m.ledge<L.platforms.length)mapGuideLedge(f,L.platforms[m.ledge++]);

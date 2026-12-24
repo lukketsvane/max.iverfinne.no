@@ -44,12 +44,13 @@ test('a painted floor that rises a few pixels carries every walking gardener onw
   for (const [stage, count] of Object.entries(steps)) assert.ok(count > 0, `garden ${stage} still has a floor that rises in small steps`);
 });
 
-// Painted stairs: two ledges whose ends meet, one 7–14 px higher than the other.
+// Painted stairs: two ledges whose ends meet, one 7–14 px higher than the other. Painted treads often overlap a little, narrow ones a lot.
 function stairs({ L, S, g }) {
   const found = [], ps = L.platforms.filter(p => !p.solid);
   for (const low of ps) for (const high of ps) for (const dir of [1, -1]) {
     const rise = low.y - high.y, gap = dir > 0 ? high.x - (low.x + low.w) : low.x - (high.x + high.w), edge = dir > 0 ? low.x + low.w : low.x;
-    if (rise >= 7 && rise <= 14 && Math.abs(gap) <= 3 && !S.solid(L, edge - dir * 6, low.y, edge + dir * 6, high.y) && low.y < g.surfaceY(edge) - 4) found.push({ low, high, dir, edge });
+    const tread = Math.min(low.w, high.w) <= 24 && (dir > 0 ? high.x + high.w > edge + 4 && low.x < high.x - 4 : high.x < edge - 4 && low.x + low.w > high.x + high.w + 4);
+    if (rise >= 7 && rise <= 14 && gap <= 3 && (gap >= -4 || tread) && !S.solid(L, edge - dir * 6, low.y, edge + dir * 6, high.y) && low.y < g.surfaceY(edge) - 4) found.push({ low, high, dir, edge });
   }
   return found;
 }
@@ -72,6 +73,27 @@ test('painted stairs are walked up and down, without a fall', () => {
     }
   }
   assert.ok(count > 1000);
+});
+
+test("Rattus' charge along the floor follows every rise that carries a walking gardener", () => {
+  let count = 0;
+  for (const stage of [2, 3, 4, 7, 8, 9, 10, 12, 13, 15, 17, 18, 19]) {
+    const room = enter(stage, 'runner'), { h, g } = room, q = g.wrestlerState();
+    const rises = smallSteps(room).concat(room.L.ground && room.L.ground.steps ? stairs(room).map(s => ({ from: s.low, to: s.high, dir: s.dir, edge: s.edge })) : []);
+    for (const { from, to, dir, edge } of rises) {
+      const x = edge - dir * Math.min(10, from.w / 2), where = `garden ${stage}: ${from.id} to ${to.id}`;
+      Object.assign(g.P, { x, y: from.y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, coyote: .1, ladderId: null, platform: from.id, utilityCool: 0 });
+      Object.assign(q, { momentum: 100, utilityCool: 0, drivePhase: 0, driveRecoveryT: 0 });
+      g.floatKrek.length = g.gardenPlots.length = g.runHazards.length = 0;
+      const aim = { x: x + dir * 80, y: from.y - 12 }, tag = ++count;
+      assert.ok(g.rattusDrivingStartWorld(aim, tag), `${where}: the charge starts`); h.advance(600); assert.ok(g.rattusDrivingReleaseWorld(aim, tag), where);
+      const over = () => dir * (g.P.x - edge) >= Math.min(12, to.w / 2);
+      for (let t = 0; t < 1 && !over(); t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis: 0, top: 48 }); g.updateRattusCombat(dt); }
+      assert.ok(over() && g.P.y <= to.y + 1e-6, `${where} drops the charge through the floor`);
+      assert.ok(q.driveTravel <= 80 + 1e-6, where);
+    }
+  }
+  assert.ok(count > 100, `${count} rises`);
 });
 
 test('the rubble stairs of garden 2 carry a gardener who just holds the key to the top', () => {

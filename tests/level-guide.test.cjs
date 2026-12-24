@@ -266,6 +266,18 @@ test('every turtle shrine uses one real court pointer instead of a false downwar
   }
 });
 
+test("the shrine's word waits while a gift that hangs beside it is still to be picked", () => {
+  const h = turtleDrawing(), s = h.context, site = h.L.guardianSites[0];
+  s.gardenWave = 3; s.bossEvent = { ...s.bossEvent, siteId: site.id, x: site.x, y: site.y, status: 'ready' };
+  s.P = { ...s.P, x: site.x, y: site.y }; s.camX = site.x - 65; s.camY = site.y - 190;
+  s.gardenPlots = [plot({ x: s.bossEvent.courtX, growth: .2 })];
+  h.draw(); assert.deepEqual(h.labels.map(q => q[0]), ['TEND']);
+  s.ctx = { fillRect() {} }; // the three pips under a gift
+  s.runLoot = [{ id: 1, type: 'dew', x: site.x, y: site.y - 38, owner: '', choiceGroup: '4:3', choiceWorld: 4, choiceWave: 3 }];
+  h.draw(); assert.equal(h.labels.length, 0, 'the gift hangs where the word stands');
+  s.runLoot = []; h.draw(); assert.deepEqual(h.labels.map(q => q[0]), ['TEND'], 'the word returns with the choice');
+});
+
 test('new court cues stay scoped to the actual turtle source and leave other gardens and relic modes unchanged', () => {
   const h = turtleDrawing(), s = h.context;
   const realLayout = s.stageLayout;
