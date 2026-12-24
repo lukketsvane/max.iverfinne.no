@@ -640,22 +640,28 @@ function updateStageWeather(dt){
     if(w.type==='drought'){p.moisture=Math.max(0,p.moisture-dt*.009);}
   });
 }
-function runTimeThreat(){return Math.pow(1+Math.max(0,runElapsed)*difficultyProfile().pressure/180,1.7);}
+// The enemies' clock. Every second in this garden counts in full, a second on the way here a third: with three waves a
+// garden takes two to three minutes, and the way up should grow harder by the garden, not by how long the first ones took.
+function pressureClock(){
+  var all=Math.max(0,runElapsed),here=worldLevel()<2?all:Math.min(all,+rogueRun.worldElapsed||0);
+  return here+(all-here)/3;
+}
+function runTimeThreat(){return Math.pow(1+pressureClock()*difficultyProfile().pressure/180,1.7);}
 function runDurabilityScale(k){var d=difficultyProfile(),clock=1+.65*(runTimeThreat()-1);return d.durability*(k&&k.guardianStage?Math.sqrt(clock):clock);}
 function runDamageScale(){var d=difficultyProfile();if(highTideMode())return d.damage*(1+.08*rogueRun.survival.bosses);return d.damage*(1+(worldLevel()-1)*.14*.065)*(1+.45*(runTimeThreat()-1));}
 function runPlayerPower(){return 1+.2*Math.max(0,(rogueRun.level|0)-1);}
 function runRewardScale(){return Math.sqrt(1+.65*(runTimeThreat()-1));}
 function runReward(base){return Math.max(1,Math.round(base*runRewardScale()));}
-function runRaidLimit(){var d=difficultyProfile();return Math.min(MAX_ACTIVE_ENEMIES,Math.max(2,Math.round((5+Math.floor((worldLevel()-1)/5)+Math.max(0,coopSize()-1)+(gardenWave===FINAL_WAVE?1:0)+Math.floor(Math.max(0,runElapsed)/60))*d.density)));}
+function runRaidLimit(){var d=difficultyProfile();return Math.min(MAX_ACTIVE_ENEMIES,Math.max(2,Math.round((5+Math.floor((worldLevel()-1)/5)+Math.max(0,coopSize()-1)+(gardenWave===FINAL_WAVE?1:0)+Math.floor(pressureClock()/60))*d.density)));}
 function runRaidInterval(){
-  var beat=(.85-(gardenWave-1)*.045)/(Math.max(.2,difficultyProfile().pressure)*(1+Math.max(0,runElapsed)/180));
+  var beat=(.85-(gardenWave-1)*.045)/(Math.max(.2,difficultyProfile().pressure)*(1+pressureClock()/180));
   var pairComplete=(rogueRun.raidTotal-rogueRun.raidRemaining)%2===0;
   return pairComplete?Math.max(.45,beat+Math.min(1.5,beat*1.6)):Math.max(.12,beat*.8);
 }
-function runPatrolLimit(active){var d=difficultyProfile(),base=(active?2+Math.ceil(active/2):1+coopSize())+Math.floor(Math.max(0,runElapsed)/45)+Math.max(0,coopSize()-1);return Math.min(MAX_ACTIVE_ENEMIES,Math.max(1,Math.round(base*d.density)));}
-function runPatrolInterval(){var d=difficultyProfile();return Math.max(.18,7/(Math.max(.35,d.pressure)*Math.pow(1+Math.max(0,runElapsed)/120,1.4)));}
+function runPatrolLimit(active){var d=difficultyProfile(),base=(active?2+Math.ceil(active/2):1+coopSize())+Math.floor(pressureClock()/45)+Math.max(0,coopSize()-1);return Math.min(MAX_ACTIVE_ENEMIES,Math.max(1,Math.round(base*d.density)));}
+function runPatrolInterval(){var d=difficultyProfile();return Math.max(.18,7/(Math.max(.35,d.pressure)*Math.pow(1+pressureClock()/120,1.4)));}
 function raidBudget(active){
-  var base=5+gardenWave*2+Math.floor((worldLevel()-1)/3)+Math.min(3,Math.floor(active/3))+Math.floor(Math.max(0,runElapsed)/45);
+  var base=5+gardenWave*2+Math.floor((worldLevel()-1)/3)+Math.min(3,Math.floor(active/3))+Math.floor(pressureClock()/45);
   return Math.min(36,Math.max(3,Math.ceil(base*(1+Math.max(0,coopSize()-1)*.42)*difficultyProfile().budget)));
 }
 function enemyKind(){
@@ -669,6 +675,8 @@ function guardianHeld(k){return guardianActs(k)&&k.exposed<=0&&k.hp<=guardianNot
 function enemyHpAfter(k,damage){
   if(k.bossId==='hollow-crown')return hollowCrownDamage(k,damage);
   var notch=guardianNotch(k),hp=k.hp-damage;
+  // An ordinary pest does not hang on by a thread, or Max would need a second bomb for each from the first minute.
+  if(!k.boss&&hp<.2)return 0;
   if(!guardianActs(k)||hp>notch)return hp;
   if(k.exposed<=0)return Math.min(k.hp,notch+k.maxHp*.02);
   k.exposed=0;k.cool=Math.min(k.cool,.8);return notch;
@@ -689,7 +697,7 @@ function damagePest(k,amount,x,build,context){
   var beforeHp=k.hp;k.hp=enemyHpAfter(k,damage);if(frontal)k.guard=.35;else k.flash=1;if(context&&k.hp<beforeHp)context.useful=true;
   if(k.bossId==='moon-moth'&&k.healing&&k.windup>0){k.healing=false;if(k.guardianStage&&!k.tideBoss)openGuardian(k,3.4);else{k.windup=0;k.exposed=k.guardianStage?2.2:1.4;k.cool=k.exposed+.8;}}
   if(build&&build.emberStacks>=3){k.burn=1.6;k.burnRate=.35;mycelSetBurnCause(k,context);}
-  if(!(build&&build.cairnExactStagger)&&!(context&&context.skipHitStagger)&&!k.boss&&!frontal&&(k.divePhase===1||isRat(k)&&k.windup>0||k.healing||!(k.hitStaggerCooldown>0))){staggerKrek(k,.42);k.hitStaggerCooldown=Math.min(3,Math.max(0,runElapsed)/180);}
+  if(!(build&&build.cairnExactStagger)&&!(context&&context.skipHitStagger)&&!k.boss&&!frontal&&(k.divePhase===1||isRat(k)&&k.windup>0||k.healing||!(k.hitStaggerCooldown>0))){staggerKrek(k,.42);k.hitStaggerCooldown=Math.min(3,pressureClock()/180);}
   if(k.hp<=0){var i=floatKrek.indexOf(k);if(i>=0)floatKrek.splice(i,1);burstKrek(k,context,build);return true;}
   return false;
 }

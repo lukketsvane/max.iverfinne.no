@@ -4588,7 +4588,7 @@ function difficultyProfile(){
 function difficultyScale(){return difficultyProfile().pressure;}
 function openingRaidT(){return rogueRun.difficulty==='easy'?28:9;}
 function raidPressure(){
-  return (Math.max(0,runElapsed)/150+(worldLevel()-1)*.14)*difficultyScale();
+  return (pressureClock()/150+(worldLevel()-1)*.14)*difficultyScale();
 }
 function updateGardenFun(dt){
   if(nightRelayMode()){updateNightRelay(dt);return;}
@@ -4684,7 +4684,7 @@ function makeKrek(side,elite,kind){
   if(kind===RAT_KIND){var rat=makeRat(side,elite);if(masterMapMode())safeEnemyPosition(rat,rat.x,rat.y);return rat;}
   var targets=gardenPlots.filter(function(p){return !p.dead;}),center=targets.length?targets[(Math.random()*targets.length)|0].x:P.x;
   var x=center+side*(100+Math.random()*45),y=surfaceY(x)-28-Math.random()*22;
-  var w=worldLevel(),pressure=raidPressure(),hp=1+(w>=4?1:0)+(w>=9?1:0)+(w>=14?1:0)+(kind===1||kind===5?1:0)+(kind===11?2:(kind===9||kind===10?1:0))+(elite?2:0);
+  var w=worldLevel(),pressure=raidPressure(),hp=1+Math.min(3,(w-1)/5)+(kind===1||kind===5?1:0)+(kind===11?2:(kind===9||kind===10?1:0))+(elite?2:0);
   return safeEnemyPosition({x:x,y:y,vx:-side*(7+Math.random()*6),vy:0,face:-side,ph:Math.random()*6.28,target:null,bite:.3,windup:0,attackTarget:null,think:0,flee:0,lampCooldown:0,hp:hp,maxHp:hp,flash:0,kind:kind,elite:!!elite,queen:false,raid:false,pressure:pressure},x,y);
 }
 function staggerKrek(k,time){if(k.boss)return;if(isRat(k)){cancelRatAttack(k);ratState(k,'hurt');}if(k.divePhase)cancelPestDive(k);k.flee=Math.max(k.flee||0,time);k.fleeFromX=P.x;k.target=null;k.windup=0;k.attackTarget=null;k.healing=false;k.draining=false;k.chargeT=0;k.bite=.35;}
@@ -4739,10 +4739,11 @@ function updateKrek(dt){
   var ambientAllowed=!lastSeedMode()&&!gardenRaidActive&&!rogueRun.firefly&&gardenRaidT>3&&gardenWave<FINAL_WAVE&&rogueRun.clearedWorld!==worldLevel();
   if(ambientAllowed)krekSpawnT-=dt;
   if(ambientAllowed&&(active||runElapsed>=22)&&krekSpawnT<=0&&floatKrek.length<runPatrolLimit(active)){
-    var patrolIndex=rogueRun.patrolIndex||0,patrolKind=!active&&runElapsed<40?2:nextRunEnemyKind(),patrol=makeKrek(patrolIndex%2?1:-1,runElapsed>=180&&patrolIndex%Math.max(1,4-Math.floor(runElapsed/300))===0,patrolKind);
+    var patrolIndex=rogueRun.patrolIndex||0,patrolKind=!active&&runElapsed<40?2:nextRunEnemyKind(),patrol=makeKrek(patrolIndex%2?1:-1,pressureClock()>=180&&patrolIndex%Math.max(1,4-Math.floor(pressureClock()/300))===0,patrolKind);
     patrol.patrol=true;patrol.scout=!active;floatKrek.push(patrol);rogueRun.patrolIndex=patrolIndex+1;krekSpawnT=runPatrolInterval();
   }
-  if(!active&&floatKrek.length===0)krekSpawnT=Math.min(krekSpawnT,4);
+  // Nobody comes before there has been time to look around and sow.
+  if(!active&&floatKrek.length===0&&rogueRun.worldElapsed>12)krekSpawnT=Math.min(krekSpawnT,4);
   for(var i=floatKrek.length-1;i>=0;i--){
     var k=floatKrek[i],pressure=raidPressure();k.flash=Math.max(0,k.flash-dt*5);k.guard=Math.max(0,(k.guard||0)-dt);k.think-=dt;k.bite=Math.max(0,k.bite-dt);k.lampCooldown=Math.max(0,(k.lampCooldown||0)-dt);k.hitStaggerCooldown=Math.max(0,(k.hitStaggerCooldown||0)-dt);k.startle=Math.max(0,(k.startle||0)-dt);
     if(k.glue>0)k.glue-=dt;

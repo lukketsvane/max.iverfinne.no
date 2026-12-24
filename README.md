@@ -80,6 +80,8 @@ Only the first player starting an empty shared garden chooses it. Once a run exi
 
 Easy is intentionally forgiving. It has much lower enemy damage, durability, density and wave budget, slower pressure growth and a longer opening grace period.
 
+Enemies grow stronger with time on every difficulty. A second in the garden you are in counts in full, a second spent on the way there a third. So each garden is a step harder than the last, and lingering in one is what makes it untenable. Nobody attacks in the first twelve seconds after a climb into the next garden.
+
 Ordinary gardens on **Hard and Insane** also give each gardener 100 HP. Actual warned enemy contacts and hazards cause damage; dodge, Tun and Brace retain their protection. A hit grants .85 seconds of immunity. After four seconds without damage, a nearby healthy, watered plant restores 3 HP per second. A grounded teammate holding Tend for three seconds revives a downed gardener at 50 HP. Health persists through physical ascent and host handoff; all-down ends the run. Easy and Medium retain their plant-focused, no-player-HP rules. Own bombs remain knockback-only for players.
 
 ### Progression must be physical
@@ -181,12 +183,7 @@ The host introduces unseen roles first, avoids immediate repeats and favours rol
 
 Every garden also has an opening puzzle and a chance encounter. A completed encounter can reveal a different second one. Seed offerings, lantern pacts, hidden springs and warned cache-keeper challenges join the existing discoveries. Two different seeded garden events begin around 18–27 seconds and 58–85 seconds: seedfall, bloom, drizzle, dew showers or hidden caches, with drought reserved for later non-Easy gardens. Event progress and one-time gifts remain host-owned. See [secrets and special events](docs/design/secrets.md).
 
-Rats are deliberately a later threat and were softened after playtesting. Their introduction is difficulty-aware:
-
-- Easy: Garden 10 or roughly 9 minutes of elapsed run time.
-- Medium: Garden 8 or roughly 7 minutes.
-- Hard: Garden 7 or roughly 6 minutes.
-- Insane: Garden 6 or roughly 5 minutes.
+Rats are deliberately a later threat and were softened after playtesting. They arrive from Garden 12 on Easy, 10 on Medium, 9 on Hard and 8 on Insane.
 
 Black, albino and plague rat variants unlock later still.
 

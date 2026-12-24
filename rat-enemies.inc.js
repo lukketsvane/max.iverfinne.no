@@ -10,9 +10,9 @@ function ratStats(k){return Object.hasOwn(RAT_STATS,k.ratVariant)?RAT_STATS[k.ra
 function ratFloor(x,y){var water=waterAt(x),floor=bodyFloorY(x,y);return water?Math.min(floor,water.level):floor;}
 function makeRat(side,elite,variant){
   var choices=['common'];
-  if(worldLevel()>=11||runElapsed>=540)choices.push('black');
-  if(worldLevel()>=14||runElapsed>=660)choices.push('albino');
-  if(worldLevel()>=17||runElapsed>=780)choices.push('plague');
+  if(worldLevel()>=11||pressureClock()>=540)choices.push('black');
+  if(worldLevel()>=14||pressureClock()>=660)choices.push('albino');
+  if(worldLevel()>=17||pressureClock()>=780)choices.push('plague');
   var ph=Math.random()*6.28;
   variant=Object.hasOwn(RAT_STATS,variant)?variant:choices[Math.floor(ph/6.28*choices.length)];
   var plants=gardenPlots.filter(function(p){return !p.dead&&p.health>0;}),center=plants.length?plants[Math.floor(Math.random()*plants.length)].x:P.x;

@@ -28,7 +28,7 @@ const stateNames = [
 ];
 const functionNames = [
   'listenHaptics', 'setRumble', 'rumble',
-  'actorSkills', 'alternateSkill', 'classSkillFeedback', 'drawSkillPip', 'loadoutSkillSpec', 'loadoutSkillState', 'loadoutSkillAllowed', 'loadoutSkillWorld', 'useLoadoutSkill', 'updateOverstay', 'runTimeThreat', 'runDamageScale',
+  'actorSkills', 'alternateSkill', 'classSkillFeedback', 'drawSkillPip', 'loadoutSkillSpec', 'loadoutSkillState', 'loadoutSkillAllowed', 'loadoutSkillWorld', 'useLoadoutSkill', 'updateOverstay', 'runTimeThreat', 'runRaidLimit', 'runDamageScale',
   'enemyUnlocked', 'waveEnemyKind', 'nextRunEnemyKind', 'updateGardenFun', 'updateRunDirector', 'makeStageWeather', 'updateStageWeather', 'runPatrolLimit', 'openingRaidT',
   'secretEventFor', 'rollSecrets', 'updateSecrets', 'rollWonders', 'rollMeeting', 'updateWonders', 'updatePuzzle', 'updateMeeting', 'secretStarLive', 'grantWish', 'wonderLog',
   'baseSurfaceY', 'naturalPondNear', 'pondNear', 'pondInBucket', 'pondsInView', 'terrainY', 'nextPond', 'pondDeco', 'populatePond', 'updateSwans', 'spawnFlyers', 'updateFlyers',

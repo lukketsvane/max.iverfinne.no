@@ -130,7 +130,7 @@ test('the tracked Mycel idle fixture starts once at zero while its real world an
 test('ordinary empty scenes retain elapsed pressure and the old idle fixture reproduces ambient patrol contamination',()=>{
  for(const probe of [probeSource,probeSource.replace("if (kind === 'idle') runElapsed = 0;",'')]){
   const h=loadProbeGame(probe),g=h.game,api=h.window.__mycelCombat;
-  g.runElapsed=34;api.arrange(probe===probeSource?'empty':'idle');
+  g.runElapsed=g.rogueRun.worldElapsed=34;api.arrange(probe===probeSource?'empty':'idle');
   assert.equal(api.state.elapsed,34,'Only the new dedicated idle opening resets its scenario clock');
   for(let frame=0;frame<300;frame++)h.tick(16);
   assert.ok(api.state.elapsed>38);assert.ok(api.state.targets.length>0,'The real empty-garden patrol floor defeats a nominal 9999-second spawn timer');

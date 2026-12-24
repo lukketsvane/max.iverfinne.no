@@ -141,7 +141,9 @@ All six optional trial types expire after 75 s, set `failed`, award nothing and 
 
 The enemy clock stays superlinear and unbounded; the team answers it the way Risk of Rain does.
 
+- `pressureClock()` is the only clock the enemies' strength reads: every second in this garden in full, a second on the way there a third. Three waves make a garden take two to three minutes, so the campaign has to grow harder by the garden, not by how long the first ones took. Enemy roles still open by garden or `runElapsed`.
 - Every level adds a fifth of base damage to every hit the team lands (`runPlayerPower`), bombs, skills and burns alike.
+- An ordinary pest with less than .2 health left falls (`enemyHpAfter`), and basic health grows a little in every garden instead of doubling at gardens 4, 9 and 14.
 - Kill, raid and shrine XP scale with `runRewardScale()`, the square root of the clock's toughness factor, so levels keep coming while kills slow down. Harvest and seed-shed XP stay flat so the Cultivator snowball does not grow.
 - Every cleared garden and every milestone boss grants one guaranteed boon (`grantRogueLevel`), which waits behind any open choice. Milestone bosses also drop seven seeds.
 - Boon offers are seeded (`MaxBuilds.choices`). One slot continues an invested build: an unlocked capstone, a missing prerequisite toward one, or another owned rank. The other two slots use other paths when available. Max's free starter rover does not count as chosen investment. Class boons still weigh 1.6x in weighted draws, and offers span at least two paths whenever possible.
@@ -686,6 +688,8 @@ Waves, gifts and lights:
 - While waves remain, Tend at the shrine waters or sows first. The shrine stays
   hidden until the last wave is over; then the guide leads there.
 - `drawRunLoot()` draws gifts after the plants so none hangs behind a stalk.
+- Nobody comes in the first twelve seconds of a new garden, and a patrol is hurried
+  only after them.
 
 Guardians: a garden's own guardian fights three acts (`guardianActs`). Its health
 holds at each notch until a hit lands in a cyan opening; the bar dims meanwhile.

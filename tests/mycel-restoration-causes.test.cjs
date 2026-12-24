@@ -56,7 +56,7 @@ test('accepted Bloom Fever and direct pulses share one absolute plot debt and fi
 test('Cloud-caused deferred Ember keeps Fever suppressed after the Cloud retires', () => {
   const { h, g, inside, outside } = fresh(3);
   assert.equal(g.mycelCloudWorld({ x: g.P.x + 10, y: g.P.y - 12 }, 1), true);
-  combat(h, 1.001); combat(h, 1); victims(g, .5);
+  combat(h, 1.001); combat(h, 1); victims(g, .6);
   combat(h, 1);
   assert.equal(g.mycelState().clouds.length, 0, 'third pulse retires the base Cloud');
   assert.equal(g.floatKrek.length, 10); assert.ok(g.floatKrek.every(k => k.burn > 0 && k.mycelBurnKind === 'cloud'));
@@ -69,7 +69,7 @@ test('last-pulse Bloom Ember finds the same debt after state handoff without ren
   const { h, g, inside, outside } = fresh(3);
   assert.equal(g.mycelBloomWorld(1), true); combat(h, .001); combat(h, 2);
   inside.health = .2; // Genuine later damage does not erase the first two .04 debits.
-  victims(g, 1.15); combat(h, 2);
+  victims(g, 1.32); combat(h, 2);
   assert.equal(g.floatKrek.length, 10); assert.ok(g.floatKrek.every(k => k.burn > 0 && k.mycelBurnKind === 'bloom'));
   const before = g.mycelCaptureState(g.mycelState()); g.rogueRun.mycel = g.mycelRestoreState(before);
   g.updateKrek(.25);

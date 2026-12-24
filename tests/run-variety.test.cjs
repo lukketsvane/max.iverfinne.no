@@ -45,6 +45,12 @@ test('a blocked hit shows on the shield instead of flashing like a wound, and th
   g.damagePest(k, 1, k.x - k.face * 10); assert.equal(k.flash, 1); assert.equal(k.guard, 0);
 });
 
+test('an ordinary pest does not hang on by a thread: one bomb fells it all through the first garden', () => {
+  const { game: g } = fresh(), hit = (elapsed, level, kind) => { g.runElapsed = elapsed; g.rogueRun.level = level; const k = g.makeKrek(1, false, kind); g.floatKrek = [k]; g.damagePest(k, 1, k.x - 10); return k.hp; };
+  for (const [elapsed, level] of [[20, 1], [100, 4], [150, 5]]) assert.equal(hit(elapsed, level, 0), 0, `${elapsed} s, level ${level}`);
+  assert.ok(hit(20, 1, 1) > 1, 'a beetle still takes two');
+});
+
 test('a healing moth mends a pest once over at most, so a guarded pair cannot hold a wave for ever', () => {
   const { game: g } = fresh(), beetle = g.makeKrek(1, false, 5), moth = g.makeKrek(1, false, 6), y = g.P.y - 60;
   const pair = seconds => { for (let t = 0; t < seconds && g.floatKrek.includes(beetle); t += .05) { Object.assign(beetle, { x: g.P.x, y, vx: 0, vy: 0, bite: 9 }); g.updateKrek(.05); } };
@@ -193,6 +199,29 @@ test('patrols come between waves, wait for a chase of lights, then leave the gar
   assert.deepEqual(after(2, { firefly: { world: 1, wave: 2, home: 0, step: 0, count: 3, x: 900, y: -900, left: 9, limit: 9 } }), { patrols: false, roaming: false });
   assert.deepEqual(after(3), { patrols: false, roaming: true });
   assert.deepEqual(after(3, { clearedWorld: 1 }), { patrols: false, roaming: false });
+});
+
+test('the way up counts a third on the enemies\' clock, this garden counts in full, and camping stays dangerous', () => {
+  const { game: g } = fresh(), pace = (world, run, here) => { Object.assign(g.rogueRun, { world, worldElapsed: here }); g.runElapsed = run; return [g.runTimeThreat(), g.runRaidLimit(), g.runPatrolLimit(2)]; };
+  assert.deepEqual(pace(3, 600, 0), pace(1, 200, 200)); assert.deepEqual(pace(3, 690, 90), pace(1, 290, 290));
+  assert.ok(pace(4, 690, 0)[0] < pace(3, 690, 90)[0], 'climbing on is a relief');
+  assert.ok(pace(3, 1200, 600)[0] > 4 * pace(3, 600, 0)[0], 'staying is not');
+});
+
+test('ordinary pests toughen a little in every garden instead of doubling in one', () => {
+  const { game: g } = fresh(), hp = world => { g.rogueRun.world = world; return g.makeKrek(1, false, 0).hp; };
+  assert.equal(hp(1), 1); assert.equal(hp(20), 4);
+  for (let world = 2; world <= 20; world++) assert.ok(hp(world) >= hp(world - 1) && hp(world) - hp(world - 1) < .21, `garden ${world}`);
+});
+
+test('nobody comes before there has been time to look around and sow', () => {
+  const first = (world, sown) => {
+    const { game: g } = fresh(); g.gardenPlots = []; g.runElapsed = world > 1 ? 600 : 0;
+    if (world > 1) g.enterLevel(world, 'local', true); g.P.st = 'free'; let t = 0;
+    for (; t < 40 && !g.floatKrek.length; t += .1) { if (t > sown && !g.gardenPlots.length) g.gardenPlots = [plot({ id: 1, x: g.P.x, growth: .05 })]; g.runElapsed += .1; g.rogueRun.worldElapsed = t; g.updateKrek(.1); }
+    return t;
+  };
+  assert.ok(first(1, 1) > 6.9); assert.ok(first(6, 5) > 11.9); assert.ok(first(6, 99) < 18, 'but somebody comes for one who only waits');
 });
 
 test('a won garden gives a full stay before the next roaming guardian, even one that was already on its way', () => {
