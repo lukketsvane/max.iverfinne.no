@@ -91,22 +91,26 @@ function waveName(n,left){
   var s=WAVES[waveStyle(n)],name=(s&&(s.verb||left==null)?s.name:'WAVE')+' '+n+'/'+FINAL_WAVE;
   return left==null?name:s&&s.verb?s.verb+(left===1?' THE LAST':' '+left+' '+s.noun):name+' - '+left+' LEFT';
 }
-// In the quiet between two groups the arrow waits on the side the next one will come from.
+// In the quiet between two groups the arrow waits where the next one will come from.
 function waveNext(){
   var s=WAVES[waveStyle(gardenWave)];
-  return s&&s.verb&&rogueRun.raidRemaining?{x:P.x+waveSide(gardenWave,waveGroup(s,rogueRun.raidTotal-rogueRun.raidRemaining).n)*300,y:P.y}:null;
+  return s&&s.verb&&rogueRun.raidRemaining?{x:waveFrom(gardenWave,waveGroup(s,rogueRun.raidTotal-rogueRun.raidRemaining).n),y:P.y}:null;
 }
 function gardenObjective(){
   var plant=nearestGardenPlot(P.x),near=plant&&Math.abs(plant.x-P.x)<18,control=gardenControl();
   var shrine=bossEvent&&bossEvent.status==='ready',last=shrine&&gardenWave>=FINAL_WAVE;
   if(gardenRaidActive){
     var raid=floatKrek.filter(function(k){return k.raid&&k.hp>0;}).sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});
-    if(raid.length&&raid.every(sleeps)){
-      var wake=Math.ceil(Math.min.apply(null,raid.map(function(k){return k.roost;})));
+    var nests=raid.filter(sleeps),up=raid.filter(function(k){return !sleeps(k);}),loose=raid.filter(function(k){return k.diver&&k.diveCool>9;});
+    // Sleepers come first until one that woke is at a plant.
+    if(nests.length&&!up.some(function(k){var p=nearestGardenPlot(k.x);return p&&Math.hypot(p.x-k.x,surfaceY(p.x)-10-k.y)<30;})){
+      var wake=Math.ceil(Math.min.apply(null,nests.map(function(k){return k.roost;})));
       // One of each nest is enough to find the nearest.
-      return {id:'roost',text:wake>3&&wake%4<2?'HIT THEM ASLEEP':'THEY WAKE IN '+wake,ink:wake>3?'#a7c68c':'#ffae71',target:nearestLight(raid.filter(function(k){return !raid.some(function(q){return q.x<k.x&&Math.hypot(k.x-q.x,k.perch-q.perch)<13;});}))};
+      return {id:'roost',text:up.length?'HIT '+nests.length+' ASLEEP':wake>3&&wake%4<2?'HIT THEM ASLEEP':'THEY WAKE IN '+wake,ink:wake>3?'#a7c68c':'#ffae71',target:nearestLight(nests.filter(function(k){return !nests.some(function(q){return q.x<k.x&&Math.hypot(k.x-q.x,k.perch-q.perch)<13;});}))};
     }
-    return {id:'raid',text:waveName(gardenWave,rogueRun.raidRemaining+raid.length),ink:'#df9565',target:raid[0]||waveNext()};
+    // A diver that hit somebody does not fall again. It eats now.
+    if(loose.length)return {id:'raid',text:loose.length>1?'HIT '+loose.length+' BIRDS':'HIT THE BIRD',ink:'#ffae71',target:loose[0]};
+    return {id:'raid',text:waveName(gardenWave,rogueRun.raidRemaining+raid.length),ink:'#df9565',target:up[0]||waveNext()};
   }
   if(!plant&&!last)return gardenSeeds?plantObjective(control):seedObjective();
   var time=Math.ceil(gardenRaidT);

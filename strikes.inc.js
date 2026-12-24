@@ -15,9 +15,9 @@ function bakeThorns(){
     }
   });
 }
-// The floor under every column a strike reaches; far above any floor it lies in the air where it was aimed.
+// The floor under every column a strike reaches. Far above any floor, or in front of a wall, it lies in the air where it was aimed.
 function strikeFloor(h){
-  if(!h.floor){h.floor=[];for(var k=-h.r;k<h.r;k++){var y=floorUnder(h.x+k,h.y-10);h.floor.push(y-h.y>20?h.y:y);}}
+  if(!h.floor){h.floor=[];for(var k=-h.r;k<h.r;k++){var y=floorUnder(h.x+k,h.y-10);h.floor.push(Math.abs(y-h.y)>20?h.y:y);}}
   return h.floor;
 }
 function drawStrike(h,t){

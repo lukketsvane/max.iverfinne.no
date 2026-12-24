@@ -4668,7 +4668,7 @@ function makeKrek(side,elite,kind){
 function staggerKrek(k,time){if(k.boss)return;if(isRat(k)){cancelRatAttack(k);ratState(k,'hurt');}if(k.divePhase)cancelPestDive(k);k.flee=Math.max(k.flee||0,time);k.fleeFromX=P.x;k.target=null;k.windup=0;k.attackTarget=null;k.healing=false;k.draining=false;k.chargeT=0;k.bite=.35;}
 function biteGarden(k,p,pressure){
   if(blockWithFireflies(p))return;
-  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*(k.swarm||k.diver||1)*runDamageScale(),1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
+  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*runDamageScale(),1)*(k.swarm||k.diver||1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
   if(defense.multiplier<1)p.guard=.35;
   p.health=clamp01(p.health-dmg);p.moisture=Math.max(0,p.moisture-.045);p.growth=Math.max(0,p.growth-(k.kind===1?.025:.018));p.hit=1;p.pulse=.3;
   cairnReducedBite(defense,cairnContact(k,context),before,{health:p.health});
@@ -4814,6 +4814,14 @@ function drawBirdPest(k, sx, sy, t) {
   ctx.restore();
   return true;
 }
+// A small z rises from one bird of a nest after the other, so that brown birds are found among brown leaves.
+function drawSleep(k,sx,sy,t){
+  var beat=t/1.2,up=beat%1,x=sx+Math.floor(up*3)-1,y=sy-13-Math.floor(up*9);
+  if((Math.floor(beat)&3)!==(Math.round(k.x/12)&3))return; // They sit 12 px apart.
+  ['#1b1e1c','#e8e2c4'].forEach(function(ink,top){
+    ctx.fillStyle=ink;['1111','..1.','.1..','1111'].forEach(function(row,j){for(var i=0;i<4;i++)if(row[i]==='1')ctx.fillRect(x+i+1-top,y+j+1-top,1,1);});
+  });
+}
 function drawKrek(t){
   drawFallenPests();drawHeap();
   if(window.MaxNativeArt)window.MaxNativeArt.drawDefeated(ctx,t,camX,camY);
@@ -4844,6 +4852,7 @@ function drawKrek(t){
       ctx.fillStyle='#0e0d0e';ctx.fillRect(sx-2,sy+1,5,1);
     }
     }
+    if(sleeps(k)&&k.roost>1)drawSleep(k,sx,sy,t);
     if(k.target&&Math.abs(k.x-k.target.x)<9){ctx.fillStyle='#d7d0a3';ctx.fillRect(sx-1,sy+3,1,1);ctx.fillRect(sx+1,sy+3,1,1);}
     if(k.windup>0){var gap=6+Math.ceil(3*k.windup/k.tell);ctx.fillStyle=k.windup<.16?'#fff1bb':'#e4b15d';ctx.fillRect(sx-gap,sy-3,2,3);ctx.fillRect(sx+gap-1,sy-3,2,3);ctx.fillRect(sx,sy-gap-2,1,2);}
     if(k.elite){
@@ -5853,7 +5862,7 @@ function waveWarning(){
     roundLastSecond=left;
     chime([220+(3-left)*55],0,.026);
     for(var side=-1;side<=1;side+=2){
-      if(next==='roost'||next&&side!==waveSide(gardenWave+1,0))continue;
+      if(next==='roost'||next&&side!==(waveFrom(gardenWave+1,0)<P.x?-1:1))continue;
       var wx=P.x+side*IW*.36,wy=surfaceY(wx)-18;
       for(var spark=0;spark<7;spark++)parts.push({x:wx,y:wy+spark-3,vx:-side*(3+spark),vy:-5,l:.65,m:.65,c:'226,170,91'});
     }
@@ -5898,7 +5907,7 @@ function listenRun(){
   if(hurt)runCue('hurt',Math.abs(hurt.x-P.x));
   if(now.flee>b.flee)sfx('wings',Math.hypot(now.flown.x-P.x,now.flown.y-P.y));
   // The plant that started the countdown has had its farewell.
-  ['fall','lost','raid','clear','trial','done'].forEach(function(k){if(now[k]>b[k]&&(k!=='lost'||lastChance()<=0))runCue(k==='raid'&&waveStyle(gardenWave)||k);});
+  ['fall','lost','raid','clear','trial','done'].forEach(function(k){if(now[k]>b[k]&&(k!=='lost'||lastChance()<=0))runCue(k==='raid'&&!(bossEvent&&bossEvent.status==='active')&&waveStyle(gardenWave)||k);});
   if(now.level!==b.level){if(b.level)runCue('boon');if(now.level)runCue('level');}
   if(fuse)sfx('fuse',Math.hypot(fuse.x-P.x,fuse.y-P.y));
   if(now.circuit&&b.circuit){

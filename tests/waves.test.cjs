@@ -140,6 +140,20 @@ test('a bird of a swarm pecks a quarter as hard as another and never dives at a 
   const w = before('swarm', { stage: 3 }), { g, p } = w; run(w, 3, () => raid(g).length >= 3); const k = raid(g).find(q => !q.elite), other = g.makeKrek(1, false, 2), bite = q => { p.health = 1; g.biteGarden(q, p, 0); return 1 - p.health; };
   assert.ok(Math.abs(bite(k) / bite(other) - .25) < .01, `${bite(k)} of ${bite(other)}`); p.health = 1;
   g.gardenPlots[0].health = 1; run(w, 12, () => { p.health = 1; assert.ok(!g.floatKrek.some(q => q.divePhase), 'no dive'); });
+  // Late in a run one bite of another reaches the limit of a third. The small ones stay as small.
+  for (const [kind, share] of [['swarm', .25], ['divers', .4]]) {
+    const late = before(kind, { stage: 17, difficulty: 'hard' }), G = late.g, q = late.p; G.runElapsed = 5000; run(late, 4, () => raid(G).length); const small = raid(G)[0], big = G.makeKrek(1, false, 2);
+    const eat = k => { q.health = 1; G.biteGarden(k, q, 0); return 1 - q.health; }; assert.ok(eat(big) > .3, `${eat(big)} at the limit`); assert.ok(Math.abs(eat(small) / eat(big) - share) < .01, `${kind}: ${eat(small)} of ${eat(big)}`);
+  }
+});
+
+test('no swarm starts high above its plant, however steep the ground beside it', () => {
+  for (const stage of GARDENS.slice(0, 19)) {
+    const w = before('', { stage }), { g } = w; for (const site of g.stageLayout().guardianSites) for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+      g.gardenPlots = [plant(site.courtX)]; Object.assign(g.P, { x: site.courtX, y: g.surfaceY(site.courtX) });
+      const k = g.waveKrek(g.WAVES.swarm, { n: 0, i }, side, false), up = g.surfaceY(site.courtX) - k.y; assert.ok(up >= 25 && up <= 61, `garden ${stage}, plant at ${Math.round(site.courtX)}, side ${side}: ${Math.round(up)} px up`);
+    }
+  }
 });
 
 test('the label says what to do and the arrow waits where the next group will come from', () => {
@@ -150,6 +164,55 @@ test('the label says what to do and the arrow waits where the next group will co
   run(w, 5, () => raid(g).length > 0); assert.equal(Math.sign(raid(g)[0].x - x), side, 'the arrow told the truth');
   run(w, 2); raid(g).slice(1).forEach(k => { k.raid = false; }); g.rogueRun.raidRemaining = 0; assert.equal(text(), 'SCARE THE LAST');
   const plain = before('', { stage: 1, n: 2 }); plain.g.gardenRaidT = 8.2; assert.equal(plain.g.levelGuideObjective().text, 'WAVE 2/3 IN 9'); plain.g.gardenRaidT = 0; run(plain, .1); assert.equal(plain.g.levelGuideObjective().text, `WAVE 2/3 - ${plain.g.rogueRun.raidTotal} LEFT`);
+});
+
+test('arrow and sparks show the side a group really comes from, however far its gardener stands from the plant', () => {
+  for (const kind of ['swarm', 'thieves', 'divers']) for (const away of [-200, -130, 130, 200]) {
+    const w = before(kind, { stage: 5 }), { h, g, x } = w, wrong = [], known = new Set(); let told = 0, groups = 0, came = 0;
+    const stand = () => { Object.assign(g.P, { x: x + away, y: g.surfaceY(x + away), vx: 0, vy: 0, st: 'free', grounded: true }); g.gardenPlots[0].health = 1; };
+    stand(); g.gardenRaidT = 2.5; g.parts.length = 0; h.tick(1000 * DT); stand();
+    const sparks = new Set(g.parts.filter(q => q.c === AMBER).map(q => Math.sign(q.x - g.P.x))); assert.equal(sparks.size, 1, `${kind}: sparks on one side`); told = [...sparks][0]; g.gardenRaidT = 0;
+    run(w, 40, now => {
+      stand(); const fresh = raid(g).filter(k => !known.has(k)); fresh.forEach(k => known.add(k)); if (fresh.length) came = now;
+      if (fresh.length && told) { groups++; if (Math.sign(fresh[0].x - g.P.x) !== told) wrong.push(groups); told = 0; }
+      else if (raid(g).length && now - came > 1) g.floatKrek = [];
+      else if (!raid(g).length && g.rogueRun.raidRemaining) told = Math.sign(g.levelGuideObjective().target.x - g.P.x);
+      return !g.gardenRaidActive;
+    });
+    assert.ok(groups >= 2, `${kind}: ${groups} groups`); assert.deepEqual(wrong, [], `${kind} with the gardener ${away} px beside the plant`);
+  }
+});
+
+test('with friends the arrow of each points to where the next group will come from, at whichever plant', () => {
+  for (const kind of ['swarm', 'thieves', 'divers']) {
+    const { host, guest, sync, ids, x } = together(kind, 5, 2), far = x + 420, m = host.coop.members[ids[1]], known = new Set(), wrong = []; let told = null, groups = 0, came = 0;
+    host.gardenPlots.push(plant(far, { id: 2 }));
+    run({ h: { advance() {} }, g: host }, 60, now => {
+      Object.assign(host.P, { x, y: host.surfaceY(x), vx: 0, vy: 0, st: 'free', grounded: true }); Object.assign(m.avatar, { x: far, y: host.surfaceY(far), vx: 0, vy: 0, st: 'free', grounded: true, world: 5 }); m.last = 1e12; host.gardenPlots.forEach(p => { p.health = 1; });
+      const fresh = raid(host).filter(k => !known.has(k)); fresh.forEach(k => known.add(k)); if (fresh.length) came = now;
+      if (fresh.length && told) { groups++; [x, far].forEach((at, i) => { if (Math.sign(fresh[0].x - at) !== told[i]) wrong.push(`group ${groups} ${i ? 'friend' : 'host'}`); }); told = null; }
+      else if (raid(host).length && now - came > 1) host.floatKrek = [];
+      else if (!raid(host).length && host.rogueRun.raidRemaining && !told) { sync(); Object.assign(guest.P, { x: far, y: guest.surfaceY(far) }); told = [host, guest].map(g => Math.sign(g.levelGuideObjective().target.x - g.P.x)); }
+      return !host.gardenRaidActive;
+    });
+    assert.ok(groups >= 1, `${kind}: ${groups} groups`); assert.deepEqual(wrong, [], kind);
+  }
+});
+
+test('the helpers of a roaming guardian are not birds of the wave', () => {
+  const w = before('thieves', { stage: 5 }), { g } = w; run(w, 2, () => raid(g).length); const n = raid(g).length, text = g.levelGuideObjective().text;
+  const boss = g.makeStageBoss(3, true); Object.assign(boss, { overstay: true, guardianStage: -1, raid: false }); g.floatKrek.push(boss);
+  g.summonBossGuard(boss, 1, 0); assert.equal(g.floatKrek.length, n + 2); assert.equal(raid(g).length, n); assert.equal(g.levelGuideObjective().text, text, 'the label counts thieves only');
+  const own = g.makeStageBoss(5); g.summonBossGuard(own, 1, 0); assert.equal(raid(g).length, n + 1, "the shrine's guardian keeps its helpers");
+});
+
+test('a guardian called before the last wave sounds like a guardian, not like the wave that will not come', () => {
+  for (const kind of ['swarm', 'thieves', 'roost', 'divers']) {
+    const w = before(kind, { stage: 5, n: 3 }), { h, g } = w, tones = []; g.gardenWave = 1; g.gardenRaidT = 9;
+    h.window.AudioContext = fakeAudio(tones); h.key('keydown', 'ArrowLeft'); h.key('keyup', 'ArrowLeft'); h.tick(1000 * DT); tones.length = 0;
+    assert.ok(g.startGardenGuardian()); for (let i = 0; i < 20; i++) h.tick(1000 * DT);
+    assert.equal(g.gardenWave, 3); assert.ok(tones.includes(440), `${kind}: the horn`); assert.deepEqual([1047, 587, 392, 523].filter(q => tones.includes(q)), [], `${kind}: no other call`);
+  }
 });
 
 test('whoever takes over in the middle of a swarm goes on with it', () => {
@@ -280,7 +343,23 @@ test('while they sleep the label counts and the arrow leads over the floors to t
   const w = before('roost', { stage: 5 }), { g } = w, wave = g.gardenWave + 1; g.gardenRaidT = 8.2; assert.equal(g.levelGuideObjective().text, `SLEEPERS ${wave}/3 IN 9`); g.gardenRaidT = 0; run(w, .5);
   const seen = new Set(); let q; run(w, 11, () => { q = g.levelGuideObjective(); assert.ok(raid(g).includes(q.target) && q.id === 'roost'); seen.add(q.text); if (/IN [123]$/.test(q.text)) assert.equal(q.ink, '#ffae71'); });
   assert.ok(seen.has('HIT THEM ASLEEP') && seen.has('THEY WAKE IN 10') && seen.has('THEY WAKE IN 3') && seen.has('THEY WAKE IN 1'), [...seen].join()); run(w, 1.5);
-  q = g.levelGuideObjective(); assert.equal(q.id, 'raid'); assert.equal(q.text, `WAVE ${wave}/3 - ${raid(g).length} LEFT`);
+  q = g.levelGuideObjective(); assert.equal(q.id, 'roost'); assert.equal(q.text, `HIT ${raid(g).filter(k => k.roost > 0).length} ASLEEP`, 'the first is awake and on its way');
+  raid(g).forEach(k => { k.roost = 0; }); q = g.levelGuideObjective(); assert.equal(q.id, 'raid'); assert.equal(q.text, `WAVE ${wave}/3 - ${raid(g).length} LEFT`);
+});
+
+test('while a nest still sleeps the label keeps to it, until one that woke is at the plant', () => {
+  const w = before('roost', { stage: 5 }), { g, x, p } = w; run(w, .5); const all = raid(g), text = () => g.levelGuideObjective(); assert.ok(all.length >= 8);
+  const early = all.slice().sort((a, b) => a.roost - b.roost).slice(0, 2); early.forEach(k => { k.roost = 0; k.x = x - 90; k.y = g.surfaceY(x) - 60; });
+  let q = text(); assert.equal(q.text, `HIT ${all.length - 2} ASLEEP`); assert.equal(q.id, 'roost'); assert.ok(all.includes(q.target) && !early.includes(q.target), 'the arrow leads to one that sleeps');
+  early[0].x = x - 12; early[0].y = g.surfaceY(x) - 12; q = text(); assert.equal(q.text, `WAVE ${g.gardenWave}/3 - ${all.length} LEFT`); assert.equal(q.target, early[0], 'the one at the plant, however near the others sleep');
+});
+
+test('a small z rises from a nest, from one bird after the other, and stops when they wake', () => {
+  const w = before('roost', { stage: 5 }), { g } = w; run(w, .5); const all = raid(g), nest = all.filter(k => Math.hypot(k.x - all[0].x, k.perch - all[0].perch) < 26), seen = new Set(); assert.equal(nest.length, 4);
+  g.floatKrek = nest; g.camX = nest[0].x - 60; g.camY = nest[0].y - 60; const draw = g.ctx.fillRect, marks = [];
+  g.ctx.fillRect = (x, y, w, h) => { if (g.ctx.fillStyle === '#e8e2c4') marks.push([x + g.camX, y + g.camY]); };
+  for (let t = 0; t < 8; t += .1) { marks.length = 0; g.drawKrek(t); assert.ok(marks.length, `at ${t.toFixed(1)} s`); const xs = marks.map(m => m[0]), ys = marks.map(m => m[1]); assert.ok(Math.max(...xs) - Math.min(...xs) <= 4, 'one z at a time'); assert.ok(Math.max(...ys) < nest[0].y, 'above the bird'); seen.add(nest.reduce((a, b) => Math.abs(b.x - xs[0]) < Math.abs(a.x - xs[0]) ? b : a)); }
+  assert.equal(seen.size, 4); nest.forEach(k => { k.roost = 0; }); marks.length = 0; g.drawKrek(9); assert.equal(marks.length, 0); g.ctx.fillRect = draw;
 });
 
 test('friends see the same nests, and a new host lets the same birds sleep on', () => {
@@ -338,16 +417,37 @@ test('a step aside and the diver crashes; a hit sends it on to the plant with a 
   }
 });
 
+test('a diver that hit somebody is to be hit now, and the label says so to friends too', () => {
+  const { host, guest, sync, x } = together('divers', 5, 2), w = { h: { advance() {} }, g: host }, y = host.P.y, text = g => g.levelGuideObjective().text, through = () => raid(host).filter(k => k.diver && !k.divePhase && k.diveCool > 9);
+  const still = () => { Object.assign(host.P, { x, y, vx: 0, vy: 0, st: 'free', grounded: true }); host.gardenPlots[0].health = 1; };
+  run(w, 3, () => { still(); return raid(host).length > 1; }); assert.equal(text(host), `DODGE ${host.rogueRun.raidRemaining + raid(host).length} DIVERS`);
+  run(w, 12, () => { still(); return through().length; }); const [k] = through(); assert.ok(k); sync(); for (const g of [host, guest]) assert.equal(text(g), 'HIT THE BIRD'); assert.equal(host.levelGuideObjective().target, k);
+  run(w, 12, () => { still(); return through().length > 1; }); sync(); for (const g of [host, guest]) assert.equal(text(g), `HIT ${through().length} BIRDS`);
+  host.floatKrek = host.floatKrek.filter(q => !through().includes(q)); assert.equal(text(host), `DODGE ${host.rogueRun.raidRemaining + raid(host).length} DIVERS`);
+});
+
+test('a diver scared by the lantern comes back for its one fall instead of going to the plant', () => {
+  for (const stage of [3, 8, 14]) {
+    const w = before('divers', { stage }), { g, p } = w, P = g.P, ground = P.y; let k, scared = -1, again = -1;
+    run(w, 14, now => {
+      k ||= raid(g)[0]; Object.assign(P, { y: ground, vx: 0, vy: 0, st: 'free', grounded: true }); P.lampLit = 1; if (!k) return; g.floatKrek = [k];
+      if (scared < 0 && k.flee > 0) scared = now; if (scared >= 0 && k.divePhase === 2) again = now;
+      return again >= 0 && !k.divePhase;
+    });
+    assert.ok(scared > 0 && again > scared && again - scared < 5, `garden ${stage}: scared at ${scared.toFixed(1)}, falls at ${again.toFixed(1)}`); assert.equal(p.health, 1, `garden ${stage}: the plant is whole`);
+  }
+});
+
 test('a diver scared or hit in its fall brakes instead of sinking into the floor', () => {
   for (const how of ['lantern', 'hit']) {
     const w = before('divers', { stage: 8 }), { g } = w, P = g.P, ground = P.y; let k, broken = 0, low = -999;
     run(w, 8, () => {
       k ||= raid(g)[0]; Object.assign(P, { y: ground, vx: 0, vy: 0, st: 'free', grounded: true }); if (!k) return;
       if (k.divePhase === 2 && k.diveT < .2) { if (how === 'lantern') P.lampLit = 1; else { k.hp = k.maxHp = 50; g.damagePest(k, .1, P.x); } }
-      if (k.diveCool > 0 && !k.divePhase) { broken++; low = Math.max(low, k.y - g.surfaceY(k.x)); }
-      return broken > 60;
+      if (k.flee > 0) { broken++; low = Math.max(low, k.y - g.surfaceY(k.x)); }
+      return broken > 20;
     });
-    assert.ok(broken > 60, how); assert.ok(low < 0, `${how}: ${low.toFixed(1)} px below the floor`);
+    assert.ok(broken > 20, how); assert.ok(low < 0, `${how}: ${low.toFixed(1)} px below the floor`);
   }
 });
 

@@ -32,7 +32,7 @@ const stateNames = [
 const functionNames = [
   'listenHaptics', 'setRumble', 'rumble',
   'actorSkills', 'alternateSkill', 'classSkillFeedback', 'drawSkillPip', 'loadoutSkillSpec', 'loadoutSkillState', 'loadoutSkillAllowed', 'loadoutSkillWorld', 'useLoadoutSkill', 'updateOverstay', 'runTimeThreat', 'runRaidLimit', 'raidPressure', 'runRaidInterval', 'runPatrolInterval', 'raidBudget', 'pressureClock', 'makeRat', 'runDamageScale',
-  'enemyUnlocked', 'waveEnemyKind', 'WAVES', 'waveKrek', 'nextRunEnemyKind', 'waveStyle', 'updateGardenFun', 'updateRunDirector', 'makeStageWeather', 'updateStageWeather', 'runPatrolLimit', 'openingRaidT',
+  'enemyUnlocked', 'waveEnemyKind', 'WAVES', 'waveKrek', 'summonBossGuard', 'nextRunEnemyKind', 'waveStyle', 'updateGardenFun', 'updateRunDirector', 'makeStageWeather', 'updateStageWeather', 'runPatrolLimit', 'openingRaidT',
   'secretEventFor', 'rollSecrets', 'updateSecrets', 'rollWonders', 'rollMeeting', 'updateWonders', 'updatePuzzle', 'updateMeeting', 'secretStarLive', 'grantWish', 'wonderLog',
   'baseSurfaceY', 'naturalPondNear', 'pondNear', 'pondInBucket', 'pondsInView', 'terrainY', 'nextPond', 'pondDeco', 'populatePond', 'updateSwans', 'spawnFlyers', 'updateFlyers',
   'mycelState', 'mycelPeek', 'mycelCaptureState', 'mycelRestoreState', 'mycelRebaseClocks', 'mycelRefreshClocks', 'mycelCaptureShot', 'mycelRestoreShot', 'mycelCapturePestEvents', 'mycelRestorePestEvents',

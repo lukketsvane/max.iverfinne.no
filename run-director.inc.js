@@ -774,11 +774,18 @@ function waveGroup(s,index){
   var total=rogueRun.raidTotal,groups=Math.max(2,Math.min(4,Math.round(total/s.size))),n=Math.floor(index*groups/total),first=Math.ceil(n*total/groups);
   return {n:n,i:index-first,last:index===Math.ceil((n+1)*total/groups)-1};
 }
-// The groups go round the gardeners on their feet, and the plants nearest to them.
+// The groups go round the gardeners on their feet, in the same order on every device: divers to them, the others to the
+// plant nearest to them.
+function waveHome(s,n){
+  var up=runPlayers().filter(function(a){return !seedDown(a.member);}).sort(function(a,b){return a.member.slot-b.member.slot;}),a=(up[n%up.length]||{p:P}).p;
+  return s===WAVES.divers?a:nearestGardenPlot(a.x)||a;
+}
+// Where that group comes in, for the arrow and the sparks.
+function waveFrom(n,group){return waveHome(WAVES[waveStyle(n)],group).x+waveSide(n,group)*110;}
 function waveKrek(s,group,side,elite){
-  var up=runPlayers().filter(function(a){return !seedDown(a.member);}),a=(up[group.n%up.length]||{p:P}).p,home=nearestGardenPlot(a.x)||a,k=makeKrek(side,elite,s.kind);
-  if(s===WAVES.swarm){safeEnemyPosition(k,home.x+side*(100+group.i*9),Math.min(surfaceY(home.x),surfaceY(home.x+side*100))-30-group.i%3*7);k.swarm=.25;k.diveCool=99;if(home.id)k.target=home;}
-  else if(s===WAVES.divers){k.x=a.x+side*110;k.y=a.y-60;k.diver=.4;k.diveCool=0;}
+  var home=waveHome(s,group.n),k=makeKrek(side,elite,s.kind);
+  if(s===WAVES.swarm){var floor=surfaceY(home.x);safeEnemyPosition(k,home.x+side*(100+group.i*9),Math.max(floor-60,Math.min(floor,surfaceY(home.x+side*100))-30-group.i%3*7));k.swarm=.25;k.diveCool=99;if(home.id)k.target=home;}
+  else if(s===WAVES.divers){k.x=home.x+side*110;k.y=home.y-60;k.diver=.4;k.diveCool=0;}
   else{k.x=roomX(home.x+side*110);k.y=surfaceY(k.x)-36;k.stolen=elite?3:1;k.stoleAt=k.x;k.escape=-side;k.hop=36;} // A jump high, on their way with the seeds.
   return k;
 }
@@ -1054,7 +1061,7 @@ function standoff(k,x,dx,dy){
 function cancelPestDive(k){
   if(k.divePhase===2){k.vx*=.2;k.vy=-12;} // Broken off in its fall it brakes, or it would sink into the floor.
   if(k.diveHazard){runHazards=runHazards.filter(function(h){return h.id!==k.diveHazard||h.tell<=0;});}
-  k.diveHazard=0;k.divePhase=0;k.diveT=0;k.warnedAttack=false;k.diveCool=2.8;
+  k.diveHazard=0;k.divePhase=0;k.diveT=0;k.warnedAttack=false;k.diveCool=k.diver?0:2.8; // One of the DIVERS has its one fall still ahead.
 }
 function updatePestDive(k,dt){
   if(k.kind!==2||worldLevel()<2&&runElapsed<75&&!k.scout)return false;
@@ -1314,7 +1321,7 @@ function drawGuardianNodes(t){
 }
 function summonBossGuard(k,kind,index){
   if(floatKrek.length>=MAX_ACTIVE_ENEMIES)return;
-  var side=index%2?1:-1,add=makeKrek(side,false,kind);add.raid=true;add.guardianAdd=k.guardianStage||0;
+  var side=index%2?1:-1,add=makeKrek(side,false,kind);add.raid=!k.overstay;add.guardianAdd=k.guardianStage||0; // Those of a roaming guardian are no birds of the wave.
   safeEnemyPosition(add,k.x+side*76,k.y-10);floatKrek.push(add);
 }
 function guardianHazard(k,type,x,r,tell,power,y){
