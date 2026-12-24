@@ -72,6 +72,8 @@ test('no single hit takes more than a third of a plant, or of a gardener on Hard
   const bite = () => g.biteGarden(guard, plant, 1), strike = () => { g.runHazards = [{ id: 1, type: 'spore', x: plant.x, y: g.surfaceY(plant.x), r: 12, tell: 0, total: 1, life: .45, hit: false, power: .7, sx: plant.x, sy: 0, guardianStage: 15, guardianOwner: k.ph }]; g.updateRunHazards(1 / 60); };
   for (const status of ['active', 'ready']) { g.bossEvent.status = status;
     for (const [name, act] of Object.entries({ bite, strike })) { const lost = hurt(act); assert.ok(lost > .3 && lost <= 1 / 3 + 1e-9, `${status}, ${name}: ${lost}`); } }
+  // Lingering must become untenable: after five minutes in a garden the shelter fades, after fifteen it is gone.
+  for (const [seconds, most] of [[300, 1 / 3], [600, 2 / 3], [900, 1]]) { g.rogueRun.worldElapsed = seconds; const lost = hurt(bite); assert.ok(lost > most - .04 && lost <= most + 1e-9, `after ${seconds} s: ${lost}`); }
   const hard = fight(3, 'hard').g, left = []; hard.runElapsed = 2600;
   for (let i = 0; i < 3; i++) { hard.seedVital().shield = 0; hard.damageGardener(null, 24 * hard.runDamageScale()); left.push(Math.round(hard.seedVital().hp)); }
   assert.deepEqual(left, [67, 33, 0], 'a gardener on Hard falls at the third hit too');

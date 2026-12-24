@@ -698,7 +698,8 @@ function enemyHpAfter(k,damage){
   k.exposed=0;k.cool=Math.min(k.cool,.8);return notch;
 }
 // However strong they have grown, one hit takes at most a third of a plant or a gardener: there is always time to answer.
-function cappedHit(damage,full){return relicRunMode()?damage:Math.min(damage,full/3);}
+// Not for those who linger: after five minutes in a garden the shelter fades, after fifteen it is gone.
+function cappedHit(damage,full){return relicRunMode()?damage:Math.min(damage,full/3*Math.max(1,(+rogueRun.worldElapsed||0)/300));}
 function damagePest(k,amount,x,build,context){
   if(coopGuest()||!k||k.hp<=0)return false;
   var frontal=k.kind===5&&!(k.flee>0)&&(x-k.x)*k.face>=-1;

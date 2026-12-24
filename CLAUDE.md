@@ -707,7 +707,8 @@ plant. Roaming guardians, the Crown and High Tide are exempt.
 
 One hit takes at most a third of a plant's or gardener's health in the twenty gardens
 (`cappedHit`), or a single bite would fell a full plant from about garden 13 on Medium.
-Only the Crown's own blows on a plant take more. The relic modes keep their own hits.
+After five minutes in a garden the limit rises and after fifteen it is gone, or camping
+would hold for an hour. The Crown's own blows on a plant and the relic modes ignore it.
 
 Distant pests hover where a floor lies at most 28 px below them (`standoff`), within
 reach of Max's bombs. A moth mends a pest once over at most (`mended`), so every wave
