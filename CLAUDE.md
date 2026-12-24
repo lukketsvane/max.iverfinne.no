@@ -687,7 +687,9 @@ Waves, gifts and lights:
   afresh at the victory, so a won garden leaves one full interval for the climb.
 - While waves remain, Tend at the shrine waters or sows first. The shrine stays
   hidden until the last wave is over; then the guide leads there.
-- `drawRunLoot()` draws gifts after the plants so none hangs behind a stalk.
+- `drawRunLoot()` draws gifts after the plants so none hangs behind a stalk. Your own
+  gift more than 60 px up sheds small pieces down to the ground (`giftFall`); the three
+  gifts of a wave and those of teammates do not.
 - Once in a garden the fall of the last plant is not the end (`gardenFell`): it leaves a
   seed, the pests flee, roaming guardians leave, the broken-off wave starts over and the
   garden's clock starts afresh, so `lastChance()` counts `QUIET` seconds down to sow

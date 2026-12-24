@@ -92,3 +92,20 @@ test('the gifts of a wave hang in front of the plant, in the twenty gardens as i
     assert.ok(gift > plant, saved.__masterMap ? 'flat room' : 'real garden');
   }
 });
+
+test('a gift that hangs high in the garden sheds a little of itself down to the ground, so that whoever passes below looks up', () => {
+  const { game: g } = loadGame({ __pictures: true, __scenes: true, __randomSeed: 3 });
+  for (const world of [1, 3, 7, 13, 16]) {
+    g.resetRogueRun('gift'); if (world > 1) g.enterLevel(world, 'local', true); else g.initRunStage();
+    const high = g.runLoot.filter(q => g.surfaceY(q.x) - q.y > 60); assert.ok(high.length, `garden ${world} hangs a gift up high`);
+    for (const q of high) for (const t of [0, 7.3]) {
+      const fall = g.giftFall(q, t), ys = fall.map(d => d.y);
+      assert.ok(Math.min(...ys) < q.y + 40 && Math.max(...ys) > g.surfaceY(q.x) - 40 && Math.max(...ys) <= g.surfaceY(q.x), `garden ${world} from the gift to the ground`);
+      assert.ok(fall.every(d => Math.abs(d.x - q.x) < 8 && Number.isInteger(d.x) && Number.isInteger(d.y)));
+    }
+  }
+  const q = g.runLoot.find(q => g.surfaceY(q.x) - q.y > 60);
+  assert.equal(g.giftFall({ ...q, y: g.surfaceY(q.x) - 40 }, 1).length, 0, 'a gift you can see needs none');
+  assert.equal(g.giftFall({ ...q, choiceGroup: '16:1' }, 1).length, 0, 'nor do the three gifts of a wave');
+  g.coop = { me: 'a', host: true }; assert.equal(g.giftFall({ ...q, owner: 'b' }, 1).length, 0, 'a friend sees their own'); assert.ok(g.giftFall({ ...q, owner: 'a' }, 1).length); g.coop = null;
+});

@@ -1493,11 +1493,31 @@ function drawRunExploration(t){
     ctx.globalAlpha=1;
   }
 }
+// A gift that hangs high sheds a little of itself down to the ground, so that whoever passes below looks up.
+function giftFall(q,t){
+  var fall=[],high=surfaceY(q.x)-q.y,feather=q.type==='feathers';
+  if(high<60||q.choiceGroup||q.owner&&coop&&q.owner!==coop.me)return fall;
+  for(var i=0;i*30<high;i++){
+    var sway=t*1.8+i*2.4;
+    fall.push({x:Math.round(q.x+(feather?Math.sin(sway)*7:i*2%5-2)),y:Math.floor(q.y+(t*(feather?13:30)+i*30)%high),side:Math.cos(sway)>0?1:-1});
+  }
+  return fall;
+}
+function drawGiftFall(q,t){
+  giftFall(q,t).forEach(function(d){
+    var x=d.x-camX,y=d.y-camY,s=d.side;if(x<-6||x>IW+6||y<-6||y>IH+6)return;
+    disc(x,y,5,{feathers:'rgba(220,220,202,.12)',embers:'rgba(223,164,98,.18)',dew:'rgba(140,203,211,.16)'}[q.type]);
+    if(q.type==='feathers'){rect(x-2,y,5,1,'#dcdcca');rect(s>0?x+1:x-2,y-1,2,1,'#fbf4cf');rect(s>0?x-3:x+3,y+1,1,1,'#829f9c');}
+    else if(q.type==='dew'){rect(x,y-2,1,1,'#8ccbd3');rect(x-1,y-1,3,3,'#8ccbd3');rect(x,y,1,1,'#e6efdc');}
+    else{rect(x-1,y-1,3,2,'#dfa462');rect(x,y-2,1,1,'#dfa462');rect(x,y-1,1,1,'#f1d587');}
+  });
+}
 function drawRunLoot(t){
   runLoot.forEach(function(q){
     if(q.owner&&coop&&q.owner!==coop.me)return;
     if(q.choiceGroup&&q.claiming)return;
     var x=Math.round(q.x-camX),y=Math.round(q.y-camY+Math.sin(t*2.5+q.ph));if(x<-12||x>IW+12)return;
+    drawGiftFall(q,t);
     disc(x,y,8,'rgba(5,12,15,.5)');disc(x,y,7,'rgba(161,195,156,.10)');drawRunItem(q.type,x,y,false);
   });
 }
