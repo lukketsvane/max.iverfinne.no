@@ -413,6 +413,13 @@ test('a skill that needs a footing starts wherever the feet hold, also on the la
     h.key('keydown', 'v'); h.advance(17); h.key('keyup', 'v');
     assert.ok(g[state]()[clock] > 0, `${classId}, ${over} px past the edge, facing ${face}`);
   }
+  // Mycel's drift lands there too, and waters her plant.
+  for (const over of [0, 2.9]) for (const face of [1, -1]) {
+    const { g, L } = enter(3, 'herbalist'), P = g.P, p = L.platforms.find(q => !q.solid && q.w >= 40), x = (face > 0 ? p.x + p.w : p.x) + face * over; g.mycelState().culture = 6;
+    Object.assign(P, { x: p.x + 20, y: p.y, vx: 0, vy: 0, st: 'free', grounded: true, platform: p.id, face }); assert.equal(g.mycelDriftWorld({ x: P.x + face * 40, y: P.y - 12 }, 1), true);
+    const d = g.mycelState().drift; d.seenAir = 1; g.mycelLanding(undefined, p, { x, y: p.y - 2, vy: 90, grounded: false }, { x, y: p.y, vy: 0, grounded: true, platform: p.id }, { world: 3, serial: d.serial, source: 'physics' });
+    assert.equal(d.landingConsumed, 1, `Drift, ${over} px past the edge, facing ${face}`);
+  }
   // Ridge needs 80 px of ledge in front of it.
   for (const over of [-1, 0, 1, 2, 2.9]) for (const face of [1, -1]) {
     const { h, g, L } = enter(3, 'bulwark'), P = g.P, p = L.platforms.find(q => q.id === (face > 0 ? 'l10' : 'l8')), edge = face > 0 ? p.x : p.x + p.w;

@@ -39,3 +39,13 @@ test('the height of a pixel of ground is worked out once', () => {
   calls = 0; g.buildSurfCache(); assert.equal(calls, 0, 'the same view needs no new heights');
   for (const x of [g.camX, g.camX + 4096, g.camX - 4096, g.camX + .5, g.camX].map(v => Math.round(v * 2) / 2)) assert.equal(g.surfaceY(x), fresh.surfaceY(x));
 });
+
+test('ground that is baked for a garden is not painted over by the plain one', () => {
+  for (const stage of [6, 11, 14, 16]) {
+    const { h, g } = garden(stage); g.started = true; Object.assign(g.P, { x: g.levelOriginX(stage), y: g.surfaceY(g.levelOriginX(stage)) }); h.tick(17);
+    const soil = strokes(g, () => g.drawGround()).reduce((a, b) => b[3] > a[3] ? b : a)[4], plain = () => strokes(g, () => h.tick(17)).filter(([, , w, hh, color]) => hh > 40 && w < g.IW && color === soil).length;
+    assert.ok(plain() > 0, `garden ${stage} without baked ground stands on the plain one`);
+    h.window.ImageData = class { constructor(data, w, i) { Object.assign(this, { data, width: w, height: i }); } };
+    assert.equal(plain(), 0, `garden ${stage}`);
+  }
+});

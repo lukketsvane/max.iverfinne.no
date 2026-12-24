@@ -68,7 +68,7 @@ The client obtains `max_coop_status` before joining. It reports the active run, 
 
 When changing multiplayer, test race conditions, late join, background/foreground, former-host return, class reservation and run-difficulty inheritance.
 
-When authority moves (`coopPromote`), the new host drops members the room no longer lists, restarts every teammate's input clock, rebases each teammate's acks on their next packet and jumps its id counters (effects, loose seeds, loot, hazards, plants) past anything the old host could have issued. A new session id from a room member is a rejoin. A teammate the host timed out after 10 s without input is only hidden, and comes back with the same build; one who left or dropped out of the room is removed. A player who joins, rejoins, or returns after the garden moved on is placed beside the host (`coopPlace`), and the snapshot's `place` counter moves that guest there.
+When authority moves (`coopPromote`), the new host drops members the room no longer lists, restarts every teammate's input clock, rebases each teammate's acks on their next packet and jumps its id counters (effects, loose seeds, loot, hazards, plants) past anything the old host could have issued. It keeps its own place, unless a cast is moving it. A new session id from a room member is a rejoin; guests keep the others' ids from the host's lobby, so that whoever plays on is not taken for one. A teammate the host timed out after 10 s without input is only hidden, and comes back with the same build; one who left or dropped out of the room is removed. A player who joins, rejoins, or returns after the garden moved on is placed beside the host (`coopPlace`), and the snapshot's `place` counter moves that guest there.
 
 The host believes a friend's place if there was time to get there since the last place it believed (`m.seen`). Neither a gap in the connection nor a refused packet may leave a running friend behind.
 
@@ -196,7 +196,7 @@ Plant protection is one rule, `plantProtection(plant, bite)`, and every kind of 
 
 A boon is not done merely because it appears in the menu. Each must materially affect the live simulation and have a regression test.
 
-Boon selection is a live overlay. In play a single row shows the latest boons (`hudBoonRows`), so that the way up stays in sight; all of them show while one is chosen. Its cards show names and effects, rank dots, and a signature unlock when the next rank enables one (`MaxBuilds.unlocks`). Never restore the old pause/wait-for-team behavior. In co-op every team level adds one pick to each player's own queue (`owed`); a player works through it alone and nobody waits for anyone's pick.
+Boon selection is a live overlay. In play a single row shows the latest boons (`hudBoonRows`), so that the way up stays in sight; the Crown fight and an open choice show all of them. On a low screen, where the cards hang over that row, they stand at the bottom while one is chosen. Its cards show names and effects, rank dots, and a signature unlock when the next rank enables one (`MaxBuilds.unlocks`). Never restore the old pause/wait-for-team behavior. In co-op every team level adds one pick to each player's own queue (`owed`); a player works through it alone and nobody waits for anyone's pick.
 
 `perkChoices` passes the active survival mode to the catalogue. Last Seed excludes `yield`, `bloom`, `spread`, `magnet`, `luck`, `recycle` and `bounty`: its only plant cannot be harvested and it has no loose seeds or plant neighbours. High Tide keeps its own motherplant whitelist. Mode filtering applies to continuation and unlock hints too, so no suggestion points into a disabled path. Quick Hands keeps the `cadence` ID; it shortens attack recovery, never the planted bomb's two-second fuse.
 
@@ -685,10 +685,14 @@ Floors (`stage-layout.js`):
   floor shows before the feet reach it. It never aims below the floor under the gardener, so
   it does not swing back, and an ordinary stomp leaves it at rest. `tests/fall-camera.test.cjs`.
 - Rattus' charge climbs a painted stair and every small rise of the ground and pays for it out
-  of its path; going down it leaps off the top. Mycel's drift still passes under one. The host
-  lets a guest's charge climb the same steps (`coopRunnerClimbs`) and slide 3 px round a corner,
-  and a guest's packet names the charge that is already over (`driven`), or the host would throw
-  them back from every wall and edge.
+  of its path; going down it leaps off the top, and also off a low edge or under a low lintel,
+  where it used to stop dead. Mycel's drift still passes under one. The host lets a guest's charge
+  climb the same steps (`coopRunnerClimbs`), follow open ground and slide 3 px round a corner.
+- A guest's packet names the charge its screen shows (`driving`), the one that is already over
+  (`driven`) and the last correction it knows (`corrected`). A packet from before the last
+  correction does not count for a second, or the host's place and the guest's take turns for ever.
+  A cast the host has accepted corrects nothing (`cast`): the guest goes on from where they are,
+  and a stomp takes off from there. The pause after it is counted on the guest's own screen only.
 - A Tend sows one step ahead, or at the feet or just behind where rock, water or a
   drop is in the way. `sowSpot()` is that one rule; the words TO PLANT, PLANT AGAIN and
   FIND SOIL ask it too, so they never promise what a Tend does not do.

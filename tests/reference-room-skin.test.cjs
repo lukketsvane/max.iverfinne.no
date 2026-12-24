@@ -155,10 +155,17 @@ test('the generated gardens stand on ground of their own, true to every pixel of
       for (let y = 0; y < H; y++) if (picture(first, x, y) === (y >= top)) continue; else if (y >= top || y < top - 3 || damp && !wet(camX + x - 1) === !wet(camX + x + 1)) assert.fail(`garden ${stage}: column ${x}, row ${y}, floor ${top}`);
     }
     assert.ok(new Set(first.picture.values()).size <= 30, 'the fade stays within the palette');
-    walls.add([...first.picture].filter(([k]) => +k.split(',')[1] > 60 && +k.split(',')[1] < 90).map(([, c]) => c).join('|'));
+    const edge = damp => new Set([...Array(W).keys()].filter(x => [-1, 0, 1].every(d => wet(camX + x + d) === damp)).flatMap(x => [0, 1].map(d => first.picture.get(x + ',' + (Math.round(ground(camX + x)) - camY + d)))));
+    assert.ok([...edge(true)].every(c => !edge(false).has(c)), 'a pond keeps a bare bed: no moss, no snow');
+    // How high its courses of stone are, from the dark joints that run right through.
+    const flat = loadPlaces(); flat.places.drawGround({ fillRect() {}, drawImage() {} }, room(stage, flat.places), camX, camY, W, H, () => 300, () => false);
+    const { width, height, pixels } = flat.canvases[0], sum = i => pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2], black = Math.min(...[...Array(width * height).keys()].filter(i => pixels[i * 4 + 3]).map(sum));
+    const joint = y => [...Array(width).keys()].filter(x => sum((y - 300 + height - 84) * width + x) === black).length > width * .6, joints = [];
+    for (let y = 322; y < 342; y++) if (joint(y) && !joint(y + 1)) joints.push(y);
+    walls.add(joints[1] - joints[0]);
   }
   function picture(look, x, y) { return look.picture.has(x + ',' + y); }
-  assert.equal(walls.size, 4, 'every garden has masonry of its own');
+  assert.deepEqual([...walls], [6, 10, 8, 17], 'every garden has masonry of its own');
   const { places, canvases } = loadPlaces(), crown = room(20, places);
   assert.equal(places.drawGround({}, crown, 0, 200, W, H, ground, wet), false, 'the final court keeps its own floor');
   assert.equal(places.drawGround({}, { stage: 5, platforms: [] }, 0, 200, W, H, ground, wet), false); assert.equal(canvases.length, 0);
