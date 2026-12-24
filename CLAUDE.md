@@ -682,9 +682,12 @@ Floors (`stage-layout.js`):
 Waves, gifts and lights:
 
 - `fireflyTrail()` lays the chase over ledges and ladders (`docs/design/light-trails.md`)
-  and is computed again from seed, garden, wave and plant, never stored. It never ends
+  and is computed from seed, garden, wave and plant, never sent. It never ends
   where rock hangs less than 90 px above, or nobody is thrown up there. The next
   wave, patrols and a roaming guardian wait during a chase.
+- After the second wave `lightSwarm()` scatters three to five lights instead, to be caught
+  in any order within one time. `openLights(f)` lists those that still hang (`x0`, `y0` to
+  `x4`, `y4` in the snapshot), and the arrow points to the nearest.
 - The highest light throws its gardener up (`liftByLights`) and `P.carried` lets the
   lights carry them until they land: sinking slowly and through ledges, unless down
   is held (`lightsCarry`). `lightSparks()` hangs sparks along the way home.

@@ -69,7 +69,7 @@ const functionNames = [
   'harvestGardenPlot', 'saveGarden',
   'frame', 'surfaceY', 'seedBucketSpawn', 'recordGardenPlant', 'enterLevel',
   'initRunStage', 'interactEncounter', 'updateEncounters', 'damagePest', 'makeHollowCrown', 'makeStageBoss', 'levelCleared',
-  'dropRaidReward', 'giftSpots', 'walkFloor', 'fireflyTrail', 'lightFirefly', 'updateFirefly', 'lightSparks', 'lightsCarry', 'bodyFloorY', 'claimRunItem',
+  'dropRaidReward', 'giftSpots', 'walkFloor', 'fireflyTrail', 'openLights', 'nearestLight', 'drawFireflies', 'lightFirefly', 'updateFirefly', 'lightSparks', 'lightsCarry', 'bodyFloorY', 'claimRunItem',
   'updateHollowCrown', 'crownEnterPhase', 'hollowCrownDamage', 'crownBeginAttack', 'crownWave', 'crownLaneVolley', 'crownOrbitVolley',
   'guardianBlast', 'updateRunHazards', 'updateHazardContact', 'runHazardTouches', 'interactBossEvent', 'guardianRecovery', 'enemyDistance',
   'biteGarden', 'plantProtection', 'fighterState',

@@ -1,6 +1,6 @@
 # Light trails
 
-After a wave, choosing a gift can start a short chase: catch each firefly before its time runs out, then bring the last one home to your plant. On the flat MASTER room the three lights stood on the floor. In the gardens they lead over the ledges and ladders, so each wave gives a reason to climb.
+After a wave, choosing a gift can start a short chase: catch each firefly before its time runs out, then bring the last one home to your plant. On the flat MASTER room the three lights stood on the floor. In the gardens they lead over the ledges and ladders, so each wave gives a reason to climb. The first and the third chase follow one light after another. The second scatters them all at once.
 
 ## Rules
 
@@ -11,8 +11,17 @@ After a wave, choosing a gift can start a short chase: catch each firefly before
 - Ledges and ladders come first. A step in the ground counts only where neither is within reach. With nothing to climb, the lights run along the plant's own floor and end in a jump.
 - Every light has its own time: 3 seconds plus one second for each 30 px.
 - The light after the next one glows dimly, so the route can be planned. After that comes the plant.
+- After the second wave three to five lights hang at once over the floors around the plant, and anyone may catch them in any order. See below.
 - The next wave, patrol pests and any roaming guardian wait until the chase ends. Waking the garden's guardian ends it.
 - Any teammate can catch the lights on the way up. The last one heals and waters every living plant and blocks the next hit to one of them.
+
+## The scattered lights
+
+- Nobody leads: the gardener plans the way, and friends can split up. One light glints at the edge of the screen for each that hangs beyond it, and the guide's arrow points to the nearest.
+- `lightSwarm()` takes only spots the guide's map can reach from the plant, at most 400 px away on foot and 160 px to each side, on dry floor with room to jump and no ledge in between. The seed picks the first, then each next one hangs as far as possible from the plant and the others, with height counted double. No two are closer than 44 px.
+- All of them share one clock: the way to the nearest light, and from there to the next, at 30 px a second, and six seconds on top. The slowest gardener, walking by the arrow alone, uses half of it and at most two thirds.
+- Whichever is caught last throws its gardener up and starts the ordinary flight home. When the time runs out the lights just go.
+- Where fewer than three fit, or the way round would take longer than a minute, the second chase is a trail like the others.
 
 ## The flight home
 
@@ -23,11 +32,12 @@ After a wave, choosing a gift can start a short chase: catch each firefly before
 
 ## Shared state
 
-`rogueRun.firefly` holds only numbers, so it travels in the ordinary snapshot: `world`, `wave`, `home`, `step`, `count`, `left`, `limit`, the light `x`, `y` and the next `nx`, `ny`. `by` is the slot of whoever caught the last light and `got` one bit per caught spark. On the way home `nx`, `ny` is where the flight began, and `lightSparks()` places the sparks from that, the same for everyone. The trail is not stored. `fireflyTrail()` works it out again from the seed, garden, wave and plant whenever a light is lit, so a new host continues the same trail. Guests draw what the host sends and never plan a trail. Each player sees the highest light being caught in that state and is thrown on their own device, a guest a moment later than the host.
+`rogueRun.firefly` holds only numbers, so it travels in the ordinary snapshot: `world`, `wave`, `home`, `step`, `count`, `left`, `limit`, the light `x`, `y` and the next `nx`, `ny`. `by` is the slot of whoever caught the last light and `got` one bit per caught spark. On the way home `nx`, `ny` is where the flight began, and `lightSparks()` places the sparks from that, the same for everyone. The trail is not sent. `fireflyTrail()` works it out from the seed, garden, wave and plant and keeps it for the lights that follow, so a new host continues the same trail. The scattered lights are sent: `swarm` is 1 and each light that still hangs has its own `x0`, `y0` to `x4`, `y4`, which go when it is caught. Guests draw what the host sends and never plan a trail. Each player sees the highest light being caught in that state and is thrown on their own device, a guest a moment later than the host.
 
 ## Proof
 
 - `tests/light-trail.test.cjs` walks real trails with real keys in every garden as the slowest gardener without upgrades. It also covers the flight home, letting go, the sparks and their reward, who may bring the light home, the waiting wave and guardian, a teammate finishing the climb after the host leaves, and damaged data from the network.
+- `tests/light-swarm.test.cjs` gathers the scattered lights in every garden as the slowest gardener who follows only the arrow. It also covers where they hang, the seed, friends who split up, a host who leaves halfway, the last light, the clock, the words and the glints at the edge.
 - `tests/master-map.test.cjs` and `tests/master-reward-choice.test.cjs` cover the reward, the time limit and one chase per wave, also when teammates choose at different times.
 - `tests/whole-run.test.cjs` finishes one chase in each of the twenty gardens.
 - A wider sweep walked 3,921 trails with four gardeners in every garden. All of them could be finished, 98% by steering home in the air; at the rest rock lies above the plant and the way back is on foot.

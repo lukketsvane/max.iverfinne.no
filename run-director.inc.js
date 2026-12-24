@@ -289,8 +289,10 @@ function claimRunItem(item,member,jump){
   return true;
 }
 // The lights lead from the plant one short hop, step or ladder at a time and then home; later waves lead further.
+var trailMade={};
 function fireflyTrail(f){
   var L=stageLayout(),S=window.MaxStageLayout,homeY=surfaceY(f.home),turn=rogueRun.seed+f.world*7+f.wave*3,walked=[],climbed=[],best=0;
+  if(trailMade.layout===L&&trailMade.home===f.home&&trailMade.turn===turn&&trailMade.wave===f.wave)return trailMade.trail;
   function open(x,y){
     return x===roomX(x)&&Math.abs(x-f.home)<=280&&homeY-y<=280&&!playerWetAt(x,y)&&!S.solid(L,x,y,x,y)&&jumpRoom(x,y,16)&&
       !walked.some(function(q){return Math.abs(q.x-x)<=2&&Math.abs(q.y-y)<=2;});
@@ -319,24 +321,67 @@ function fireflyTrail(f){
     var run=sides[sides[0].length===sides[1].length?turn%2:sides[0].length>sides[1].length?0:1];
     if(run.length)trail=[run[Math.min(36,run.length>>1)],run[run.length-1]].map(function(q,i){return {x:q.x,y:q.y-(i?36:14)};});
   }
-  return trail.concat({x:f.home,y:homeY-14});
+  trailMade={layout:L,home:f.home,turn:turn,wave:f.wave,trail:trail.concat({x:f.home,y:homeY-14})};
+  return trailMade.trail;
+}
+// After the second wave three to five lights hang at once over the floors around the plant, for anyone to catch in any
+// order. In the shared state each has two numbers of its own, which go when it is caught.
+var SWARM=5;
+function openLights(f){
+  var open=[];
+  for(var i=0;i<SWARM;i++)if(Number.isFinite(f['x'+i])&&Number.isFinite(f['y'+i]))open.push({x:f['x'+i],y:f['y'+i],i:i});
+  return open;
+}
+function lightSwarm(f){
+  // The guide's map knows every floor that can be reached from the plant, and how far it is.
+  growGuideMap();var y=surfaceY(f.home),here=addGuideFloor(f.home,y),spots=[],swarm=[{x:f.home,y:y}],tour=0,x=f.home;
+  while(guideMap.done<guideMap.floors.length)growGuideMap();
+  function way(routes,q){var n=routes[q.at];return n?n.cost+guideWalk(guideMap.floors[q.at],n.x,q.x):Infinity;}
+  if(here>=0){
+    var from=guideRoutes(here,x);
+    from.forEach(function(n){
+      var floor=guideMap.floors[n.at];
+      for(var i=guideSpot(floor,f.home-160);i<=guideSpot(floor,f.home+160);i+=4){
+        var q={x:floor.path[i].x,y:floor.path[i].y,at:n.at};
+        if(way(from,q)<=400&&Math.abs(q.x-f.home)<=160&&!playerWetAt(q.x,q.y)&&jumpRoom(q.x,q.y,26)&&!window.MaxStageLayout.landing(stageLayout(),q.x,q.y-50,q.x,q.y-5))spots.push(q);
+      }
+    });
+  }
+  // One place by the seed, then each as far as possible from the plant and the others. Height counts double.
+  for(var i=0;i<SWARM;i++){
+    var gaps=spots.map(function(q){return Math.min.apply(null,swarm.map(function(p){return Math.hypot(q.x-p.x,(q.y-p.y)*2);}));}),fit=spots.filter(function(q,j){return gaps[j]>=44;});
+    if(!fit.length)break;
+    swarm.push(i?spots[gaps.indexOf(Math.max.apply(null,gaps))]:fit[(rogueRun.seed+f.world*7)%fit.length]);
+  }
+  if(swarm.length<4)return;
+  // Time for the slowest gardener, on foot and always to the nearest light, and a third as much again.
+  for(var left=swarm.slice(1);left.length;){
+    var routes=guideRoutes(here,x),near=left.reduce(function(a,b){return way(routes,b)<way(routes,a)?b:a;});
+    tour+=way(routes,near);here=near.at;x=near.x;left.splice(left.indexOf(near),1);
+  }
+  if(tour>1600)return;
+  swarm.slice(1).forEach(function(q,i){f['x'+i]=q.x;f['y'+i]=q.y-36;});
+  f.swarm=1;f.count=swarm.length;f.limit=f.left=Math.round(tour/30+6);
 }
 // Lights the current step of the trail; false once the last light is home.
 function lightFirefly(f){
+  if(!f.step&&f.wave===2)lightSwarm(f);
   // After the last light comes nothing: it remembers where the flight home began instead.
-  var trail=fireflyTrail(f),light=trail[f.step],next=trail[f.step+1]||trail[f.step-1]||light;
+  var open=openLights(f),caught={x:f.x,y:f.y},home={x:f.home,y:surfaceY(f.home)-14};
+  var trail=f.swarm?open.concat(f.step<f.count?home:[]):fireflyTrail(f).slice(f.step),light=trail[0],next=trail[1]||(f.step?caught:light);
   if(!light)return false;
-  f.limit=f.left=3+(Math.abs(light.x-f.x)+Math.abs(light.y-f.y))/30;
-  f.count=trail.length;f.x=light.x;f.y=light.y;f.nx=next.x;f.ny=next.y;
+  if(!f.swarm)f.count=f.step+trail.length;
+  if(!open.length)f.limit=f.left=3+(Math.abs(light.x-f.x)+Math.abs(light.y-f.y))/30;
+  f.x=light.x;f.y=light.y;f.nx=next.x;f.ny=next.y;
   return true;
 }
 // The highest light throws whoever caught it up into the air, and the lights carry them home in one flight.
 // Every player sees that for themselves; a guest who caught it hears back a moment later, wherever they are by then.
 var lightSeen=null;
 function liftByLights(f){
-  var top=lightSeen;lightSeen=f&&{wave:f.wave,step:f.step,x:f.x,y:f.y};
-  if(!top||!f||f.wave!==top.wave||f.step!==top.step+1||f.step!==f.count-1)return;
-  if(P.st==='free'&&!P.wet&&!P.pounce&&(lightCarrier(f)===P||Math.hypot(P.x-top.x,P.y-12-top.y)<40)){bloomSpring({x:P.x,y:P.y},'#f5d25a','#fbf4cf');P.carried=true;}
+  var top=lightSeen;lightSeen=f&&{wave:f.wave,step:f.step};
+  if(!top||!f||f.wave!==top.wave||f.step<=top.step||f.step!==f.count-1)return;
+  if(P.st==='free'&&!P.wet&&!P.pounce&&(lightCarrier(f)===P||Math.hypot(P.x-f.nx,P.y-12-f.ny)<40)){bloomSpring({x:P.x,y:P.y},'#f5d25a','#fbf4cf');P.carried=true;}
 }
 // Carried gardeners sink slowly and pass through ledges until they land. Holding down lets go.
 function lightsCarry(){
@@ -370,7 +415,12 @@ function updateFirefly(dt){
   lightSparks(f).forEach(function(q){if(here.some(function(a){return at(a,q);}))f.got|=q.bit;});
   // Whoever caught the highest light brings it home; somebody waiting at the plant only does once they are gone.
   var carrier=f.count>1&&f.step===f.count-1&&here.find(function(a){return (a.member?a.member.slot:0)===f.by;});
-  var by=(carrier?[carrier]:here).find(function(a){return at(a,f);});
+  var by=null,open=openLights(f);
+  (open.length?open:[f]).some(function(q){
+    by=(carrier?[carrier]:here).find(function(a){return at(a,q);});
+    if(by&&open.length){f.x=q.x;f.y=q.y;delete f['x'+q.i];delete f['y'+q.i];}
+    return by;
+  });
   if(!by)return;
   f.by=by.member?by.member.slot:0;f.step++;
   if(lightFirefly(f))return;
@@ -1411,19 +1461,24 @@ function drawFireflies(t){
   var f=rogueRun.firefly,gold='#f5d25a',cream='#fbf4cf';
   if(f){
     // The light after this one waits dimly, so the next hop can be planned.
-    var nx=Math.round(f.nx-camX),ny=Math.round(f.ny-camY);
-    if(f.step<f.count-1){disc(nx,ny,4,'rgba(245,210,90,.14)');rect(nx-1,ny-1,2,2,'#a08a48');}
-    var x=Math.round(f.x-camX),y=Math.round(f.y-camY+Math.sin(t*5)*1.5),wing=Math.sin(t*18)>0?1:0;
-    disc(x,y,9,'rgba(245,210,90,.16)');disc(x,y,5,'rgba(245,210,90,.30)');
-    rect(x-2,y-2,5,5,'#4c3c22');rect(x-1,y-2,3,5,gold);rect(x-2,y-1,5,3,gold);
-    rect(x-1,y-1,3,3,cream);rect(x-4,y-2-wing,3,1+wing,'#bbebd7');rect(x+2,y-2-wing,3,1+wing,'#bbebd7');
+    var nx=Math.round(f.nx-camX),ny=Math.round(f.ny-camY),open=openLights(f),x,y;
+    if(!open.length&&f.step<f.count-1){disc(nx,ny,4,'rgba(245,210,90,.14)');rect(nx-1,ny-1,2,2,'#a08a48');}
+    (open.length?open:[f]).forEach(function(q,i){
+      x=Math.round(q.x-camX);y=Math.round(q.y-camY+Math.sin(t*5+i)*1.5);var wing=Math.sin(t*18+i)>0?1:0;
+      disc(x,y,9,'rgba(245,210,90,.16)');disc(x,y,5,'rgba(245,210,90,.30)');
+      rect(x-2,y-2,5,5,'#4c3c22');rect(x-1,y-2,3,5,gold);rect(x-2,y-1,5,3,gold);
+      rect(x-1,y-1,3,3,cream);rect(x-4,y-2-wing,3,1+wing,'#bbebd7');rect(x+2,y-2-wing,3,1+wing,'#bbebd7');
+      // Of several, those beyond the screen glint at its edge.
+      var ex=Math.max(3,Math.min(IW-4,x)),ey=Math.max(safeTopArt()+32,Math.min(IH-8,y));
+      if(open.length&&(ex!==x||ey!==y)){disc(ex,ey,4,'rgba(245,210,90,.22)');rect(ex-1,ey-1,3,3,gold);rect(ex,ey,1,1,cream);}
+    });
     lightSparks(f).forEach(function(q){
       if(f.got&q.bit)return;
       var sx=Math.round(q.x-camX),sy=Math.round(q.y-camY+Math.sin(t*4+q.x)*1.5);
       disc(sx,sy,6,'rgba(245,210,90,.20)');rect(sx-2,sy-2,5,5,'#4c3c22');rect(sx-1,sy-1,3,3,gold);rect(sx,sy,1,1,cream);
     });
-    // What has been caught circles the light to catch, and on the way home whoever brings it.
-    var who=f.count>1&&f.step===f.count-1&&lightCarrier(f),n=f.step+sparksCaught(f);
+    // What has been caught circles the light to catch, or whoever caught the last one of several, or brings it home.
+    var who=(open.length?f.step:f.count>1&&f.step===f.count-1)&&lightCarrier(f),n=f.step+sparksCaught(f);
     if(who){x=Math.round(who.x-camX);y=Math.round(who.y-camY)-12;}
     for(var i=0;i<n;i++){
       var a=t*4+i*2*Math.PI/n;

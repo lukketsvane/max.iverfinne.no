@@ -97,7 +97,11 @@ function gardenObjective(){
   var time=Math.ceil(gardenRaidT);
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
   var f=rogueRun.firefly;
-  if(f)return {id:'firefly',text:!f.step&&f.limit-f.left<2?'LIGHTS FOR A SHIELD':(f.step===f.count-1?'BRING IT HOME':f.step===f.count-2&&Math.abs(f.x-P.x)<24&&P.y-f.y<50?'JUMP FOR IT':'CHASE THE LIGHT')+'  '+(f.step+1)+'/'+f.count,ink:f.left<2?'#ffae71':'#f5d25a',target:f};
+  if(f){
+    var open=openLights(f),light=open.length?nearestLight(open):f,last=f.count-f.step;
+    return {id:'firefly',text:!f.step&&f.limit-f.left<2?'LIGHTS FOR A SHIELD':(last===1?'BRING IT HOME':(open.length||last===2)&&Math.abs(light.x-P.x)<24&&P.y-light.y<50?'JUMP FOR IT':
+      open.length?'CATCH THEM ALL':'CHASE THE LIGHT')+'  '+(f.swarm?f.step+'/'+(f.count-1):f.step+1+'/'+f.count),ink:f.left<(open.length?4:2)?'#ffae71':'#f5d25a',target:light};
+  }
   var choice=rewardGuideObjective();
   if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
   if(last)return shrineObjective(control);
@@ -211,9 +215,9 @@ function growGuideMap(){
     else{mapGuideEnds(f);m.done++;m.ledge=0;}
   }
 }
-// The cheapest way from the gardener to every floor.
-function guideRoutes(){
-  var m=guideMap,routes=[],open=m.here>=0?[{at:m.here,x:P.x,cost:0,first:null}]:[];
+// The cheapest way from a spot on one floor to every other.
+function guideRoutes(at,x){
+  var m=guideMap,routes=[],open=at>=0?[{at:at,x:x,cost:0,first:null}]:[];
   while(open.length){
     var next=0;open.forEach(function(q,i){if(q.cost<open[next].cost)next=i;});
     var n=open.splice(next,1)[0],f=m.floors[n.at];if(routes[n.at])continue;routes[n.at]=n;
@@ -223,7 +227,7 @@ function guideRoutes(){
 }
 function currentRoutes(){
   var m=guideMap;
-  if(!m.routes||m.from!==m.here||tSec-m.at>.2||tSec<m.at){m.routes=guideRoutes();m.at=tSec;m.from=m.here;}
+  if(!m.routes||m.from!==m.here||tSec-m.at>.2||tSec<m.at){m.routes=guideRoutes(m.here,P.x);m.at=tSec;m.from=m.here;}
   return m.routes;
 }
 // The nearest soil by the ways there are: straight below there may be none, or no way down.
@@ -237,6 +241,11 @@ function nearestSoil(){
         if([i-2,i,i+2].every(function(j){return f.path[j]&&f.path[j].soil;})){best=q;least=n.cost+Math.abs(q.cost-f.path[from].cost);return;}
     });
   });
+  return best;
+}
+function nearestLight(open){
+  var best=open[0],least=Infinity;
+  open.forEach(function(q){var way=guideWay(q.x,q.y),cost=way?way.cost:1e5+Math.hypot(q.x-P.x,q.y-P.y);if(cost<least){least=cost;best=q;}});
   return best;
 }
 // How far a spot is and the first step towards it, or null where no way is known.

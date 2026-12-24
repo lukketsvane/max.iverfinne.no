@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadGame } = require('./game-harness.cjs');
 const { enter, plantSpots, startTrail, walkTrail } = require('./light-trail-walker.cjs');
+const { pair } = require('./light-pair.cjs');
 
 const GARDENS = Array.from({ length: 20 }, (_, i) => i + 1), dt = 1 / 60;
 const climb = (trail, home) => { let x = home, y = trail.at(-1).y, sum = 0; for (const q of trail.slice(0, -1)) { sum += Math.abs(q.x - x) + Math.abs(q.y - y); x = q.x; y = q.y; } return sum; };
@@ -72,20 +73,6 @@ test('the next wave waits while the lights are out, and the roaming guardian als
   g.updateOverstay(.5);
   assert.equal(g.rogueRun.overstay.at, due + 1);
 });
-
-function pair(stage) {
-  const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
-  const room = { id: 'lights', difficulty: 'medium', host: ids[0], members: ids.map((id, i) => ({ id, slot: i + 1, classId: ['mech', 'bulwark'][i] })) };
-  const games = ids.map(id => {
-    const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: 42 }), g = h.game;
-    g.beginCoop({ room, user: { id }, host: id === ids[0], tick() {}, action() { return true; } });
-    return g;
-  });
-  const [host, guest] = games, sync = () => guest.coopState(JSON.parse(JSON.stringify(host.coopCapture())));
-  Object.assign(host.rogueRun, { world: stage, clearedWorld: 0 });
-  Object.assign(host, { activeStageLayout: null, gardenRaidActive: false, bossEvent: null });
-  return { ids, room, host, guest, sync };
-}
 
 test('a teammate sees the same lights and finishes the climb after the host leaves', () => {
   const { ids, room, host, guest, sync } = pair(1), home = host.levelOriginX(1);
@@ -157,7 +144,7 @@ test('sparks on the way home reward steering and make the plant grow', () => {
   for (const stage of GARDENS) {
     const room = enter(stage), { g } = room, P = g.P;
     for (const at of plantSpots(room, stage, 168)) for (const steer of [false, true]) {
-      catchTop(room, stage, 2, at);
+      catchTop(room, stage, 3, at);
       const f = g.rogueRun.firefly, sparks = g.lightSparks(f), plant = { id: 1, x: at, kind: 3, seed: 5, growth: .5, health: .7, moisture: .5, age: 0, dead: 0, hit: 0, pulse: 0 };
       for (const q of sparks) assert.ok(q.y < f.y && q.y > f.ny - 52 && Math.abs(q.x - f.home) < 330, `garden ${stage}: along the way`);
       g.gardenPlots.push(plant);
@@ -171,9 +158,9 @@ test('sparks on the way home reward steering and make the plant grow', () => {
 });
 
 test('whoever caught the highest light brings it home, a teammate only once they are gone', () => {
-  const { ids, room, host, guest, sync } = pair(3), dry = { g: host, L: host.stageLayout(), S: enter(3).S };
-  const home = plantSpots(dry, 3, 72).find(x => host.surfaceY(x) - startTrail(dry, 3, 2, x).at(-2).y > 80);
-  const trail = startTrail(dry, 3, 2, home), top = trail.at(-2), at = q => ({ x: q.x, y: q.y + 12, vx: 0, vy: 0, grounded: false, st: 'free', wet: false, platform: null });
+  const { ids, room, host, guest, sync, place } = pair(3), dry = { g: host, L: host.stageLayout(), S: enter(3).S };
+  const home = plantSpots(dry, 3, 72).find(x => host.surfaceY(x) - startTrail(dry, 3, 3, x).at(-2).y > 80);
+  const trail = startTrail(dry, 3, 3, home), top = trail.at(-2), at = q => ({ x: q.x, y: q.y + 12, vx: 0, vy: 0, grounded: false, st: 'free', wet: false, platform: null });
   Object.assign(host.rogueRun.firefly, { step: trail.length - 2, x: top.x, y: top.y });
   Object.assign(host.P, at(top)); sync(); Object.assign(guest.P, at(top));
   guest.updateFirefly(dt); host.updateFirefly(dt); sync(); guest.updateFirefly(dt); host.updateFirefly(dt);
@@ -184,9 +171,7 @@ test('whoever caught the highest light brings it home, a teammate only once they
   assert.ok(!guest.P.carried && !guest.P.vy, 'one far from it does not');
   assert.equal(host.rogueRun.firefly.by, 1);
   assert.equal(JSON.stringify(guest.lightSparks(guest.rogueRun.firefly)), JSON.stringify(host.lightSparks(host.rogueRun.firefly)));
-  Object.assign(guest.P, at(trail.at(-1)));
-  host.coopInput(ids[1], { avatar: JSON.parse(JSON.stringify(guest.coopAvatar())), actions: [] });
-  Object.assign(host.coop.members[ids[1]].avatar, { x: home, y: trail.at(-1).y + 12 });
+  place(trail.at(-1));
   host.updateFirefly(dt);
   assert.ok(host.rogueRun.firefly, 'waiting at the plant is not enough');
   sync(); guest.coopRoster({ ...room, host: ids[1], members: [room.members[1]] });

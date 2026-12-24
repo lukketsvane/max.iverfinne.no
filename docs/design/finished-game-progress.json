@@ -38,6 +38,7 @@
     "evidence": [
       "tests/whole-run.test.cjs: one run through all twenty gardens, from the first seed to the Crown",
       "tests/light-trail.test.cjs: real trails walked with real keys in every garden by the slowest gardener, and the flight home from the highest light with its sparks; a wider sweep walked 3,921 trails",
+      "tests/light-swarm.test.cjs: the second chase of each garden, with three to five lights at once, gathered in every garden by the slowest gardener who follows only the arrow, by friends who split up, and after the host has left",
       "tests/guide-route.test.cjs and tests/level-guide.test.cjs: a gardener who follows only the arrow reaches the shrine",
       "tests/floor-steps.test.cjs and tests/scene-levels.test.cjs: painted stairs with narrow treads, Rattus' charge up a stair, rubble stairs, jumps against blocks and falls after a hit",
       "tests/coop-handback.test.cjs, tests/coop-reliability.test.cjs and tests/database.test.cjs: a run stays when somebody new joins while the host is away, and when a locked phone lets the server close its room",
@@ -55,7 +56,7 @@
       "98f5f9b was published on 23 December; its page and map scripts were compared byte for byte with the tested build"
     ],
     "limits": "Played by scripts and in Chromium, not by people. Safari is covered only by the menu, pixel and run-finish checks in CI. With the processor slowed four times, a raid now runs at 56-59 frames a second in the heaviest gardens (48-51 before); no real slow phone has been measured.",
-    "nextStep": "The second chase of each garden with several lights at once, then a full run on a real phone."
+    "nextStep": "A full run on a real phone. Proposed to the owner: spreading the boon choices, which now end around garden 10, over all twenty gardens."
   },
   "masterPlaythrough": {
     "requested": "2026-12-19",
