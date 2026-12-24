@@ -787,6 +787,9 @@ None of it changes what the game computes, hits or sends, or the order of `Math.
 - `place-sounds.inc.js`: steps, landings, rungs and fires, by what each garden's floor is made of
   (`FLOOR_STUFF`). They play with priority -1: six decibels below placing a bomb, within 150 px, silent
   as soon as five other sounds play, and without taking a place in the voice budget.
+- `fallen-pests.inc.js`: a beaten pest tumbles to the floor below it and crumbles there. Every device lets
+  its own fall; a friend's device takes a pest that is missing from the next snapshot for beaten, unless it
+  flew off or got away with its seeds.
 
 Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
 asked for again every four seconds, and plain ledges, ladders and ground stand in

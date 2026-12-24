@@ -4741,11 +4741,15 @@ function plantFalls(p){
   p.dead=8;return true;
 }
 function krekAt(wx,wy,maxD){var best=null,bd=maxD==null?999:maxD;for(var i=0;i<floatKrek.length;i++){var k=floatKrek[i],d=enemyDistance(k,wx,wy);if(d<bd){bd=d;best=k;}}return best;}
+function pestFeathers(k){
+  var pal=['#202221','#4c5340','#757b59','#b4b58a','#d8d4a2'];for(var i=0;i<14;i++){var a=Math.random()*Math.PI*2,sp=18+Math.random()*38;feathers.push({x:k.x,y:k.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-10,c:pal[i%pal.length],life:2+Math.random()*2,ph:Math.random()*6.28,big:false});}
+}
 function burstKrek(k,context,ownerBuild){
   if(k.overstay)runHazards=runHazards.filter(function(h){return h.guardianOwner!==k.ph;});
   if(k.keeperWorld===worldLevel()&&wonders.en==='keeper'&&wonders.ens===1&&!wonders.end)wonders.keeperKills=(wonders.keeperKills||0)+1;
   if(isRat(k))cancelRatAttack(k);
   if(window.MaxNativeArt)window.MaxNativeArt.enemyDefeated(k,tSec);
+  dropPest(k);
   if(k.divePhase)cancelPestDive(k);
   if(k.rootHazard)runHazards=runHazards.filter(function(h){return h.id!==k.rootHazard||h.tell<=0;});
   if(k.tide&&!k.tideBoss&&seedActors().some(function(a){return (a.member?a.member.classId:rogueRun.classId)==='sligo';}))spawnSligoMeat(k.x,k.y,1);
@@ -4759,7 +4763,7 @@ function burstKrek(k,context,ownerBuild){
   grantRogueXP(runReward(k&&(k.queen||k.boss)?7:(k&&k.elite?3:1)));if(k&&k.boss)grantRogueLevel();gardenAction(k&&k.queen?520:(k&&k.elite?180:55),k&&k.queen?65:(k&&k.elite?30:10),k&&k.queen?'DRONNING':(k&&k.elite?'STORKREK':'FORSVAR'),context);
   if(k.boss)gardenBossDefeated(k);
   if(isRat(k)){puff(k.x,k.y+RAT_FOOT,5,.35);saveGarden();return;}
-  var pal=['#202221','#4c5340','#757b59','#b4b58a','#d8d4a2'];for(var i=0;i<14;i++){var a=Math.random()*Math.PI*2,sp=18+Math.random()*38;feathers.push({x:k.x,y:k.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-10,c:pal[i%pal.length],life:2+Math.random()*2,ph:Math.random()*6.28,big:false});}booms.push({x:k.x,y:k.y,t:0,poof:true,big:false});
+  pestFeathers(k);booms.push({x:k.x,y:k.y,t:0,poof:true,big:false});
   saveGarden();
 }
 // Far enough from everybody to vanish unseen; a friend's screen may be wider than this one.
@@ -4851,6 +4855,7 @@ function drawBirdPest(k, sx, sy, t) {
   return true;
 }
 function drawKrek(t){
+  drawFallenPests();
   if(window.MaxNativeArt)window.MaxNativeArt.drawDefeated(ctx,t,camX,camY);
   for(var i=0;i<floatKrek.length;i++){
     var k=floatKrek[i],sx=Math.round(k.x-camX),sy=Math.round(k.y-camY),wing=((t*(k.kind===2?17:12)+k.ph)|0)&1;
@@ -6419,6 +6424,7 @@ function drawVignette() {
 "MAX_BLAST";
 "MAX_PLANT_LIFE";
 "MAX_PLACE_SOUNDS";
+"MAX_FALLEN_PESTS";
 "MAX_ASCENT_PRESENTATION";
 "MAX_RAT_ENEMIES";
 "MAX_SECRETS";
@@ -6635,6 +6641,7 @@ function frame(now) {
   if(!runIsPaused())updateSligoTrail(dt);
   if(!runIsPaused())updateWarp(dt);
   if(!runIsPaused())updateParts(dt);
+  if(!runIsPaused())updateFallenPests(dt);
   if(!coopGuest()){
   var ownBuild=rogueRun.perks;if(coop)rogueRun.perks=coopTeamPerks();
   if(!isolatedRelicMode()&&!masterMapMode()){

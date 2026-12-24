@@ -741,10 +741,13 @@ function coopState(s){
   stageWeather=s.stageWeather?coopPlain(s.stageWeather):null;rogueRun.bossDefeated=!!s.bossDefeated;
   if(s.secrets&&typeof s.secrets==='object')secretSync(s.secrets);if(s.yeet&&typeof s.yeet==='object')yeetSync(s.yeet);
   if(s.wonders&&typeof s.wonders==='object')wonderSync(s.wonders);
-  if(previousWorld===s.world&&(!s.ended||s.won)&&window.MaxNativeArt){
+  if(previousWorld===s.world&&(!s.ended||s.won))floatKrek.forEach(function(k){
+    if(s.pests.some(function(q){return q.kind===k.kind&&q.bossId===k.bossId&&q.ph===k.ph;}))return;
     // A roaming guardian leaves unbeaten when the last plant falls.
-    floatKrek.forEach(function(k){if((k.boss||isRat(k))&&!(k.overstay&&justFell)&&!s.pests.some(function(q){return q.kind===k.kind&&q.bossId===k.bossId&&q.ph===k.ph;}))window.MaxNativeArt.enemyDefeated(k,s.time);});
-  }
+    if(k.boss||isRat(k)){if(window.MaxNativeArt&&!(k.overstay&&justFell))window.MaxNativeArt.enemyDefeated(k,s.time);}
+    // Whoever flies off is gone only out of sight, and a thief with its seeds 260 px from the theft.
+    else if(!k.leaving&&Math.abs(k.x-P.x)<150&&!(k.stolen&&Math.abs(k.x-k.stoleAt)>240)){dropPest(k);pestFeathers(k);}
+  });
   floatKrek=s.pests.map(function(k){var out=coopPlain(k);if(typeof mycelCapturePestEvents==='function')Object.assign(out,mycelCapturePestEvents(k));if(Array.isArray(k.nodes))out.nodes=k.nodes.slice(0,6).filter(function(n){return n&&Number.isFinite(n.x)&&Number.isFinite(n.y)&&Number.isFinite(n.hp);}).map(coopPlain);if(isRat(out))out.ratPrediction=0;out.target=gardenPlots.find(function(p){return p.id===k.targetId;});out.attackTarget=gardenPlots.find(function(p){return p.id===k.attackTargetId&&!p.dead;});out.mechWet=Number.isFinite(k.mechWet)?Math.max(0,Math.min(2,k.mechWet)):0;out.mechWetBonus=out.mechWet>0&&k.mechWetBonus===1?1:0;['rattusDriveEvent','rattusStompEvent','rattusFollowupEvent'].forEach(function(field){out[field]=Number.isSafeInteger(k[field])&&k[field]>=0&&k[field]<=1e9?k[field]:0;});out.mechFanWetEvent=Number.isSafeInteger(k.mechFanWetEvent)&&k.mechFanWetEvent>=0&&k.mechFanWetEvent<=1e9?k.mechFanWetEvent:0;return out;});
   coopCairnSourceFamilies(floatKrek,runHazards);
   bombs=s.bombs.map(function(b){return Object.assign(coopPlain(b),{perks:coopPlain(b.perks||{})});});crows=s.birds.map(coopPlain);smallFauna=s.fauna.map(coopPlain);
