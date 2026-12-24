@@ -210,7 +210,8 @@ function drawInWater(p,px,py,sprite){
   var f=waterFace(p),size=80,left=px-40,top=py-60,at=Math.max(0,row-camY-top),was=ctx,g,wave;
   if(!waterBody)waterBody=waterCanvas(size,size);
   g=waterBody.g;g.clearRect(0,0,size,size);
-  // Once whole, and the row at the water line once more in the last row of the sheet.
+  // Once whole, and the row at the water line again at the foot of the sheet, where it turns into light. Copying the sheet
+  // onto itself costs more than drawing the body twice.
   function put(row,h,y){ctx.save();ctx.beginPath();ctx.rect(0,row,size,h);ctx.clip();ctx.translate(-left,y-top);sprite();ctx.restore();}
   try{ctx=g;put(0,64,0);if(at)put(size-1,1,size-1-at);}finally{ctx=was;}
   g.globalCompositeOperation='source-atop';g.fillStyle=f.tint;g.globalAlpha=at?.5:.3;g.fillRect(0,at,size,64);if(at){g.fillStyle=f.deep;g.globalAlpha=.3;g.fillRect(0,at+7,size,64);}

@@ -98,7 +98,7 @@ function drawFarFog(t,amount){
   }
   layAir(S,x,y);
 }
-// Banks lie on floors and thin out upwards.
+// Banks lie on the evened floors, so that they climb a stair as a slope, and thin out upwards.
 function drawFogBanks(t,amount){
   var S=airSheet('near'),a=Math.floor(t*4),b=a>>1,up=a>>2,gain=Math.round(56+16*amount),base=Math.round(22*amount)-12,hex=airHaze();
   if(airStale(S,a+'/'+gain+hex,camX,camY)){
@@ -106,10 +106,10 @@ function drawFogBanks(t,amount){
     for(var i=0;i<w;i++){
       var x=x0+i,c=airColumn(x);
       for(var k=0;k<c.length;k++){
-        var f=c[k],y=f.y-y0;if(y<-1||y>S.h+AIR_BANK+8)continue;
-        var steep=Math.round(35*AIR_BANK/f.tall),least=base-((16-f.end)*(16-f.end)>>2),lift=Math.round(f.y-f.base);
-        for(var d=Math.max(-6,y-S.h),top=Math.min(f.tall+lift,y);d<top;d++){
-          var j=y-1-d,high=d-lift,v=((N[(high-up&63)*256+(x-a&255)]+N[(high*2+up+31&63)*256+(x+b&255)])*gain>>9)+least-(d<0?d*-8:high>0?high*steep>>4:0)+(D[(j+y0&3)*4+(x-a&3)]>>1)>>4;
+        var f=c[k],y=Math.round(f.base)-y0;if(y<-1||y>S.h+AIR_BANK+8)continue;
+        var steep=Math.round(35*AIR_BANK/f.tall),least=base-((16-f.end)*(16-f.end)>>2);
+        for(var d=Math.max(-6,y-S.h),top=Math.min(f.tall,y);d<top;d++){
+          var j=y-1-d,v=((N[(d-up&63)*256+(x-a&255)]+N[(d*2+up+31&63)*256+(x+b&255)])*gain>>9)+least-(d<0?d*-8:d*steep>>4)+(D[(j+y0&3)*4+(x-a&3)]>>1)>>4;
           if(v>0)px[j*w+i]=ink[v>3?3:v];
         }
       }

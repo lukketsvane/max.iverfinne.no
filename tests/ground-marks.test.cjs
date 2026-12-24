@@ -57,7 +57,7 @@ test('the gardener stands on their own shadow, on a ledge too', () => {
 test('dust has the colours of this garden and settles on the floor it came from', () => {
   for (const world of [5, 11]) {
     const { g, x, top } = room(world), ink = [...g.groundInk()]; g.puff(x, top, 9, .5); g.stepDust();
-    assert.ok(g.parts.length === 10 && g.parts.every(p => ink.includes(p.ink))); assert.ok(g.parts.some(p => p.vx < 0) && g.parts.some(p => p.vx > 0));
+    assert.ok(g.parts.length === 10 && g.parts.every(p => ink.includes(p.ink))); assert.ok(g.parts.filter(p => p.ink === ink[0]).length < 5, 'the brightest shade is the rarer one'); assert.ok(g.parts.some(p => p.vx < 0) && g.parts.some(p => p.vx > 0));
     steps(g, .3, dt => { g.updateParts(dt); for (const p of g.parts) assert.ok(p.y <= top, `garden ${world}: ${p.y - top} below the ledge`); });
     assert.ok(g.parts.filter(p => p.y === top).length > g.parts.length / 2, 'most of it lies on the ledge'); steps(g, .5, g.updateParts); assert.equal(g.parts.length, 0);
   }
@@ -177,16 +177,19 @@ test('a guest sees earth and a scorch mark of every blast once', () => {
   host.booms.length = 0; host.booms.push({ id: 900, x, y, t: .9, radius: 20, charge: 0 }, { id: 901, x, y, t: 0, strike: 'jab' }); sync(); guest.updateFeathers(.016); assert.equal(guest.scorches.length, 1, 'neither an old blast nor a punch');
 });
 
-test('High Tide, Night Relay and the plain garden colours stay as they were there', () => {
+test('High Tide, Night Relay and the review room keep their plain ground', () => {
   for (const mode of ['high-tide', 'night-relay']) {
     const { g, x, paint } = room(); g.rogueRun.mode = mode; if (mode === 'high-tide') g.rogueRun.survival = { base: 0, height: 0 };
     assert.deepEqual(paint(() => { g.drawShadows(); g.drawMarks(); g.bodyShadow(x, 0, 9, 0); }), [], mode); g.parts.length = 0; g.puff(x, 0, 4, .5); g.stepDust(); assert.ok(g.parts.every(p => !p.ink));
   }
+  const { game: g } = loadGame({ __masterMap: { width: 836, height: 561, spawn: { x: 31, y: 380 }, ground: { x: 0, y: 381, w: 836, h: 180 }, art: 'map.png' }, __pictures: true, __scenes: true }); g.resetRogueRun('test', { classId: 'mech' });
+  const shades = []; g.ctx.fillRect = () => shades.push(g.ctx.fillStyle); g.puff(g.P.x, g.P.y, 4, .5); g.bodyShadow(g.P.x, g.P.y, 9, 0); g.explode(g.P.x, g.P.y - 2, false, null, null); g.drawMarks();
+  assert.ok(g.parts.length === 4 && g.parts.every(p => !p.ink)); assert.equal(shades.length + g.scorches.length + g.feathers.filter(f => f.earth).length, 0, 'the review room');
 });
 
 test('a new garden starts without old marks, and no list grows without end', () => {
-  const { g, x, top, paint } = room(11); for (let i = 0; i < 30; i++) g.explode(x - 20 + i, top - 2, false, null, null);
-  assert.ok(g.scorches.length <= 12 && g.feathers.length <= 280); for (let i = 0; i < 400; i++) { g.P.x += 6; g.P.vx = 90; g.P.y = g.columnFloor(Math.round(g.P.x), top - 200, 0); g.P.grounded = true; g.updateParts(.066); } assert.ok(g.prints.length <= 90);
+  const { g, x, top, paint } = room(11); for (let i = 0; i < 30; i++) g.explode(x - 20 + i, top - (i % 2 ? 2 : 60), false, null, null); g.updateFeathers(.016);
+  assert.ok(g.scorches.length <= 12 && g.feathers.length <= 260); for (let i = 0; i < 400; i++) { g.P.x += 6; g.P.vx = 90; g.P.y = g.columnFloor(Math.round(g.P.x), top - 200, 0); g.P.grounded = true; g.updateParts(.066); } assert.ok(g.prints.length <= 90);
   for (let i = 0; i < 9000; i++) { g.camX = x + i - 100; g.bodyShadow(x + i, g.surfaceY(x + i), 9, 0); } assert.ok(g.floorsSeen.size <= 5010, `${g.floorsSeen.size}`);
   assert.ok(g.prints.length > 0); g.enterLevel(14, 'local', true); g.updateParts(.016); assert.equal(g.prints.length + g.scorches.length, 0);
   const next = room(); assert.equal(right(next.paint(() => next.g.bodyShadow(next.x, next.top, 19, 0))), next.x + 10);

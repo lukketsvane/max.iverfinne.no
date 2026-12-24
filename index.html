@@ -5495,7 +5495,6 @@ function burst(kind, x, y, vx, vy) {
       big: Math.random() < (big ? 0.5 : 0.25) });
   }
   booms.push({ x: x, y: y, t: 0, poof: true, big: big });
-  if (feathers.length > 260) feathers.splice(0, feathers.length - 260);
 }
 
 function scatterFrom(x) {
@@ -5633,6 +5632,7 @@ function refillBirds(dt) {
 
 function updateFeathers(dt) {
   guestBlasts();
+  if (feathers.length > 260) feathers.splice(0, feathers.length - 260);
   for (var i = feathers.length - 1; i >= 0; i--) {
     var f = feathers[i], from = f.y;
     if (!f.down) {

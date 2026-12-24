@@ -63,16 +63,16 @@ function drawShadows(){
   });
 }
 
-// Dust from a floor has that floor's colours, is thrown to both sides and settles again.
+// Dust from a floor has that floor's colours, two grains in three the quieter one, is thrown to both sides and settles again.
 function floorDust(p,x,floor){
   var side=p.x<x?-1:1;
-  p.floor=floor;p.ink=groundInk()[parts.length%3?0:1];p.big=parts.length&1;
+  p.floor=floor;p.ink=groundInk()[parts.length%3?1:0];p.big=parts.length&1;
   p.vx=p.vx*.6+side*(18+Math.abs(p.x-x)*10);p.x+=side*3;p.vy*=.6;
 }
 var dustN=0;
 function kickDust(x,floor,vx,vy,life){
   var n=++dustN*.37;
-  parts.push({x:x,y:floor,vx:vx*(.5+h1(n)),vy:vy*(.4+h1(n+.2)),l:life*(.6+h1(n+.4)*.6),m:life,floor:floor,ink:groundInk()[dustN%3?0:1],big:dustN&1});
+  parts.push({x:x,y:floor,vx:vx*(.5+h1(n)),vy:vy*(.4+h1(n+.2)),l:life*(.6+h1(n+.4)*.6),m:life,floor:floor,ink:groundInk()[dustN%3?1:0],big:dustN&1});
 }
 // A puff is a small lump that shrinks to a grain.
 function drawDust(p,a){
@@ -125,7 +125,6 @@ function throwEarth(b,count,angle){
     var n=b.id+angle+i*.17,a=-Math.PI*(.5+(h1(n)-.5)*angle),sp=60+h1(n+.05)*90;
     feathers.push({x:b.x,y:b.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,heavy:true,earth:true,big:i%3===0,ph:0,c:groundInk()[h1(n+.1)<.5?2:1],life:4});
   }
-  if(feathers.length>260)feathers.splice(0,feathers.length-260);
 }
 // A blast close above any floor burns it, and what it tears out there rains back around the crater.
 function burnFloor(b,w,seed){

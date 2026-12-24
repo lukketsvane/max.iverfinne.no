@@ -155,6 +155,15 @@ test('fog lies in banks on every floor, thins out upwards and never ends in an u
   assert.equal(part('short', 18), 0, 'a short ledge carries a low puff'); assert.ok(edge < 12, `an upright edge of ${edge} pixels`);
 });
 
+test('a bank climbs a step in the floor as a slope, not as a stair', () => {
+  const { g, x, soil, run } = bare(6, (x, soil) => [{ id: 'low', x: x - 60, y: soil - 70, w: 60, depth: 6 }, { id: 'high', x, y: soil - 78, w: 60, depth: 6 }]);
+  Object.assign(g.secrets, { world: 6, event: 'fog' }); run(300);
+  const seen = {}, under = [];
+  for (let n = 0; n < 40; n++) for (const [, X, Y] of run(30)) if (Y < soil - 50) (seen[X - x] ||= {})[Y - soil] = (seen[X - x][Y - soil] || 0) + 1;
+  for (let X = -30; X <= 30; X++) { const most = Math.max(...Object.values(seen[X])); under.push(Math.max(...Object.keys(seen[X]).filter(Y => seen[X][Y] > most / 2).map(Number))); }
+  assert.ok(under[0] - under[60] >= 7, 'the bank lies on both ledges'); assert.ok(under.every((Y, i) => !i || Math.abs(Y - under[i - 1]) <= 2), under.join());
+});
+
 test('in the real gardens no bank breaks off at the rim of a pool or below the end of a ledge', () => {
   for (const stage of [5, 14, 18]) {
     const { h, g, L } = enter(stage), o = Math.round(L.origin) - 500; look({ h, g }, g.P.x, g.P.y); g.drawFarAir(1);
