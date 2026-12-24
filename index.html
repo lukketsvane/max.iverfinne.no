@@ -4694,7 +4694,7 @@ function makeKrek(side,elite,kind){
 function staggerKrek(k,time){if(k.boss)return;if(isRat(k)){cancelRatAttack(k);ratState(k,'hurt');}if(k.divePhase)cancelPestDive(k);k.flee=Math.max(k.flee||0,time);k.fleeFromX=P.x;k.target=null;k.windup=0;k.attackTarget=null;k.healing=false;k.draining=false;k.chargeT=0;k.bite=.35;}
 function biteGarden(k,p,pressure){
   if(blockWithFireflies(p))return;
-  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=guardianFightHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*runDamageScale(),1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
+  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*runDamageScale(),1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
   if(defense.multiplier<1)p.guard=.35;
   p.health=clamp01(p.health-dmg);p.moisture=Math.max(0,p.moisture-.045);p.growth=Math.max(0,p.growth-(k.kind===1?.025:.018));p.hit=1;p.pulse=.3;
   cairnReducedBite(defense,cairnContact(k,context),before,{health:p.health});

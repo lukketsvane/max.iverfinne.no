@@ -701,8 +701,11 @@ Waves, gifts and lights:
 Guardians: a garden's own guardian fights three acts (`guardianActs`). Its health
 holds at each notch until a hit lands in a cyan opening; the bar dims meanwhile.
 Strikes go for a gardener on the court's ground, so they can be led off the
-plant. While it is awake one hit takes at most a third of a plant's or gardener's
-health (`guardianFightHit`). Roaming guardians, the Crown and High Tide are exempt.
+plant. Roaming guardians, the Crown and High Tide are exempt.
+
+One hit takes at most a third of a plant's or gardener's health in the twenty gardens
+(`cappedHit`), or a single bite would fell a full plant from about garden 13 on Medium.
+Only the Crown's own blows on a plant take more. The relic modes keep their own hits.
 
 Distant pests hover where a floor lies at most 28 px below them (`standoff`), within
 reach of Max's bombs. A moth mends a pest once over at most (`mended`), so every wave

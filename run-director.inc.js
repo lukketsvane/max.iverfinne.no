@@ -697,8 +697,8 @@ function enemyHpAfter(k,damage){
   if(k.exposed<=0)return Math.min(k.hp,notch+k.maxHp*.02);
   k.exposed=0;k.cool=Math.min(k.cool,.8);return notch;
 }
-// While a garden guardian is awake one hit takes at most a third of a plant or a gardener: three acts must leave time to answer.
-function guardianFightHit(damage,full){return bossEvent&&bossEvent.status==='active'&&bossEvent.stage<RUN_STAGES?Math.min(damage,full/3):damage;}
+// However strong they have grown, one hit takes at most a third of a plant or a gardener: there is always time to answer.
+function cappedHit(damage,full){return relicRunMode()?damage:Math.min(damage,full/3);}
 function damagePest(k,amount,x,build,context){
   if(coopGuest()||!k||k.hp<=0)return false;
   var frontal=k.kind===5&&!(k.flee>0)&&(x-k.x)*k.face>=-1;
@@ -783,7 +783,7 @@ function updateRunHazards(dt){
       if(highTideMode()&&h.tide&&!h.absorbed){var mother=highTidePlant(),tip=highTideTip();if(mother&&h.power>0&&Math.abs(tip.x-h.x)<h.r&&Math.abs(tip.y-h.y)<20){highTideDamagePlant(mother,.06*h.power,false,{source:h,kind:'hazard',pointX:tip.x,pointY:tip.y,accepted:true});}}
       if(!highTideMode()&&!h.absorbed&&!rootAbsorb(h))gardenPlots.forEach(function(p){if(h.power>0&&!p.dead&&Math.abs(p.x-h.x)<h.r&&Math.abs(surfaceY(p.x)-h.y)<20){
         if(blockWithFireflies(p))return;
-        p.health=clamp01(p.health-guardianFightHit(.12*h.power*runDamageScale(),1)*plantProtection(p,false));
+        p.health=clamp01(p.health-cappedHit(.12*h.power*runDamageScale(),1)*plantProtection(p,false));
         p.moisture=Math.max(0,p.moisture-.07);p.hit=1;
         if(p.health<=.01)plantFalls(p);
       }});

@@ -66,12 +66,12 @@ test('a gardener at the far end of the court draws every strike off the plant; a
   assert.ok(alone > 25, `${alone} strikes on the plant while nobody was there`);
 });
 
-test('while a guardian is awake no single hit takes more than a third of a plant, or of a gardener on Hard', () => {
+test('no single hit takes more than a third of a plant, or of a gardener on Hard, with a guardian awake or not', () => {
   const { g, k } = fight(15), plant = g.gardenPlots[0], hurt = act => { plant.health = 1; plant.dead = 0; act(); return 1 - plant.health; };
   g.runElapsed = 2600; const guard = g.makeKrek(1, false, 5); Object.assign(guard, { x: plant.x, y: g.surfaceY(plant.x) - 16 });
   const bite = () => g.biteGarden(guard, plant, 1), strike = () => { g.runHazards = [{ id: 1, type: 'spore', x: plant.x, y: g.surfaceY(plant.x), r: 12, tell: 0, total: 1, life: .45, hit: false, power: .7, sx: plant.x, sy: 0, guardianStage: 15, guardianOwner: k.ph }]; g.updateRunHazards(1 / 60); };
-  for (const [name, act] of Object.entries({ bite, strike })) { const lost = hurt(act); assert.ok(lost > .3 && lost <= 1 / 3 + 1e-9, `${name}: ${lost}`); }
-  g.bossEvent.status = 'ready'; assert.ok(hurt(bite) > .9, 'the waves keep their own bite');
+  for (const status of ['active', 'ready']) { g.bossEvent.status = status;
+    for (const [name, act] of Object.entries({ bite, strike })) { const lost = hurt(act); assert.ok(lost > .3 && lost <= 1 / 3 + 1e-9, `${status}, ${name}: ${lost}`); } }
   const hard = fight(3, 'hard').g, left = []; hard.runElapsed = 2600;
   for (let i = 0; i < 3; i++) { hard.seedVital().shield = 0; hard.damageGardener(null, 24 * hard.runDamageScale()); left.push(Math.round(hard.seedVital().hp)); }
   assert.deepEqual(left, [67, 33, 0], 'a gardener on Hard falls at the third hit too');

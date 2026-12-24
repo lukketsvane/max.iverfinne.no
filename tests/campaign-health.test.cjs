@@ -10,6 +10,7 @@ function fresh(difficulty='hard',classId='mech',mode='garden'){
 }
 function pest(g,fields={}){const k=Object.assign(g.makeKrek(1,false,0),{x:g.P.x+10,y:g.P.y-12,hp:100,maxHp:100,vx:0,vy:0,flee:0,scout:false,bite:0,windup:0},fields);g.floatKrek.push(k);return k;}
 function hazard(g,fields={}){return Object.assign(g.addRunHazard('spore',g.P.x,12,.6,.8,g.P.x+30,g.P.y-12,g.P.y),fields);}
+function fell(g,m){const v=g.seedVital(m);v.hp=1;v.shield=0;return g.damageGardener(m,99);}
 function party(difficulty='hard',count=2){
   const room={id:'campaign-health',host:ids[0],mode:'garden',members:ids.slice(0,count).map((id,i)=>({id,slot:i+1,ready:true,classId:['mech','polge','herbalist'][i],difficulty}))};
   const loadouts=Object.fromEntries(room.members.map(m=>[m.id,{classId:m.classId,difficulty}]));
@@ -73,10 +74,10 @@ test('the actual garden guardian volley damages Hard gardeners only after its am
   g.updateRunHazards(root.tell);close(g.seedVital().hp,100);g.updateRunHazards(.01);assert.ok(g.seedVital().hp<100);
 });
 test('campaign wounds recover only by a living watered plant after four seconds; physical ascent preserves HP',()=>{
-  const h=fresh(),g=h.game;assert.equal(g.damageGardener(null,40),true);g.updateCampaignHealth(4);close(g.seedVital().hp,60);
-  g.gardenPlots=[plot({id:1,x:g.P.x,health:.8,moisture:0})];g.updateCampaignHealth(1);close(g.seedVital().hp,60);
-  g.gardenPlots[0].moisture=.5;g.updateCampaignHealth(1);close(g.seedVital().hp,63);
-  g.rogueRun.clearedWorld=1;g.enterLevel(2);close(g.seedVital().hp,63);assert.equal(g.rogueRun.world,2);
+  const h=fresh(),g=h.game;assert.equal(g.damageGardener(null,30),true);g.updateCampaignHealth(4);close(g.seedVital().hp,70);
+  g.gardenPlots=[plot({id:1,x:g.P.x,health:.8,moisture:0})];g.updateCampaignHealth(1);close(g.seedVital().hp,70);
+  g.gardenPlots[0].moisture=.5;g.updateCampaignHealth(1);close(g.seedVital().hp,73);
+  g.rogueRun.clearedWorld=1;g.enterLevel(2);close(g.seedVital().hp,73);assert.equal(g.rogueRun.world,2);
   g.resetRogueRun('FRESH',{difficulty:'insane'});close(g.seedVital().hp,100);
 });
 test('host owns Hard/Insane HP, late snapshots, held Tend revives and paid handoff state',()=>{
@@ -84,7 +85,7 @@ test('host owns Hard/Insane HP, late snapshots, held Tend revives and paid hando
     const f=party(difficulty),g=f.g,q=f.peers[1].game,m=g.coop.members[ids[1]];hazard(g,{tell:0});g.updateRunHazards(.01);f.sync();
     assert.ok(g.seedVital(m).hp<100);close(q.seedVital().hp,g.seedVital(m).hp);assert.equal(q.damageGardener(null,99),false);
     g.coopInput(ids[1],{avatar:{...q.coopAvatar(),vital:{hp:100},hp:100},vital:{hp:100},actions:[]});assert.ok(g.seedVital(m).hp<100,'guest claims cannot heal');
-    g.seedVital(m).shield=0;assert.equal(g.damageGardener(m,1000),true);f.sync();assert.equal(q.seedDown(),true);
+    assert.equal(fell(g,m),true);f.sync();assert.equal(q.seedDown(),true);
     const x=m.avatar.x;g.coopInput(ids[1],{avatar:{...q.coopAvatar(),x:x+10,vital:{hp:100}},actions:[]});close(m.avatar.x,x);close(g.seedVital(m).hp,0);
     g.seedVital(g.coop.members[ids[0]]).shield=0;g.heldSpace=true;for(let i=0;i<31;i++)g.updateCampaignHealth(.1);g.heldSpace=false;f.sync();close(q.seedVital().hp,50);assert.equal(q.seedDown(),false);
     const hp=q.seedVital().hp,shield=q.seedVital().shield;q.coopRoster({...f.room,host:ids[1]});close(q.seedVital().hp,hp);close(q.seedVital().shield,shield);
@@ -92,9 +93,9 @@ test('host owns Hard/Insane HP, late snapshots, held Tend revives and paid hando
   }
 });
 test('campaign guests can perform actual Tend revives and health defeat retains a healthy PWA reservation',()=>{
-  const f=party('hard',3),g=f.g,helper=g.coop.members[ids[1]],hidden=g.coop.members[ids[2]];g.damageGardener(g.coop.members[ids[0]],1000);g.heldSpace=false;
+  const f=party('hard',3),g=f.g,helper=g.coop.members[ids[1]],hidden=g.coop.members[ids[2]];fell(g,g.coop.members[ids[0]]);g.heldSpace=false;
   for(let i=0;i<31;i++){f.h.advance(100);g.coopInput(ids[1],{avatar:{...helper.avatar,reviveHeld:true},actions:[]});g.updateCampaignHealth(.1);}assert.ok(g.seedVital(g.coop.members[ids[0]]).hp>=50);
-  hidden.left=true;g.seedVital(hidden);for(const id of ids.slice(0,2)){g.seedVital(g.coop.members[id]).shield=0;g.damageGardener(g.coop.members[id],1000);}g.updateCampaignHealth(.1);assert.equal(g.rogueRun.ended,false);
+  hidden.left=true;g.seedVital(hidden);for(const id of ids.slice(0,2))fell(g,g.coop.members[id]);g.updateCampaignHealth(.1);assert.equal(g.rogueRun.ended,false);
   const snapshot=f.sync(),q=f.peers[1].game;assert.equal(snapshot.members.some(m=>m.id===ids[2]),false);q.coopRoster({...f.room,host:ids[1]});q.updateCampaignHealth(.1);assert.equal(q.rogueRun.ended,false);
   q.coopRoster({...q.coop.network.room,members:f.room.members.slice(0,2)});q.updateCampaignHealth(.1);assert.equal(q.rogueRun.ended,true);
 });

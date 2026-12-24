@@ -80,7 +80,7 @@ Only the first player starting an empty shared garden chooses it. Once a run exi
 
 Easy is intentionally forgiving. It has much lower enemy damage, durability, density and wave budget, slower pressure growth and a longer opening grace period.
 
-Enemies grow stronger with time on every difficulty. A second in the garden you are in counts in full, a second spent on the way there a third. So each garden is a step harder than the last, and lingering in one is what makes it untenable. Nobody attacks in the first twelve seconds after a climb into the next garden, and no patrol comes in the twelve seconds after a cleared wave.
+Enemies grow stronger with time on every difficulty. A second in the garden you are in counts in full, a second spent on the way there a third. So each garden is a step harder than the last, and lingering in one is what makes it untenable. Nobody attacks in the first twelve seconds after a climb into the next garden, and no patrol comes in the twelve seconds after a cleared wave. However strong they have grown, one hit takes at most a third of a plant's health, and of a gardener's on Hard and Insane. Only the Hollow Crown's own blows on a plant take more.
 
 Ordinary gardens on **Hard and Insane** also give each gardener 100 HP. Actual warned enemy contacts and hazards cause damage; dodge, Tun and Brace retain their protection. A hit grants .85 seconds of immunity. After four seconds without damage, a nearby healthy, watered plant restores 3 HP per second. A grounded teammate holding Tend for three seconds revives a downed gardener at 50 HP. Health persists through physical ascent and host handoff; all-down ends the run. Easy and Medium retain their plant-focused, no-player-HP rules. Own bombs remain knockback-only for players.
 

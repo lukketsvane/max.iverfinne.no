@@ -47,7 +47,7 @@ function damageGardener(member,amount,warning,contact){
   if(gardenerDodging(member,a)){polgeAvoidedWarning(member,warning);return false;}
   if(remote?curledMember(member,a):a.tun>0)return false;
   var guarded=bracedMember(member,a);
-  amount=rattusAbsorbLastSeedDamage(member,guardianFightHit(amount,100)*(guarded?.35:1));
+  amount=rattusAbsorbLastSeedDamage(member,cappedHit(amount,100)*(guarded?.35:1));
   if(contact)cairnStrike(member,contact);
   v.hp=Math.max(0,v.hp-amount);v.shield=.85;v.hurt=4;v.revive=0;
   if(!member||member.id===coop.me){P.hurt=.4;shake=Math.max(shake,2);}
