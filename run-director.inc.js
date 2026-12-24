@@ -769,6 +769,8 @@ function sporeAim(h){
 }
 function updateRunHazards(dt){
   for(var i=runHazards.length-1;i>=0;i--){
+    // A guardian that falls to a parry takes its other strikes with it.
+    if(i>=runHazards.length)continue;
     var h=runHazards[i];
     if(h.tell>0){h.tell=Math.max(0,h.tell-dt);if(!h.tell)rootAbsorb(h);continue;}
     if(h.crownOrbit){

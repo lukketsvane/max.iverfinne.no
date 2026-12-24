@@ -4749,6 +4749,8 @@ function updateKrek(dt){
   // Nobody comes before there has been time to look around and sow.
   if(!active&&floatKrek.length===0&&rogueRun.worldElapsed>QUIET)krekSpawnT=Math.min(krekSpawnT,4);
   for(var i=floatKrek.length-1;i>=0;i--){
+    // A pest that is parried can take others with it.
+    if(i>=floatKrek.length)continue;
     var k=floatKrek[i],pressure=raidPressure();k.flash=Math.max(0,k.flash-dt*5);k.guard=Math.max(0,(k.guard||0)-dt);k.think-=dt;k.bite=Math.max(0,k.bite-dt);k.lampCooldown=Math.max(0,(k.lampCooldown||0)-dt);k.hitStaggerCooldown=Math.max(0,(k.hitStaggerCooldown||0)-dt);k.startle=Math.max(0,(k.startle||0)-dt);
     if(k.glue>0)k.glue-=dt;
     if(k.burn>0){var burnContext=mycelBurnContext(k),burnStep=Math.min(dt,k.burn);k.burn-=burnStep;var burnDamage=burnStep*k.burnRate*runPlayerPower()/runDurabilityScale(k);k.hp=enemyHpAfter(k,burnDamage);if(k.hp<=0){floatKrek.splice(i,1);burstKrek(k,burnContext);continue;}if(k.burn<=0)mycelSetBurnCause(k,null);}
