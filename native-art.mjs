@@ -100,6 +100,8 @@ export function createNativeArt() {
     } else if (enemy.boss && enemy.attackT > 0) {
       name = phase + 'attack';
       progress = 1 - enemy.attackT / (enemy.attackDuration || .5);
+    } else if (enemy.kind === 5 && enemy.guard > 0) {
+      name = 'guard';
     } else if (enemy.flash > 0 || enemy.boss && time - clock.hitAt < .3) {
       name = (enemy.boss ? phase : '') + 'hurt';
       progress = enemy.boss && Number.isFinite(clock.hitAt) ? (time - clock.hitAt) / .3 : 1 - Math.min(1, enemy.flash);

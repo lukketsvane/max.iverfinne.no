@@ -686,7 +686,7 @@ function damagePest(k,amount,x,build,context){
   }
   if(k.boss&&k.exposed>0)factor*=2;
   var damage=amount*factor*runPlayerPower()/runDurabilityScale(k);
-  var beforeHp=k.hp;k.hp=enemyHpAfter(k,damage);k.flash=1;if(context&&k.hp<beforeHp)context.useful=true;
+  var beforeHp=k.hp;k.hp=enemyHpAfter(k,damage);if(frontal)k.guard=.35;else k.flash=1;if(context&&k.hp<beforeHp)context.useful=true;
   if(k.bossId==='moon-moth'&&k.healing&&k.windup>0){k.healing=false;if(k.guardianStage&&!k.tideBoss)openGuardian(k,3.4);else{k.windup=0;k.exposed=k.guardianStage?2.2:1.4;k.cool=k.exposed+.8;}}
   if(build&&build.emberStacks>=3){k.burn=1.6;k.burnRate=.35;mycelSetBurnCause(k,context);}
   if(!(build&&build.cairnExactStagger)&&!(context&&context.skipHitStagger)&&!k.boss&&!frontal&&(k.divePhase===1||isRat(k)&&k.windup>0||k.healing||!(k.hitStaggerCooldown>0))){staggerKrek(k,.42);k.hitStaggerCooldown=Math.min(3,Math.max(0,runElapsed)/180);}
@@ -956,13 +956,13 @@ function updateEnemyRole(k,dt){
   }
   if(k.kind===6){
     var friend=null,fd=110;
-    floatKrek.forEach(function(q){var d=Math.hypot(q.x-k.x,q.y-k.y);if(q!==k&&!q.boss&&q.kind!==6&&q.hp>0&&q.hp<q.maxHp&&d<fd){friend=q;fd=d;}});
+    floatKrek.forEach(function(q){var d=Math.hypot(q.x-k.x,q.y-k.y);if(q!==k&&!q.boss&&q.kind!==6&&q.hp>0&&q.hp<q.maxHp&&(q.mended||0)<q.maxHp&&d<fd){friend=q;fd=d;}}); // A pest is mended once over at most.
     k.healing=false;
     if(friend){
       k.healX=friend.x;k.healY=friend.y;
       if(moveEnemyTo(k,friend.x-k.face*20,friend.y-10,dt,17)<34){
         if(k.windup<=0){k.windup=.9;k.tell=.9;}
-        else {k.windup-=dt;if(k.windup<=0){healPest(friend,.55);friend.flash=.3;k.bite=.9;}}
+        else {k.windup-=dt;if(k.windup<=0){var hurt=friend.hp;healPest(friend,.55);friend.mended=(friend.mended||0)+friend.hp-hurt;friend.flash=.3;k.bite=.9;}}
         if(k.bite>0)k.windup=0;
         k.healing=true;
       }
@@ -1523,6 +1523,7 @@ function drawRoleEnemy(k,x,y,t){
   if((k.kind<3||k.kind>6)&&k.kind!==9&&k.kind!==10&&k.kind!==11)return false;
   if(k.kind===6&&k.healing){ctx.fillStyle='#ad93bd';ctx.globalAlpha=.6;
     for(var a=0;a<7;a++){var q=a/7;ctx.fillRect(Math.round(x+(k.healX-k.x)*q),Math.round(y+(k.healY-k.y)*q),1,1);}ctx.globalAlpha=1;}
+  if(k.guard>0){var spark=Math.round((.35-k.guard)*20);ctx.fillStyle='#c0b789';for(var b=-1;b<2;b++)ctx.fillRect(x+k.face*(8+spark),y+b*(2+spark),1,1);} // A blocked hit glances off the shield.
   if(k.windup>0){var gap=7+Math.ceil(3*k.windup/(k.tell||1));ctx.fillStyle='#e4b15d';ctx.fillRect(x-gap,y-3,2,3);ctx.fillRect(x+gap,y-3,2,3);}
   if(k.elite){ctx.fillStyle='#dcc477';ctx.fillRect(x-2,y-9,5,1);ctx.fillRect(x,y-11,1,2);}
   return true;

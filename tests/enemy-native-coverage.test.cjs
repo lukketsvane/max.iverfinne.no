@@ -188,7 +188,7 @@ test('role combat states and both facings actually select valid native animation
       const states = [[kind === 5 ? 'guard' : 'idle', {}], ['move', { vx: 40 }], ['windup', { windup: .5 }], ['hurt', { flash: .5 }]];
       if (kind === 3) states.push(['carry', { stolen: 1 }]);
       if (kind === 4) states.push(['channel', { bite: 1 }]);
-      if (kind === 5) states.push(['exposed', { flee: 1 }]);
+      if (kind === 5) states.push(['exposed', { flee: 1 }], ['guard', { guard: .2, vx: 40, flee: .5 }]);
       if (kind === 6) states.push(['heal', { healing: true, healX: 100.2, healY: 100.2 }]);
       if (kind === 10) states.push(['drain', { draining: true }]);
       if (kind === 11) states.push(['charge', { chargeT: .3, chargeV: 110 }]);

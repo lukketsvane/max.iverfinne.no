@@ -37,6 +37,23 @@ test('an armoured pest drops its front guard only while a hit from behind stagge
   assert.equal(hit(1), guarded);
 });
 
+test('a blocked hit shows on the shield instead of flashing like a wound, and the sparks end by themselves', () => {
+  const { game: g } = fresh(), k = g.makeKrek(1, false, 5);
+  Object.assign(k, { x: g.P.x, y: g.P.y - 14, hp: 1000, maxHp: 1000, bite: 9 }); g.floatKrek = [k];
+  g.damagePest(k, 1, k.x + k.face * 10); assert.equal(k.flash, 0); assert.ok(k.guard > 0);
+  for (let i = 0; i < 60; i++) g.updateKrek(1 / 60); assert.equal(k.guard, 0);
+  g.damagePest(k, 1, k.x - k.face * 10); assert.equal(k.flash, 1); assert.equal(k.guard, 0);
+});
+
+test('a healing moth mends a pest once over at most, so a guarded pair cannot hold a wave for ever', () => {
+  const { game: g } = fresh(), beetle = g.makeKrek(1, false, 5), moth = g.makeKrek(1, false, 6), y = g.P.y - 60;
+  const pair = seconds => { for (let t = 0; t < seconds && g.floatKrek.includes(beetle); t += .05) { Object.assign(beetle, { x: g.P.x, y, vx: 0, vy: 0, bite: 9 }); g.updateKrek(.05); } };
+  Object.assign(beetle, { x: g.P.x, y, face: 1, raid: true, hp: 1, maxHp: 2 }); Object.assign(moth, { x: g.P.x - 20, y: y - 10, raid: true, hp: 1000, maxHp: 1000 }); g.floatKrek = [beetle, moth];
+  pair(8); assert.equal(beetle.hp, 2, 'a wounded pest left alone is whole again');
+  let hits = 1; for (; hits <= 40 && !g.damagePest(beetle, 1, beetle.x + beetle.face * 10); hits++) pair(4);
+  assert.ok(hits <= 14, `${hits} hits on the shield`);
+});
+
 test('puzzles, meetings, nests and the hidden glint stand on open, dry soil inside the garden', () => {
   const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: 5 }), g = h.game, S = h.window.MaxStageLayout; g.resetRogueRun('test', { classId: 'mech' });
   const wide = { lights: 26, plates: 40, bells: 30 };
