@@ -200,7 +200,8 @@ test('a walking and jumping gardener can bring all three lights home for healing
   plant.health = .4;
   for (let step = 0; step < 3; step++) {
     assert.equal(g.rogueRun.firefly.step, step);
-    assert.equal(g.levelGuideObjective().target, g.rogueRun.firefly);
+    const light = g.rogueRun.firefly, target = g.levelGuideObjective().target;
+    assert.ok(target.x === light.x && target.y === light.y + (step === 2 ? 14 : 0), 'the arrow leads to the light, and at last to the soil of the plant');
     for (let frame = 0; frame < 480 && g.rogueRun.firefly?.step === step; frame++) {
       const dx = g.rogueRun.firefly.x - g.P.x;
       if (step === 1 && g.P.grounded && Math.abs(dx) < 15) g.doJump(false);

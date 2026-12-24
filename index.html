@@ -1148,7 +1148,7 @@ function physics(dt, inp) {
   if(layout.hazards&&layout.hazards.length)pictureLava();
   if(rock){P.x=rock.x;P.y=rock.y;if(rock.wall)P.vx=0;if(rock.ceil&&P.vy<0)P.vy=0;if(P.vy>=0&&rock.top&&(runner||rock.step))P.platform=rock.top;}
 
-  var g = highTideMode()?rogueRun.survival.base+110:window.MaxLevels.floorAt(activeTerrainLayout(),P.x,P.y,surfaceY),landing=P.vy>=0&&!lightsCarry()?window.MaxStageLayout.landing(layout,oldX,oldY,P.x,P.y):null;
+  var g = highTideMode()?rogueRun.survival.base+110:window.MaxLevels.floorAt(activeTerrainLayout(),P.x,P.y,surfaceY),landing=P.vy>=0&&!lightsThrough()?window.MaxStageLayout.landing(layout,oldX,oldY,P.x,P.y):null;
   if(P.vy>=0&&rock&&rock.top&&(runner||rock.step)){var rockSupport=window.MaxStageLayout.support(layout,rock.top,P.x);if(rockSupport)g=Math.min(g,rockSupport.y);}
   if(landing&&landing.y<g){g=landing.y;P.platform=landing.id;}
   else if(P.platform&&P.grounded){
@@ -5963,7 +5963,7 @@ function listenRun(){
   });
 }
 
-var camX = 0, camY = 0, fallTop = 0, started = false;
+var camX = 0, camY = 0, started = false;
 
 function rect(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x | 0, y | 0, w | 0, h | 0); }
 
@@ -6716,10 +6716,12 @@ function frame(now) {
 
   updateCrownCanvasScale();
   var look = Math.max(-26,Math.min(26,P.vx*.30));
-  // Faster than any jump ends, the picture runs ahead of the fall and shows the floor before the feet reach it.
-  // A stomp is that fast from its top; it counts as the fall it would be from there.
-  if(P.grounded||P.vy<=0)fallTop=P.y;
-  var fall = P.st==='free'&&!P.grounded ? Math.min(104,Math.max(0,Math.min(P.vy,Math.sqrt(2*GRAV*Math.max(0,P.y-fallTop)))-170)*1.2) : 0;
+  // Faster than any jump ends, the picture runs ahead of the fall, as far as the floor below, and shows it before the feet reach it.
+  var fall = 0;
+  if(P.st==='free'&&P.vy>170){
+    var soil=bodyFloorY(P.x,P.y),ledge=window.MaxStageLayout.landing(stageLayout(),P.x,P.y,P.x,soil);
+    fall=Math.max(0,Math.min(104,(P.vy-170)*1.2,(ledge?ledge.y:soil)-P.y));
+  }
   var tx = P.x - IW * 0.5 + look, ty = P.y - climbAnchor() + fall;
   var crownCamera=crownFightCamera(tx,ty);tx=crownCamera.x;ty=crownCamera.y;
   if(crownResultPresentation){tx=crownResultPresentation.x;ty=crownResultPresentation.y;}

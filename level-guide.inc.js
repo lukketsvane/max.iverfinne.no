@@ -9,7 +9,7 @@ function guideLines(text,width){
   });
   if(line)lines.push(line);return lines;
 }
-var guideLabelQueue=[],guideCollecting=false;
+var guideLabelQueue=[],guideCollecting=false,guideLabel=null;
 function beginGuideLabels(){guideLabelQueue=[];guideCollecting=true;}
 function flushGuideLabels(){
   guideCollecting=false;
@@ -100,7 +100,7 @@ function gardenObjective(){
   if(f){
     var open=openLights(f),light=open.length?nearestLight(open):f,last=f.count-f.step;
     return {id:'firefly',text:!f.step&&f.limit-f.left<2?'LIGHTS FOR A SHIELD':(last===1?'BRING IT HOME':(open.length||last===2)&&Math.abs(light.x-P.x)<24&&P.y>light.y&&P.y-light.y<50?'JUMP FOR IT':
-      open.length?'CATCH THEM ALL':'CHASE THE LIGHT')+'  '+(f.swarm?f.step+'/'+(f.count-1):f.step+1+'/'+f.count),ink:f.left<(open.length?4:2)?'#ffae71':'#f5d25a',target:light};
+      open.length?'CATCH THEM ALL':'CHASE THE LIGHT')+'  '+(f.swarm?f.step+'/'+(f.count-1):f.step+1+'/'+f.count),ink:f.left<(open.length?4:2)?'#ffae71':'#f5d25a',target:last===1?{x:f.x,y:f.y+14}:light};
   }
   var choice=rewardGuideObjective();
   if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
@@ -188,10 +188,14 @@ function guideFall(x,y){
   return Math.max.apply(null,falls)-Math.min.apply(null,falls)>12?null:falls[1];
 }
 function mapGuideEnds(f){
-  // A ladder is got on and off at both ends and at every landing it passes.
+  // A ladder is got on and off at both ends, at every landing it passes and at every wall that ends right beside it.
   (guideMap.layout.ladders||[]).forEach(function(q){
-    var stops=[q.bottom,q.top];guideMap.layout.platforms.forEach(function(p){if(!p.solid&&p.y>q.top&&p.y<q.bottom&&q.x>=p.x&&q.x<=p.x+p.w)stops.push(p.y);});
-    stops.forEach(function(y){if(guideFloor(q.x,y)===guideMap.done)stops.forEach(function(to){if(to!==y)addGuideWay({x:q.x,y:y},q.x,to,true);});});
+    var stops=[{x:q.x,y:q.bottom},{x:q.x,y:q.top}];
+    guideMap.layout.platforms.forEach(function(p){
+      var x=p.solid?Math.max(p.x+2,Math.min(p.x+p.w-2,q.x)):q.x;
+      if(p.y>q.top&&p.y<q.bottom&&x>=p.x&&x<=p.x+p.w&&Math.abs(x-q.x)<=10&&!window.MaxStageLayout.inRock(guideMap.layout,x,p.y-4))stops.push({x:x,y:p.y});
+    });
+    stops.forEach(function(a){if(guideFloor(a.x,a.y)===guideMap.done)stops.forEach(function(b){if(b.y!==a.y)addGuideWay({x:q.x,y:a.y},b.x,b.y,true);});});
   });
   [-1,1].forEach(function(side){
     var q=f.path[side<0?0:f.path.length-1],seen=[];
@@ -244,20 +248,25 @@ function currentRoutes(){
 // The nearest soil by the ways there are: straight below there may be none, or no way down.
 function nearestSoil(){
   var best=null,least=Infinity;
-  if(guideMap.layout===stageLayout())[].concat.apply([],currentRoutes()).forEach(function(n){
+  // A floor without a way to it has no entry in the list of ways.
+  if(guideMap.layout===stageLayout())currentRoutes().forEach(function(ways){ways.forEach(function(n){
     var f=guideMap.floors[n.at],from=guideSpot(f,n.x);
     [-1,1].forEach(function(side){
       // With soil on both sides: right at an edge a Tend finds rock or water.
       for(var i=from,q;(q=f.path[i])&&n.cost+Math.abs(q.cost-f.path[from].cost)<least;i+=side)
         if([i-2,i,i+2].every(function(j){return f.path[j]&&f.path[j].soil;})){best=q;least=n.cost+Math.abs(q.cost-f.path[from].cost);return;}
     });
-  });
+  });});
   return best;
 }
 function nearestLight(open){
-  var best=open[0],least=Infinity;
-  open.forEach(function(q){var way=guideWay(q.x,q.y),cost=way?way.cost:1e5+Math.hypot(q.x-P.x,q.y-P.y);if(cost<least){least=cost;best=q;}});
-  return best;
+  // The arrow keeps to its light unless another is three times nearer. Ways up and down differ, so it would turn back and forth.
+  var kept=guideMap.light,best=open[0],least=Infinity;
+  open.forEach(function(q){
+    var way=guideWay(q.x,q.y),cost=way?way.cost:1e5+Math.hypot(q.x-P.x,q.y-P.y);if(kept&&kept.x===q.x&&kept.y===q.y)cost/=3;
+    if(cost<least){least=cost;best=q;}
+  });
+  return guideMap.light=best;
 }
 // How far a spot is and the first step towards it, or null where no way is known.
 function guideWay(x,y){
@@ -275,13 +284,14 @@ function boonCards(){
   var q=perkMenu.getBoundingClientRect(),view=cv.getBoundingClientRect(),s=IW/view.width;
   return {left:Math.floor((q.left-view.left)*s),right:Math.ceil((q.left+q.width-view.left)*s),top:Math.floor((q.top-view.top)*s),bottom:Math.ceil((q.top+q.height-view.top)*s)};
 }
-// One arrow: on the next step of the way, or at the edge of the screen it lies beyond. Anything alive is pointed at directly.
+// One arrow: on the next step of the way, or at the edge of the screen it lies beyond. Anything alive is pointed at directly,
+// and so is the plant from above it while the lights carry the gardener.
 function guideArrow(q,top){
   if(!q.target)return null;
-  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'||q.id==='firefly'&&lightsCarry()?null:guideWay(x,y),step=way&&way.first,dir='down',sx,sy;
+  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'||q.id==='firefly'&&lightsCarry()&&P.y<y?null:guideWay(x,y),step=way&&way.first,dir='down',sx,sy;
   var cards=boonCards(),above=cards&&cards.top<IH/2,low=Math.min(IH-20,cards&&!above?cards.top-4:IH);
   // The first row below cards that hang there, and below the label where that had to give way to them.
-  function clear(){var at=Math.max(7,Math.min(IW-8,sx));return above&&at>cards.left-7&&at<cards.right+7?cards.bottom+(q.urgent&&cards.left<q.text.length*6+8?17:4):0;}
+  function clear(){var at=Math.max(7,Math.min(IW-8,sx));return above&&at>cards.left-7&&at<cards.right+7?cards.bottom+((q.urgent||q.id==='firefly')&&cards.left<q.text.length*6+8?17:4):0;}
   function seen(){sx=Math.round(x-camX);sy=Math.round(y-camY);return sx>=7&&sx<=IW-7&&sy>=Math.max(top,clear())&&sy<=low;}
   if(seen()&&(!step||q.id!=='plant'&&q.id!=='soil'&&q.id!=='summon')){
     // Soil looks much like stone. The shrine marks itself only up close; seen from further away it could be any altar.
@@ -289,7 +299,10 @@ function guideArrow(q,top){
   }
   if(step){
     x=step.x;y=step.y;
-    if(step.ladder){dir=y<step.fy?'up':'down';y=(P.st==='ladder'?P.y:step.fy)-14;}
+    if(step.ladder){
+      dir=P.st==='ladder'&&x!==step.fx&&P.y<=y&&P.y>y-12?x<step.fx?'left':'right':y<step.fy?'up':'down';
+      x=step.fx;y=(P.st==='ladder'?P.y:step.fy)-14;
+    }
   }
   if(!seen())dir=sx<7?'left':sx>IW-7?'right':sy<top?'up':'down';
   return {x:Math.max(5,Math.min(IW-10,sx-2)),y:Math.max(top+15+(worldBanner>0&&secretWord()?13:0),clear(),Math.min(low-8,sy-14)),dir:dir};
@@ -315,12 +328,15 @@ function drawRouteGuides(){
     rect(x,y-9,1,9,'#526a61');drawArrow(x-2,y-13,room.secret.x>q.x?'right':'left',taken?'#647967':'#a9c996');
   });
 }
+// The first row of the label, below the boons.
+function guideTop(boonCount){return safeTopArt()+15+Math.max(0,Math.ceil(boonCount/8)-1)*11;}
 function drawLevelGuide(boonCount){
+  guideLabel=null;
   var q=levelGuideObjective();if(!q||warp)return;
   growGuideMap();
-  var rows=Math.ceil(boonCount/8),top=safeTopArt()+15+Math.max(0,rows-1)*11;
+  var top=guideTop(boonCount);
   drawGuideTarget(q,top);
-  if(!q.urgent&&(rogueRun.choice||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
+  if(!q.urgent&&(rogueRun.choice&&q.id!=='firefly'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
   if(q.id==='choice'){
     var sx=Math.round(q.target.x-camX),sy=Math.round(q.target.y-camY+Math.sin(tSec*2.5+(q.target.ph||0)));
     if(sx>=8&&sx<IW-8&&sy>=top+12&&sy<IH-18){
@@ -340,7 +356,7 @@ function drawLevelGuide(boonCount){
   var cx=IW/2,y=top+2,cards=boonCards();
   // Beside or below the boon cards where those hang from the top.
   if(cards&&cards.top<y+12){if(cards.left>=text.length*6+8)cx=cards.left/2;else y=cards.bottom+4;}
-  var bounds=drawGuideLabel(text,cx,y,q.ink);
+  var bounds=guideLabel=drawGuideLabel(text,cx,y,q.ink);
   if(worldBanner>0&&!rogueRun.choice&&secretWord())drawGuideLabel(secretWord(),IW/2,bounds.y+bounds.h+5);
   if(q.id==='calling'||q.id==='firefly'){
     var fill=q.id==='calling'?bossEvent.hold:rogueRun.firefly.left/rogueRun.firefly.limit;

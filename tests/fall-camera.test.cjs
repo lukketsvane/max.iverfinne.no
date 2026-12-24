@@ -13,12 +13,13 @@ function fall(view, stage, ledge, side, classId = 'mech', stompAt = 0) {
   g.krekSpawnT = 999; g.worldBanner = 0;
   Object.assign(P, { x, y: S.support(L, p.id, x).y, vx: 0, vy: 0, grounded: true, st: 'free', platform: p.id });
   h.tick(1000 / 60); h.tick(1000 / 60);
-  const top = P.y, key = side < 0 ? 'ArrowLeft' : 'ArrowRight', below = []; h.key('keydown', key);
+  const top = P.y, key = side < 0 ? 'ArrowLeft' : 'ArrowRight', below = []; let low = -Infinity; h.key('keydown', key);
   for (let i = 0; i < 300 && !(P.grounded && P.y > top + 30); i++) {
-    h.tick(1000 / 60); if (!P.grounded) below.push(g.IH - (P.y - g.camY)); if (i === 24) h.key('keyup', key);
+    h.tick(1000 / 60); low = Math.max(low, g.camY); if (!P.grounded) below.push(g.IH - (P.y - g.camY)); if (i === 24) h.key('keyup', key);
     if (stompAt && !P.pounce && P.y > top + stompAt) h.key('keydown', 'e');
   }
-  return { below, drop: P.y - top, view: [g.IW, g.IH] };
+  const drop = P.y - top; for (let i = 0; i < 90; i++) { h.tick(1000 / 60); low = Math.max(low, g.camY); }
+  return { below, drop, view: [g.IW, g.IH], past: low - g.camY };
 }
 // A gardener at rest on the shrine court of garden 5.
 function stand(classId) {
@@ -35,6 +36,7 @@ test('a long fall never leaves the picture, and the floor shows before the feet 
     assert.deepEqual(q.view, VIEWS[view]); assert.ok(q.drop > drop, `${where}: fell ${q.drop}`);
     assert.ok(Math.min(...q.below) > 0 && Math.max(...q.below) < q.view[1] - 26, `${where}: the whole gardener stays in the picture, ${Math.min(...q.below)} to ${Math.max(...q.below)}`);
     assert.ok(q.below.at(-20) > 40, `${where}: a third of a second before landing ${q.below.at(-20)} px show below the feet`);
+    assert.ok(q.past <= 1, `${where}: the picture comes to rest without running ${q.past} px past the floor`);
   }
 });
 

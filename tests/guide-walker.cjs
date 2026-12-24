@@ -12,7 +12,7 @@ function follow(g, target, top = 48) {
     if (typeof target === 'function') { const next = target(); if (P.grounded && !next) return t; spot = next || spot; }
     else if (P.grounded && Math.abs(P.x - spot.x) <= 10 && Math.abs(P.y - spot.y) <= 6) return t;
     let axis = 0, climb = 0;
-    if (P.st === 'ladder') { climb = step && step.y < step.fy ? -1 : 1; if (step && step.y < step.fy ? P.y < step.y - 1 : P.y > step.y - 5) axis = climb = 1; }
+    if (P.st === 'ladder') { climb = step && step.y < step.fy ? -1 : 1; if (step && step.y < step.fy ? P.y < step.y - 1 : P.y > step.y - 5) { axis = step && Math.sign(step.x - step.fx) || 1; climb = 1; } }
     else if (!P.grounded) axis = step ? toward(step.x) : spot.jump ? toward(spot.x) : 0;
     else {
       const way = g.guideWay(spot.x, spot.y);

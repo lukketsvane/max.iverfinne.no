@@ -349,7 +349,8 @@ function lightSwarm(f){
         var q={x:floor.path[i].x,y:floor.path[i].y,at:at};
         // Any of them may be the last one, so the slowest gardener has to be able to walk home from each in time.
         if(Math.abs(q.x-f.home)<=160&&guideCost(from,at,q.x)<=400&&guideCost(home,at,q.x)<=40*lightTime({x:q.x,y:q.y-36},{x:f.home,y:y-14})&&
-          !playerWetAt(q.x,q.y)&&jumpRoom(q.x,q.y,26)&&!window.MaxStageLayout.landing(stageLayout(),q.x,q.y-50,q.x,q.y-5))spots.push(q);
+          !playerWetAt(q.x,q.y)&&jumpRoom(q.x,q.y,26)&&!window.MaxStageLayout.landing(stageLayout(),q.x,q.y-50,q.x,q.y-5)&&
+          !(stageLayout().ladders||[]).some(function(l){return Math.abs(l.x-q.x)<=12&&l.top<q.y&&l.bottom>q.y-38;}))spots.push(q); // Up is a jump there.
       }
     });
   }
@@ -380,7 +381,7 @@ function lightFirefly(f){
   var trail=f.swarm?open.concat(f.step<f.count?home:[]):fireflyTrail(f).slice(f.step),light=trail[0],next=trail[1]||(f.step?caught:light);
   if(!light)return false;
   if(!f.swarm)f.count=f.step+trail.length;
-  if(!open.length)f.limit=f.left=lightTime(f,light);
+  if(!open.length)f.limit=f.left=lightTime(f,light)+(f.swarm?2:0); // The throw itself takes about two seconds.
   f.x=light.x;f.y=light.y;f.nx=next.x;f.ny=next.y;
   return true;
 }
@@ -396,6 +397,13 @@ function liftByLights(f){
 function lightsCarry(){
   var f=rogueRun.firefly;
   return !!P.carried&&!!f&&f.step===f.count-1&&P.st==='free'&&!P.wet&&!P.pounce&&!(heldDown||heldSpace||swipeDown);
+}
+// Above the plant a ledge lets them through only while another floor lies further down that is not far beneath the plant.
+// Nobody sinks into a pit.
+function lightsThrough(){
+  if(!lightsCarry())return false;
+  var soil=rogueRun.firefly.y+14,y=P.y+8;
+  return P.y<soil-4&&(bodyFloorY(P.x,y)<=soil+20||!!window.MaxStageLayout.landing(stageLayout(),P.x,y,P.x,soil+20));
 }
 // On that flight sparks hang to both sides of the straight line home, about one for each second. They follow from where
 // it began (nx, ny) and where it ends (x, y), so every player sees the same ones.
@@ -1470,16 +1478,16 @@ function drawFireflies(t){
   var f=rogueRun.firefly,gold='#f5d25a',cream='#fbf4cf';
   if(f){
     // The light after this one waits dimly, so the next hop can be planned.
-    var nx=Math.round(f.nx-camX),ny=Math.round(f.ny-camY),open=openLights(f),x,y;
+    var nx=Math.round(f.nx-camX),ny=Math.round(f.ny-camY),open=openLights(f),top=guideTop(runHudBoons().length),x,y;
     if(!open.length&&f.step<f.count-1){disc(nx,ny,4,'rgba(245,210,90,.14)');rect(nx-1,ny-1,2,2,'#a08a48');}
     (open.length?open:[f]).forEach(function(q,i){
       x=Math.round(q.x-camX);y=Math.round(q.y-camY+Math.sin(t*5+i)*1.5);var wing=Math.sin(t*18+i)>0?1:0;
       disc(x,y,9,'rgba(245,210,90,.16)');disc(x,y,5,'rgba(245,210,90,.30)');
       rect(x-2,y-2,5,5,'#4c3c22');rect(x-1,y-2,3,5,gold);rect(x-2,y-1,5,3,gold);
       rect(x-1,y-1,3,3,cream);rect(x-4,y-2-wing,3,1+wing,'#bbebd7');rect(x+2,y-2-wing,3,1+wing,'#bbebd7');
-      // Of several, those beyond the screen glint at its edge.
-      var ex=Math.max(3,Math.min(IW-4,x)),ey=Math.max(safeTopArt()+32,Math.min(IH-8,y));
-      if(open.length&&(ex!==x||ey!==y)){disc(ex,ey,4,'rgba(245,210,90,.22)');rect(ex-1,ey-1,3,3,gold);rect(ex,ey,1,1,cream);}
+      // Of several, those beyond the screen or behind the label glint at the edge, below the label.
+      var ex=Math.max(3,Math.min(IW-4,x)),ey=Math.max(top+17,Math.min(IH-8,y));
+      if(open.length&&(ex!==x||ey!==y&&(y<0||y>top-3))){disc(ex,ey,4,'rgba(245,210,90,.22)');rect(ex-1,ey-1,3,3,gold);rect(ex,ey,1,1,cream);}
     });
     lightSparks(f).forEach(function(q){
       if(f.got&q.bit)return;
@@ -1539,7 +1547,7 @@ function drawRunExploration(t){
       for(var g=0;g<guardCount;g++)ctx.fillRect(x-(guardCount-1)*2+g*4,y-31,2,2);
       ctx.fillRect(x,y-29,1,3);ctx.fillRect(x-2,y-27,1,1);ctx.fillRect(x+2,y-27,1,1);ctx.fillRect(x-1,y-26,3,1);
       // The altar already displays its reward and seed cost. Only the word tells it from the shrine.
-      if(chanceSeconds()==null)expeditionText('TRIAL',x,y-39);
+      if(chanceSeconds()==null&&!rogueRun.firefly)expeditionText('TRIAL',x,y-39);
     }
   });
   runEncounters.forEach(function(e){if(!e.active||!e.ingress)return;
@@ -1646,6 +1654,8 @@ function drawPickupNotice(dt){
   if(!runIsPaused())pickupNotice.life-=dt;
   if(pickupNotice.life<=0){pickupNotice=null;return;}
   var x=Math.round(P.x-camX),y=Math.round(P.y-camY)-(rogueRun.firefly?56:40);
+  // Words that would slide behind the label at the top stay below it.
+  if(guideLabel&&y-8<guideLabel.y+guideLabel.h+3&&y+7>guideLabel.y)y=guideLabel.y+guideLabel.h+11;
   ctx.save();ctx.globalAlpha=Math.min(1,pickupNotice.life*2);
   var text=pickupNotice.text.toUpperCase(),tw=text.length*6-1,left=Math.max(3,Math.min(IW-tw-3,Math.round(x-tw/2)));
   x=Math.round(left+tw/2);

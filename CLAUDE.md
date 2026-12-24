@@ -676,8 +676,8 @@ Floors (`stage-layout.js`):
 - Two ledges overlap on a stair, so recognise a floor by its ledge id, never by
   height alone. `tests/floor-steps.test.cjs` covers stairs, blocks, jumps and hits.
 - In a fall faster than any jump ends, the camera runs ahead (`fall` in `frame()`), so the
-  floor shows before the feet reach it. Rattus' stomp counts by its depth, so an ordinary one
-  leaves the picture at rest. `tests/fall-camera.test.cjs`.
+  floor shows before the feet reach it. It never aims below the floor under the gardener, so
+  it does not swing back, and an ordinary stomp leaves it at rest. `tests/fall-camera.test.cjs`.
 - Rattus' charge climbs a painted stair and pays for the rise out of its path;
   going down it leaps off the top. Mycel's drift still passes under one.
 - A Tend sows one step ahead, or at the feet or just behind where rock, water or a
@@ -692,11 +692,16 @@ Waves, gifts and lights:
   wave, patrols and a roaming guardian wait during a chase.
 - After the second wave `lightSwarm()` scatters three to five lights instead, to be caught
   in any order within one time. `openLights(f)` lists those that still hang (`x0`, `y0` to
-  `x4`, `y4` in the snapshot), and the arrow points to the nearest. Any may be the last, so
-  each must have a way home that the slowest gardener walks in time.
+  `x4`, `y4` in the snapshot). Any may be the last, so each must have a way home that the
+  slowest gardener walks in time, and none hangs where Up would take a ladder.
+- The arrow keeps to one of them until another is three times nearer (`nearestLight`,
+  `guideMap.light`). At the two ends of a ladder another light can be the nearest, and it
+  sent players up and down until the time ran out; a margin in px did not stop that.
 - The highest light throws its gardener up (`liftByLights`, on every player's own device,
-  so guests run `updateFirefly` too) and `P.carried` lets the lights carry them until they land: sinking slowly and through ledges, unless down
-  is held (`lightsCarry`). `lightSparks()` hangs sparks along the way home.
+  so guests run `updateFirefly` too) and `P.carried` lets the lights carry them until they
+  land, unless down is held (`lightsCarry`): slowly, and through a ledge only above the plant
+  and where another floor follows (`lightsThrough`), or they sink into a pit past it.
+  `lightSparks()` hangs sparks along the way home.
 - Patrols stop after the last wave and once the guardian has fallen. The roaming
   guardian's clock also stands still in waves and in the guardian fight, and starts
   afresh at the victory, so a won garden leaves one full interval for the climb.
@@ -744,13 +749,14 @@ reach of Max's bombs. A moth mends a pest once over at most (`mended`), so every
 ends. A hit on a shield beetle's front glances off instead of flashing.
 
 Guide: `growGuideMap()` maps the floors a gardener can really reach, ladder
-landings included, a little per frame; `guideWay()` picks the route and
+landings and walls that end right beside a ladder included, a little per frame; `guideWay()` picks the route and
 `guideArrow()` draws the only arrow. `guideFall()` leaves out drops through slots no
 wider than the feet, and `nearestSoil()` finds the closest spot where a Tend can sow.
 Each floor knows the ledges it runs along (`on`), because floors overlap on a stair: it
 needs no hop onto a ledge of its own, and `guideHolds()` prefers a spot's own ledge.
 Ways cost time, not height. `guideRoutes()` keeps every useful entry to a floor, not only the
-first: a long floor reached at its far end first gave detours of up to 430 px.
+first: a long floor reached at its far end first gave detours of up to 430 px. A floor without
+a way to it has no entry there.
 `tests/guide-walker.cjs` walks by the arrow alone; run `tests/guide-route.test.cjs` after
 every change to the map.
 The exit plant can be taken from a ledge as well as from the ground.

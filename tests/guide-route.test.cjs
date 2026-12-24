@@ -111,6 +111,19 @@ test('the arrow takes the short way, also onto a long floor that can be entered 
   }
 });
 
+test('ledges that only a high jump reaches do not stop the arrow, on them or back on the ground', () => {
+  let ledges = 0;
+  for (let world = 1; world <= 20; world++) {
+    const g = garden(world, 1), L = g.stageLayout(), home = { x: g.P.x, y: g.P.y }, grow = () => { do g.growGuideMap(); while (g.guideMap.done < g.guideMap.floors.length); };
+    Object.assign(g, { gardenPlots: [], gardenSeeds: 1, floatKrek: [] }); Object.assign(g.rogueRun, { fell: world, worldElapsed: 3 }); stand(g, home.x, home.y); grow();
+    for (const p of L.platforms) {
+      if (p.solid || p.w < 14 || g.guideFloor(p.x + p.w / 2, p.y) >= 0) continue; ledges++;
+      for (const at of [{ x: p.x + p.w / 2, y: p.y }, home]) { stand(g, at.x, at.y); grow(); assert.match(g.levelGuideObjective().text, /^(PLANT AGAIN|FIND SOIL) /, `garden ${world}, ledge ${p.id}`); }
+    }
+  }
+  assert.ok(ledges > 5, `${ledges} such ledges`);
+});
+
 test('the arrow turns in the very frame the gardener lands on another floor', () => {
   const g = waiting(3, 1), P = g.P, L = g.stageLayout(), site = L.guardianSites[0], high = g.guideMap.floors.map(f => f.path[f.path.length >> 1]).filter(q => q.on && q.y < P.y - 60);
   stand(g, P.x, P.y); g.guideWay(site.x, site.y); let turns = 0;
@@ -149,6 +162,18 @@ test('on a ladder with a landing halfway the arrow turns where the way gets off'
     }
   }
   assert.ok(stops > 4, String(stops));
+});
+
+test('the arrow knows the wall beside a ladder that one can step off onto', () => {
+  // Garden 5: from the pit right of the third court its wall is too high to jump, and the way round over the gallery is ten times as long.
+  const g = garden(5, 1), L = g.stageLayout(), o = L.origin, q = L.ladders.find(l => Math.abs(l.x - o - 778) < 2), court = { x: L.guardianSites[2].courtX, y: g.surfaceY(L.guardianSites[2].courtX) };
+  for (const [x, y] of [[q.x + 40, q.bottom], [q.x + 30, q.top]]) {
+    const P = g.P; stand(g, x, y); do g.growGuideMap(); while (g.guideMap.done < g.guideMap.floors.length);
+    const way = g.guideWay(court.x, court.y); assert.ok(way.cost < Math.abs(x - court.x) + 1.7 * Math.abs(y - court.y) + 60, `${Math.round(way.cost)} from ${Math.round(y)}`);
+    const seen = [], walked = follow(g, () => { if (P.st === 'ladder') { phone(g); const a = g.guideArrow({ id: 'summon', target: court }, 26); seen.push([Math.round(P.y - court.y), a.dir]); } return Math.abs(P.x - court.x) > 8 || P.y > court.y + 4 ? court : null; }, 48);
+    assert.ok(walked < 9, `from ${Math.round(y)}: ${walked}`);
+    assert.equal(seen[4][1], y > court.y ? 'up' : 'down'); assert.equal(seen.at(-1)[1], 'left', JSON.stringify(seen.slice(-3)));
+  }
 });
 
 test('one arrow: on a landing within view, at an edge towards a step beyond it, none over a target in plain sight', () => {

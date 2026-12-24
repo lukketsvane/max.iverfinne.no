@@ -20,7 +20,7 @@ const stateNames = [
   'floatKrek',
   'task', 'heldDown', 'heldSpace', 'gardenPress', 'sheet2Ready', 'jumpBuf', 'climb', 'companion', 'IW', 'IH', 'ANCHOR', 'camX', 'camY', 'seedPickups', 'runElapsed', 'runWon', 'holdWater', 'P', 'last', 'menuPaused',
   'activeStageLayout', 'charge', 'coop', 'heldUp', 'heldR', 'dodgeBuf', 'bombs', 'feathers', 'bombCool', 'krekSpawnT',
-  'runLoot', 'runEncounters', 'runHazards', 'booms',
+  'runLoot', 'runEncounters', 'runHazards', 'booms', 'pickupNotice',
   'ctx',
   'bossEvent', 'guardianView', 'worldBanner', 'guideMap', 'guideLabelQueue', 'CHANCE',
   'WALK_V',

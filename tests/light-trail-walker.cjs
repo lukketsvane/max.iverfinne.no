@@ -9,7 +9,8 @@ function enter(stage, { seed = 1, classId = 'bulwark' } = {}) {
   g.resetRogueRun('test', { classId });
   Object.assign(g.rogueRun, { seed, world: stage });
   Object.assign(g, { activeStageLayout: null, started: false, runActive: true, menuPaused: false, gardenRaidActive: false, bossEvent: null });
-  return { h, g, L: g.stageLayout(), S: h.window.MaxStageLayout };
+  const L = g.stageLayout(), x = g.levelOriginX(stage); Object.assign(g.P, { x, y: g.surfaceY(x), grounded: true, st: 'free', platform: null }); g.growGuideMap(); // The guide's map begins at the entrance.
+  return { h, g, L, S: h.window.MaxStageLayout };
 }
 
 // Dry, open soil across the room, every `step` px.
