@@ -643,8 +643,24 @@ function updateStageWeather(dt){
 // The enemies' clock. Every second in this garden counts in full, a second on the way here a third: with three waves a
 // garden takes two to three minutes, and the way up should grow harder by the garden, not by how long the first ones took.
 function pressureClock(){
-  var all=Math.max(0,runElapsed),here=worldLevel()<2?all:Math.min(all,+rogueRun.worldElapsed||0);
+  var all=Math.max(0,runElapsed),here=worldLevel()<2&&!rogueRun.fell?all:Math.min(all,+rogueRun.worldElapsed||0);
   return here+(all-here)/3;
+}
+// Once in a garden the fall of the last plant is not the end. It leaves a seed, whatever came for it goes and a wave
+// starts over. The garden's clock does too: as many quiet seconds to sow again as on arriving, and milder enemies.
+var QUIET=12;
+function lastChance(){return rogueRun.fell===worldLevel()?QUIET-rogueRun.worldElapsed:0;}
+function gardenFell(){
+  var p=gardenPlots[gardenPlots.length-1]||P;
+  rogueRun.fell=worldLevel();rogueRun.worldElapsed=0;rogueRun.overstay=null;
+  if(gardenRaidActive&&!(bossEvent&&bossEvent.status==='active')){gardenRaidActive=false;gardenWave--;}
+  gardenRaidT=openingRaidT();krekSpawnT=QUIET;
+  floatKrek=floatKrek.filter(function(k){
+    if(k.overstay)runHazards=runHazards.filter(function(h){return h.guardianOwner!==k.ph;});
+    else if(!k.boss&&!k.eventId){k.raid=false;staggerKrek(k,QUIET);}
+    return !k.overstay;
+  });
+  spawnLooseSeeds(p.x,surfaceY(p.x),1,true);
 }
 function runTimeThreat(){return Math.pow(1+pressureClock()*difficultyProfile().pressure/180,1.7);}
 function runDurabilityScale(k){var d=difficultyProfile(),clock=1+.65*(runTimeThreat()-1);return d.durability*(k&&k.guardianStage?Math.sqrt(clock):clock);}

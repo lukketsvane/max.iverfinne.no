@@ -146,6 +146,8 @@ Each wave offers every gardener a personal choice of feather, dew or ember. Walk
 
 Wake the guardian early or risk up to three waves for more power. After the third wave the garden stays quiet and an arrow leads to the shrine. A guardian fights three acts: its guard holds at each notch on its health bar until you hit it while it glows cyan. Its strikes follow you, so lead them off the plant. Defeat the guardian, stand by the marked stalk and tend or jump straight up to climb. The first gardener to reach the top brings everyone along. Defeat the Hollow Crown in Garden 20 to win.
 
+**Sow again.** Once in each garden the fall of your last plant is not the end. It leaves a seed, the attackers flee, and a countdown gives you twelve quiet seconds to sow again. The wave that was under way then starts over, a little milder. A guardian that is awake stays. When the last plant falls a second time in the same garden, the run is over.
+
 ### Skill loadouts
 
 Before Play, **03 / SKILLS** chooses secondary and special abilities. Choices are saved locally and confirmed in the shared-game handshake. Each character keeps its original primary and utility controls. The accepted loadout stays fixed for that membership, survives host handoff and never grants free boon ranks.

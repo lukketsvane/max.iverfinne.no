@@ -101,9 +101,12 @@ function gardenObjective(){
   if(plant.moisture<.5||plant.growth<=.12)return waterObjective(plant,control);
   return {id:'prepare',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#a7c68c',target:plant};
 }
+// The last plant fell: the seconds left to sow another, or none.
+function chanceSeconds(){return gardenPlots.some(function(p){return !p.dead;})?0:Math.max(0,Math.ceil(lastChance()));}
 function levelGuideObjective(){
   if(!runActive||rogueRun.ended||relicRunMode())return null;
-  var world=worldLevel(),exit=exitStalk();
+  var world=worldLevel(),exit=exitStalk(),chance=chanceSeconds();
+  if(chance){var sow=gardenSeeds?plantObjective(''):seedObjective();return {id:'chance',text:(gardenSeeds?'SOW AGAIN':sow.text)+'  '+chance,ink:'#ffae71',target:sow.target};}
   if(rogueRun.clearedWorld===world)return {id:'exit',text:'CLIMB',ink:'#ddd7a0',target:exit?{x:exit.x,y:surfaceY(exit.x)}:null,label:'EXIT'};
   var e=bossEvent;if(!e||e.stage!==world||e.status!=='active')return gardenObjective();
   var boss=floatKrek.find(function(k){return k.bossId==='hollow-crown'&&k.guardianStage===world&&k.hp>0;}),text='GUARDIAN',target={x:e.courtX,y:e.courtY},label='GUARDIAN';

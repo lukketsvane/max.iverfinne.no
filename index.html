@@ -4599,7 +4599,11 @@ function updateGardenFun(dt){
   var active=0,alive=0;
   for(var i=0;i<gardenPlots.length;i++)if(!gardenPlots[i].dead){alive++;if(gardenPlots[i].growth>.12)active++;}
 
-  if((gardenPlots.length>0||rogueRun.plantedThisWorld)&&alive===0){endRogueRun();return;}
+  if((gardenPlots.length>0||rogueRun.plantedThisWorld)&&alive===0){
+    if(rogueRun.fell!==worldLevel())gardenFell();
+    if(lastChance()<=0)endRogueRun();
+    return;
+  }
   if(rogueRun.clearedWorld===worldLevel())return;
 
   if(bossEvent&&bossEvent.status==='active')return;
@@ -4743,7 +4747,7 @@ function updateKrek(dt){
     patrol.patrol=true;patrol.scout=!active;floatKrek.push(patrol);rogueRun.patrolIndex=patrolIndex+1;krekSpawnT=runPatrolInterval();
   }
   // Nobody comes before there has been time to look around and sow.
-  if(!active&&floatKrek.length===0&&rogueRun.worldElapsed>12)krekSpawnT=Math.min(krekSpawnT,4);
+  if(!active&&floatKrek.length===0&&rogueRun.worldElapsed>QUIET)krekSpawnT=Math.min(krekSpawnT,4);
   for(var i=floatKrek.length-1;i>=0;i--){
     var k=floatKrek[i],pressure=raidPressure();k.flash=Math.max(0,k.flash-dt*5);k.guard=Math.max(0,(k.guard||0)-dt);k.think-=dt;k.bite=Math.max(0,k.bite-dt);k.lampCooldown=Math.max(0,(k.lampCooldown||0)-dt);k.hitStaggerCooldown=Math.max(0,(k.hitStaggerCooldown||0)-dt);k.startle=Math.max(0,(k.startle||0)-dt);
     if(k.glue>0)k.glue-=dt;
@@ -5905,7 +5909,7 @@ function listenRun(){
     var sx=bossEvent.x-camX,sy=bossEvent.y-camY;
     if(Math.hypot(bossEvent.x-P.x,bossEvent.y-P.y)<=90&&sx>=10&&sx<=IW-10&&sy>=26&&sy<=IH-4){heardShrines.worlds[now.world]=true;shrine=true;}
   }
-  now.light=rogueRun.firefly?Object.assign({},rogueRun.firefly):null;now.ward=rogueRun.fireflyWard;
+  now.light=rogueRun.firefly?Object.assign({},rogueRun.firefly):null;now.ward=rogueRun.fireflyWard;now.chance=chanceSeconds();
   heard=now;
   if(!b||b.run!==now.run||b.seed!==now.seed||b.world!==now.world||Math.abs(now.t-b.t)>1)return;
   function burst(q){for(var i=0;i<10;i++)parts.push({x:q.x,y:q.y,vx:Math.cos(i*.628)*36,vy:Math.sin(i*.628)*26-12,l:.48,m:.48,c:i%2?'244,217,126':'163,212,165'});}
@@ -5918,6 +5922,7 @@ function listenRun(){
   }
   if(now.ward&&!b.ward)pickupNotice={text:'Garden shield',count:3,life:1.7};
   if(b.ward&&!now.ward)pickupNotice={text:'Blocked',count:0,life:1};
+  if(now.chance&&now.chance<b.chance)chime([now.chance>3?196:262],0,.026,'run:chance');
   if(shrine)chime([440,659],.1,.036,'shrine:found');
   if(hurt)runCue('hurt',Math.abs(hurt.x-P.x));
   ['fall','lost','raid','clear','trial','done'].forEach(function(k){if(now[k]>b[k])runCue(k);});

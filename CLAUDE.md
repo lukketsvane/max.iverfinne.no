@@ -688,7 +688,12 @@ Waves, gifts and lights:
 - While waves remain, Tend at the shrine waters or sows first. The shrine stays
   hidden until the last wave is over; then the guide leads there.
 - `drawRunLoot()` draws gifts after the plants so none hangs behind a stalk.
-- Nobody comes in the first twelve seconds of a new garden, and a patrol is hurried
+- Once in a garden the fall of the last plant is not the end (`gardenFell`): it leaves a
+  seed, the pests flee, roaming guardians leave, the broken-off wave starts over and the
+  garden's clock starts afresh, so `lastChance()` counts `QUIET` seconds down to sow
+  again. `rogueRun.fell` holds the garden it happened in and travels in the snapshot.
+  An awake guardian and shrine guards stay. The relic modes keep their own endings.
+- Nobody comes in the first `QUIET` seconds of a new garden, and a patrol is hurried
   only after them.
 
 Guardians: a garden's own guardian fights three acts (`guardianActs`). Its health
