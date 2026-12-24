@@ -673,6 +673,8 @@ Floors (`stage-layout.js`):
   the next ladder beside it takes a fresh press or a step aside.
 - Two ledges overlap on a stair, so recognise a floor by its ledge id, never by
   height alone. `tests/floor-steps.test.cjs` covers stairs, blocks, jumps and hits.
+- In a fall faster than any jump ends, the camera runs ahead (`fall` in `frame()`), so the
+  floor shows before the feet reach it. `tests/fall-camera.test.cjs`.
 - Rattus' charge climbs a painted stair and pays for the rise out of its path;
   going down it leaps off the top. Mycel's drift still passes under one.
 - A Tend sows one step ahead, or at the feet or just behind where rock, water or a

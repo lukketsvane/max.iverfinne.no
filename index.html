@@ -6714,7 +6714,9 @@ function frame(now) {
 
   updateCrownCanvasScale();
   var look = Math.max(-26,Math.min(26,P.vx*.30));
-  var tx = P.x - IW * 0.5 + look, ty = P.y - climbAnchor();
+  // Faster than any jump ends, the picture runs ahead of the fall and shows the floor before the feet reach it.
+  var fall = P.st==='free'&&!P.grounded ? Math.min(104,Math.max(0,P.vy-170)*1.2) : 0;
+  var tx = P.x - IW * 0.5 + look, ty = P.y - climbAnchor() + fall;
   var crownCamera=crownFightCamera(tx,ty);tx=crownCamera.x;ty=crownCamera.y;
   if(crownResultPresentation){tx=crownResultPresentation.x;ty=crownResultPresentation.y;}
   var sceneCamera=levelSceneCamera();

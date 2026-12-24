@@ -41,6 +41,7 @@
       "tests/light-swarm.test.cjs: the second chase of each garden, with three to five lights at once, gathered in every garden by the slowest gardener who follows only the arrow, by friends who split up, and after the host has left",
       "tests/guide-route.test.cjs and tests/level-guide.test.cjs: a gardener who follows only the arrow reaches the shrine",
       "tests/floor-steps.test.cjs and tests/scene-levels.test.cjs: painted stairs with narrow treads, Rattus' charge up a stair, rubble stairs, jumps against blocks and falls after a hit",
+      "tests/fall-camera.test.cjs: in 593 drops of the twenty gardens the feet left a portrait phone's picture 108 times and a landscape one's 264 times; now 1 and 2 times, for 0.03 s at most",
       "tests/coop-handback.test.cjs, tests/coop-reliability.test.cjs and tests/database.test.cjs: a run stays when somebody new joins while the host is away, and when a locked phone lets the server close its room",
       "tests/guardian-acts.test.cjs: three acts, openings, strikes led off the plant and the limit per hit",
       "tests/garden-preload.test.cjs: pictures fetched one garden early and asked for again",
