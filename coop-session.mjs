@@ -277,6 +277,9 @@ export class CoopSession {
         this.preparedId = lobby.challenge;
         this.send({ selection: this.selection, prepared: lobby.challenge });
       } else if (!this.acknowledged) this.send({ selection: this.selection });
+    } else for (const id in tokens) if (id !== this.user.id) {
+      // Whoever leads next must know who only plays on, or everybody counts as a newcomer and is put beside them.
+      this.loadouts[id] = choices[id]; this.memberTokens[id] = tokens[id];
     }
     return this.acknowledged && lobby.members.every(p => choices[p.id]) && validToken(lobby.launch) && lobby.launch === this.preparedId;
   }

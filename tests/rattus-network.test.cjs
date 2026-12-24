@@ -5,8 +5,8 @@ const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-22222
 function close(a,b,label){assert.ok(Math.abs(a-b)<1e-6,`${label}: ${a} != ${b}`);}
 // Garden 1 with nothing but its flat court. The game would replace a layout of one's own by the drawn garden at once.
 function bare(g){return Object.assign(g.stageLayout(),{platforms:[],ladders:[],hazards:[]});}
-function party(mode='garden'){
-  const room={id:'room',host:ids[0],mode,members:ids.map((id,i)=>({id,slot:i+1,ready:true}))},loadouts={[ids[0]]:{classId:'herbalist',skinId:'moon'},[ids[1]]:{classId:'runner',skinId:'rattus'}};
+function party(mode='garden',kit={classId:'runner',skinId:'rattus'}){
+  const room={id:'room',host:ids[0],mode,members:ids.map((id,i)=>({id,slot:i+1,ready:true}))},loadouts={[ids[0]]:{classId:'herbalist',skinId:'moon'},[ids[1]]:kit};
   const peers=ids.map(id=>{const h=loadGame(),pending=[];let seq=0;h.game.beginCoop({room,loadouts,user:{id},host:id===ids[0],action(type,data){pending.push({id:++seq,type,...data});return true;},tick(){},fail(reason){throw Error(reason);}});return {...h,pending};});
   const host=peers[0].game,guest=peers[1].game,member=host.coop.members[ids[1]];
   host.floatKrek=[];bare(host);
@@ -71,10 +71,10 @@ test('active C and V cannot bypass speed/path caps through trust, tiny packets o
 });
 
 test('legacy/raw landing and forged apex cannot create a Stomp, and first actual landing consumes once',()=>{
-  const {host,guest,member,send,advance}=party(),q=host.wrestlerState(member),target=anchor(host,guest.P.x+12,guest.P.y-12);target.boss=false;q.momentum=100;
+  const {host,guest,member,send,sync,advance}=party(),q=host.wrestlerState(member),target=anchor(host,guest.P.x+12,guest.P.y-12);target.boss=false;q.momentum=100;
   send([event(1,'skill',1,{x:guest.P.x,y:guest.P.y,drop:999})]);assert.equal(q.stompPhase,0);assert.equal(target.hp,50);assert.equal(q.momentum,100);
   send([event(2,'skill',2,{phase:'start',x:guest.P.x,y:guest.P.y,drop:999,apexY:-99999})]);assert.ok(q.stompPhase>0);assert.equal(q.stompSample,100);assert.equal(q.momentum,50);assert.equal(target.hp,50);
-  const origin={...member.avatar},apex=q.apexY;advance(100);send([],{...guest.coopAvatar(),y:origin.y-90,grounded:false,vy:-500,pounce:2});assert.equal(member.avatar.y,origin.y);assert.equal(q.apexY,apex,'client cannot invent upward drop');
+  const origin={...member.avatar},apex=q.apexY;advance(100);send([],{...guest.coopAvatar(),y:origin.y-90,grounded:false,vy:-500,pounce:2});assert.equal(member.avatar.y,origin.y);assert.equal(q.apexY,apex,'client cannot invent upward drop');sync();
   advance(100);const rise=Math.min(q.stompRiseLimit-1,Math.max(2,-q.stompLaunchVY*.2-.5*430*.2*.2));
   send([],{...guest.coopAvatar(),x:origin.x,y:origin.y-rise,grounded:false,vy:q.stompLaunchVY+430*.2,pounce:1});assert.ok(q.stompSeenAir);assert.equal(target.hp,50);
   advance(800);send([],{...guest.coopAvatar(),x:origin.x,y:origin.y,grounded:true,vy:0,pounce:2});assert.equal(q.stompConsumed,1);assert.ok(target.hp<50);const hp=target.hp;
@@ -270,5 +270,72 @@ test('a guest whose stomp clips the corner of a rock slides round it and is not 
     const rock=p=>{const {host,guest}=p,x=guest.P.x,y=guest.P.y;host.stageLayout().platforms=[{id:'rock',solid:true,x:side<0?x+4-clip:x-44+clip,y:y-60,w:40,h:36}];};
     const r=lagged(...c,rock,guest=>assert.equal(guest.rattusStomp(),true));
     assert.ok(r.high>40,`${named(c)}, ${clip} px: ${r.high.toFixed(1)} of 43 px`);assert.ok(r.thrown<1,`${named(c)}, ${clip} px: thrown ${r.thrown.toFixed(1)} px`);assert.ok(r.corrections<=2,`${named(c)}, ${clip} px: ${r.corrections} corrections`);assert.equal(r.q.stompPhase,0);
+  }
+});
+
+test('a guest charges down open ground as far as anyone alone at every delay',()=>{
+  // Garden 11 falls 14 px over the 40 px to the right of here, garden 14 as steeply to the left.
+  for(const [world,at,dir] of [[11,120,1],[14,440,-1]])for(const c of connections){
+    const slope=({host,guest,member})=>{for(const g of [host,guest]){g.rogueRun.world=world;g.rogueRun.seed=1;g.activeStageLayout=null;bare(g);}const x=host.levelOriginX(world)+at,y=host.surfaceY(x);Object.assign(guest.P,{x,y,platform:null,grounded:true});Object.assign(member.avatar,{x,y,world,grounded:true});};
+    const r=lagged(...c,slope,(guest,run,from)=>{const aim={x:guest.P.x+dir*200,y:guest.P.y-12};assert.equal(guest.rattusDrivingStart(aim),true);run(.7);assert.equal(guest.rattusDrivingRelease(aim),true);});
+    assert.ok(r.thrown<1,`garden ${world}, ${named(c)}: thrown ${r.thrown.toFixed(1)} px`);assert.ok(r.corrections<=2,`garden ${world}, ${named(c)}: ${r.corrections} corrections`);
+  }
+});
+
+test('a place from before the last correction cannot come back, and nobody stays lost over it',()=>{
+  const {host,guest,member,send,sync,advance}=party(),old=guest.coopAvatar(),away={...old,x:old.x+60};
+  advance(66);send([],away);assert.equal(member.avatar.x,old.x);const {serial}=member.runnerCorrection;
+  for(let i=0;i<12;i++){advance(66);send([],away);assert.equal(member.avatar.x,old.x,`${i*66} ms later`);assert.equal(member.runnerCorrection.serial,serial,'no second correction for the same mistake');}
+  sync();assert.equal(guest.P.x,old.x);guest.P.x+=4;advance(66);send([]);assert.equal(member.avatar.x,old.x+4,'from the corrected place they go on');
+  // Whoever does not answer the correction, on an older version say, counts again after a second.
+  advance(66);send([],{...away,x:old.x+90,corrected:0});assert.equal(member.avatar.x,old.x+4);advance(1100);send([],{...away,x:old.x+90,corrected:0});assert.equal(member.avatar.x,old.x+90);
+  // A correction from the garden before is no news in this one.
+  send([],{...away,x:old.x+400,corrected:0});assert.equal(member.runnerCorrection.serial,serial+1);member.runnerCorrection.world=9;
+  advance(300);send([],{...away,x:old.x+125,corrected:0});assert.equal(member.avatar.x,old.x+125);
+});
+
+test('a guest who charges at a wall right ahead hits the pest before it, and the boot after it counts',()=>{
+  for(const gap of [2,5,9])for(const c of connections){
+    let k;const health=[50],wall=({host,guest})=>{const {x,y}=guest.P;host.stageLayout().platforms=[{id:'wall',solid:true,x:x+4+gap,y:y-60,w:30,h:60}];k=anchor(host,x+3+gap,y-12);};
+    lagged(...c,wall,(guest,run)=>{
+      const watch=frames=>{while(frames-->0){run(1/60);if(k.hp<health.at(-1))health.push(k.hp);}},phase=()=>guest.rattusPhasePolicy().phase,aim={x:guest.P.x+96,y:guest.P.y-12};
+      assert.equal(guest.rattusDrivingStart(aim),true);watch(30);assert.equal(guest.rattusDrivingRelease(aim),true);
+      // The boot is pressed the moment this screen allows it.
+      watch(1);for(let i=0;i<90&&phase()!=='none';i++)watch(1);
+      assert.equal(phase(),'none');guest.throwBomb({x:k.x,y:k.y},0);watch(60);
+    },.1);
+    assert.equal(health.length,3,`${gap} px, ${named(c)}: the pest's health went ${health.map(v=>v.toFixed(1)).join(', ')}`);
+  }
+});
+
+test('a guest who stomps while running is never pulled back, and boots as soon as anyone alone after it',()=>{
+  for(const c of connections){
+    let free=0;const r=lagged(...c,()=>{},(guest,run)=>{
+      run(.4,1);assert.equal(guest.rattusStomp(),true);let landed=0;
+      for(let i=0;i<150&&!free;i++){run(1/60,1);const marker=guest.P.rattusMotionObserved;if(!landed&&marker&&marker.kind==='stomp'&&marker.completed)landed=i;if(landed&&guest.rattusPhasePolicy().phase==='none')free=i-landed;}
+      run(.3,1);assert.equal(guest.rattusPhasePolicy().phase,'none','the pause does not come a second time');
+    },.2);
+    assert.ok(r.thrown<1,`${named(c)}: thrown ${r.thrown.toFixed(1)} px`);assert.equal(r.corrections,2,`${named(c)}: ${r.corrections} corrections`);assert.ok(free>=11&&free<=13,`${named(c)}: free after ${free} frames`);
+  }
+});
+
+test('the host takes a boot pressed after the pause on the own screen, though its own count of the pause still runs',()=>{
+  const {host,guest,member,send,advance}=party(),q=host.wrestlerState(member),{x,y}=guest.P,aim={x:x+100,y:y-12},k=anchor(host,x+30,y-12);
+  send([event(1,'utility',1,{phase:'start',...aim})]);advance(600);send([event(2,'utility',2,{phase:'release',startTag:1,...aim})]);
+  const over={...guest.coopAvatar(),x:x+12,driving:q.driveSerial,driven:q.driveSerial};advance(66);send([],over);assert.equal(q.drivePhase,0);const {hp}=k;
+  advance(130);assert.ok(host.rattusCaptureWrestler(q).driveRecoveryT>0);send([event(3,'throw',1,{x:k.x,y:k.y})],over);assert.ok(k.hp<hp,'the boot lands');
+});
+
+test('a friend who becomes host after a long silence stays where they are, and only a cast under way starts from the last word on it',()=>{
+  for(const kit of [{classId:'runner',skinId:'rattus'},{classId:'bulwark',skinId:'cairn'},{classId:'herbalist',skinId:'moon'}]){
+    const {guest,sync,advance}=party('garden',kit);sync();advance(11000);const x=guest.P.x+=140;
+    guest.coopRoster({...guest.coop.network.room,host:ids[1]});assert.equal(guest.coop.host,true);assert.equal(guest.P.x,x,kit.classId);
+  }
+  for(const charge of ['under way','over on the own screen','over for everybody']){
+    const {host,guest,member,send,sync,advance}=party(),{x,y}=guest.P,aim={x:x+100,y:y-12};host.wrestlerState(member).momentum=100;
+    send([event(1,'utility',1,{phase:'start',...aim})]);advance(600);send([event(2,'utility',2,{phase:'release',startTag:1,...aim})]);const serial=host.wrestlerState(member).driveSerial;
+    if(charge==='over for everybody'){advance(66);send([],{...guest.coopAvatar(),x:x+12,driving:serial,driven:serial});assert.ok(host.rattusCaptureWrestler(host.wrestlerState(member)).driveRecoveryT>0);}
+    sync();guest.P.x=x+140;if(charge==='over on the own screen')guest.P.rattusMotionObserved={world:1,kind:'driving',serial,completed:true,recoveryUntil:0};
+    guest.coopRoster({...guest.coop.network.room,host:ids[1]});const on=charge==='under way';assert.equal(guest.wrestlerState().drivePhase,on?2:0,charge);assert.equal(guest.P.x,on?x:x+140,charge);
   }
 });

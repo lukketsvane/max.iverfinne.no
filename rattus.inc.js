@@ -82,10 +82,11 @@ function rattusPhasePolicy(member){
       if(observed.kind==='grapple'&&observed.serial===q.latchSerial)latch=false;
       if(observed.kind==='driving'&&observed.serial===q.driveSerial)drive=false;
       if(observed.kind==='stomp'&&observed.serial===q.stompSerial)stomp=false;
-      if(observed.recoveryUntil>performance.now())recovery=true;
+      recovery=observed.recoveryUntil>performance.now();
     }
   }
-  var all=drive||stomp||recovery,phase=drive?'driving':stomp?'stomp':recovery?'recovery':latch&&charge?'latch-charge':latch?'latch':charge?'charge':'none';
+  // Everybody counts the pause after a charge or a stomp on their own screen. Word of it comes too late to hold them up again.
+  var all=drive||stomp||recovery&&!(coop&&coop.host&&member&&member.id!==coop.me),phase=drive?'driving':stomp?'stomp':recovery?'recovery':latch&&charge?'latch-charge':latch?'latch':charge?'charge':'none';
   var p={phase:phase,hasLatch:!!latch,hasCharge:!!charge,lockPrimary:!!all,lockJump:!!(all||latch),lockDodge:!!(all||latch),lockTend:!!(all||latch||charge),lockLadder:!!(all||latch||charge),lockAutocatch:!!(all||latch||charge),lockLatch:!!(all||latch),lockDriveStart:!!(all||charge),lockStomp:!!all,lockSteering:!!(drive||recovery&&a.grounded||latch&&!q.latchLight)};
   p.blockPrimary=p.lockPrimary;p.blockJump=p.lockJump;p.blockDodge=p.lockDodge;p.blockClimb=p.lockLadder;p.blockTend=p.lockTend;p.lockSteer=p.lockSteering;return p;
 }

@@ -196,3 +196,15 @@ test('failed initial membership admission never starts a run or opens private ch
   const {CoopSession}=await sessions,net=server();net.room={...net.room,state:'closed'};let starts=0;const s=new CoopSession(net.client('guest'),{id:'guest'},{start:()=>starts++},{classId:'runner'});
   await assert.rejects(s.enter({global:true}),/garden has closed/);assert.equal(starts,0);assert.equal(s.playing,false);assert.equal(s.entered,undefined);assert.equal(s.channels.size,0);assert.equal(net.calls.some(c=>c.action==='leave'),false);
 });
+
+test('after the host leaves, the next one knows the others by their running sessions, and only a new session counts as a return',async()=>{
+  const net=server();net.open=true;const [{session:h},{session:g},{session:t}]=[await join(net,'host'),await join(net,'guest'),await join(net,'third')];
+  const joined=[],moved=[];g.hooks.join=id=>joined.push(id);g.hooks.input=id=>moved.push(id);let now=Date.now()+1000;
+  try{
+    await h.poll(true);g.tick({},null,now);t.tick({},null,now);h.tick({},()=>state(),now);await h.leave();await flush();await g.poll(true);
+    assert.equal(net.room.host,'guest');assert.equal(g.host,true);assert.deepEqual(joined,[]);
+    t.tick({},null,now+=1000);assert.deepEqual([joined,moved],[[],['third']],'nobody who plays on is taken for a newcomer');
+    assert.equal(g.lobbyPacket().loadouts.third.classId,'runner','whoever joins next hears about everybody');
+    t.token='another-session-of-the-third';t.tick({},null,now+=1000);assert.deepEqual([joined,moved],[['third'],['third']]);
+  }finally{await g.leave();await t.leave();}
+});
