@@ -4,6 +4,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadGame, fakeAudio } = require('./game-harness.cjs');
 const { pair } = require('./light-pair.cjs');
+const { enter, plantSpots } = require('./light-trail-walker.cjs');
+const { follow } = require('./guide-walker.cjs');
 
 const DT = 1 / 30, AMBER = '226,170,91';
 const GARDENS = Array.from({ length: 20 }, (_, i) => i + 1), ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
@@ -44,7 +46,7 @@ function together(kind, stage, n) {
 }
 
 test('a friend hears and sees the last three seconds before a wave just like the host', () => {
-  for (const [kind, cue] of [['', 440], ['swarm', 1175], ['thieves', 587]]) {
+  for (const [kind, cue] of [['', 440], ['swarm', 1047], ['thieves', 587], ['roost', 392], ['divers', 523]]) {
     const { host, guest, sync, phone } = together(kind, 5, 2), tones = [];
     phone.window.AudioContext = fakeAudio(tones); phone.key('keydown', 'ArrowLeft'); phone.key('keyup', 'ArrowLeft');
     const second = () => { const from = tones.length; guest.parts.length = 0; host.krekSpawnT = 99; for (let t = 0; t < 1; t += DT) { host.updateGardenFun(DT); sync(); phone.tick(1000 * DT); } return tones.slice(from).filter(q => [220, 275, 330].includes(q)); };
@@ -52,9 +54,10 @@ test('a friend hears and sees the last three seconds before a wave just like the
     assert.deepEqual(second(), [220]);
     const sides = new Set(guest.parts.filter(p => p.c === AMBER).map(p => Math.sign(p.x - guest.P.x)));
     assert.deepEqual([...second(), ...second()], [275, 330], 'one tick a second, each higher than the last');
-    const from = tones.length; second(); second(); assert.ok(host.gardenRaidActive); assert.deepEqual([440, 1175, 587].filter(q => tones.slice(from).includes(q)), [cue], 'then the call of the wave that comes'); assert.deepEqual(second(), [], 'and none during the wave');
+    const from = tones.length; second(); second(); assert.ok(host.gardenRaidActive); assert.deepEqual([440, 1047, 587, 392, 523].filter(q => tones.slice(from).includes(q)), [cue], 'then the call of the wave that comes'); assert.deepEqual(second(), [], 'and none during the wave');
     if (!kind) assert.equal(sides.size, 2, 'sparks at both edges of the own screen');
-    else assert.deepEqual([...sides], [Math.sign(raid(host)[0].x - host.P.x)], 'sparks where the swarm will come from');
+    else if (kind === 'roost') assert.equal(sides.size, 0, 'nobody comes from the side');
+    else assert.deepEqual([...sides], [Math.sign(raid(host)[0].x - host.P.x)], `sparks where the ${kind} will come from`);
   }
 });
 
@@ -79,11 +82,11 @@ test('which wave comes follows from the seed, the garden and the number of the w
     g.rogueRun.seed = seed * 7919;
     const all = GARDENS.map(world => { g.rogueRun.world = world; return [1, 2, 3].map(n => g.waveStyle(n)); });
     all.forEach((kinds, i) => {
-      assert.ok(kinds.filter(k => k === '').length >= 1, `garden ${i + 1} keeps an ordinary wave`);
+      assert.equal(kinds.filter(k => k === '').length, 1, `garden ${i + 1} keeps one ordinary wave`);
       assert.equal(new Set(kinds.filter(k => k)).size, kinds.filter(k => k).length, 'and asks for nothing twice');
     });
-    for (let i = 0; i < 20; i += 2) assert.deepEqual([...all[i], ...all[i + 1]].filter(k => k).sort(), ['swarm', 'thieves'], `the gardens ${i + 1} and ${i + 2} show all kinds`);
-    assert.ok(['swarm', 'thieves'].includes(all[0][0]) && all[0][1] === '', 'the first garden begins at the plant, then a wave as before');
+    for (let i = 0; i < 20; i += 2) assert.deepEqual([...all[i], ...all[i + 1]].filter(k => k).sort(), ['divers', 'roost', 'swarm', 'thieves'], `the gardens ${i + 1} and ${i + 2} show all kinds`);
+    assert.ok(['swarm', 'thieves'].includes(all[0][0]) && all[0][1] === '' && all[0][2] === 'roost', 'the first garden begins at the plant, then a wave as before, then a climb'); assert.ok(all[1].includes('divers'));
     orders.add(all.slice(0, 5).join('|'));
   }
   assert.ok(orders.size > 60, `seeds differ: ${orders.size}`);
@@ -212,4 +215,117 @@ test('the groups of a wave go round the gardeners and the plants beside them', (
     run({ h: { advance() {} }, g: host }, 60, () => { m.avatar.world = 5; for (const k of raid(host)) if (!seen.has(k)) seen.set(k, Math.abs(k.x - x) < Math.abs(k.x - far) ? 'A' : 'B'); host.floatKrek = host.floatKrek.filter(k => Math.random() > .02); return !host.gardenRaidActive; });
     assert.match([...seen.values()].join(''), /^A{2,}B{2,}(A{2,}(B{2,})?)?$/, kind);
   }
+});
+
+test('sleepers sit four to a nest on floors the slowest gardener walks to and home from in time', () => {
+  const { game: probe } = loadGame({}); probe.resetRogueRun('WAVES', { classId: 'mech' });
+  let places = 0, bare = 0, nests = 0, near = 0, far = 0; const late = [];
+  for (const stage of GARDENS.filter(world => world !== 2)) { // They never come in the second garden.
+    let n; probe.rogueRun.world = stage; for (probe.rogueRun.seed = 1; !(n = [1, 2, 3].find(w => probe.waveStyle(w) === 'roost')); probe.rogueRun.seed++);
+    const room = enter(stage, { seed: probe.rogueRun.seed }), { g, L, S } = room, P = g.P, put = (x, y) => { g.heldL = g.heldR = g.heldUp = g.heldDown = false; Object.assign(P, { x, y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: null, coyote: .1, ladderId: null, ladderRegrab: 0 }); g.guideMap.at = -9; };
+    for (const home of plantSpots(room, stage, 480)) {
+      const soil = g.surfaceY(home); places++; put(home, soil); g.floatKrek = []; g.gardenPlots = [plant(home)]; g.rogueRun.firefly = null; g.rogueRun.clearedWorld = 0; Object.assign(g, { gardenWave: n - 1, gardenRaidT: 0, gardenRaidActive: false, bossEvent: null });
+      g.updateGardenFun(DT); const all = raid(g); if (!all.length) { bare++; assert.equal(g.rogueRun.raidRemaining, g.rogueRun.raidTotal, 'without a nest it is an ordinary wave'); continue; }
+      assert.ok(all.length === g.rogueRun.raidTotal && !g.rogueRun.raidRemaining && all.every(k => k.roost >= 12));
+      for (let i = 0; i < all.length; i += 4) {
+        const nest = all.slice(i, i + 4), where = `garden ${stage}, plant ${Math.round(home - g.levelOriginX(stage))}, nest ${Math.round(nest[0].x - home)}`; nests++; const show = nest.map(k => [Math.round(k.x - nest[0].x), Math.round(k.perch - nest[0].perch), g.playerWetAt(k.x, k.perch + 5)].join('/')).join(' ');
+        for (const k of nest) { const y = k.perch + 5; assert.ok(Math.abs(k.x - nest[0].x) <= 24 && Math.abs(k.perch - nest[0].perch) < 4 && !g.playerWetAt(k.x, y), `${where}: side by side and dry: ${show}`); assert.ok(Math.abs(g.surfaceY(k.x) - y) < 4.5 || S.at(L, k.x, y, 4), `${where}: on a floor`); }
+        put(home, soil); const there = follow(g, { x: nest[0].x, y: nest[0].perch + 5 }, 88); assert.equal(typeof there, 'number', `${where}: there, ${there}`);
+        put(nest[0].x, nest[0].perch + 5); const back = follow(g, { x: home, y: soil }, 88); assert.equal(typeof back, 'number', `${where}: and back, ${back}`); if (there + back > 12) late.push(`${where} ${(there + back).toFixed(1)} s`); if (!i) near += there; else if (i + 4 >= all.length) far += there;
+      }
+    }
+  }
+  assert.ok(places > 30 && bare / places < .08, `${bare} of ${places} plants have no nest near them`); assert.ok(nests / (places - bare) > 1.8, `${nests} nests`); assert.deepEqual(late, []); assert.ok(near < far * .8, `the nearest nest is the first to wake: ${near.toFixed(0)} s to all the first, ${far.toFixed(0)} s to the last`);
+});
+
+test('asleep they do nothing and fall to any hit; the nearest nest wakes first, one bird after the other', () => {
+  for (const difficulty of ['medium', 'hard']) {
+    const w = before('roost', { stage: 5, n: 3, difficulty }), { g, p } = w, P = g.P; run(w, 1); const all = raid(g), first = all[0];
+    assert.ok(all.length >= 8 && first.elite && all.every(k => k.y === k.perch));
+    const quiet = () => { const at = all.map(k => [k.x, k.y].join()); Object.assign(P, { x: first.x - 6, y: first.perch + 5, vx: 80, lampLit: 1 }); run(w, .5); assert.deepEqual(all.map(k => [k.x, k.y].join()), at, 'neither running nor a lantern moves them'); }; quiet(); Object.assign(P, { vx: 0, lampLit: 0 });
+    assert.ok(p.health === 1 && !g.runHazards.length); const hurt = [first, all[1]]; hurt.forEach(k => g.damagePest(k, .05, k.x)); assert.ok(hurt.every(k => !g.floatKrek.includes(k)), 'the weakest hit fells the leader too');
+    P.x = w.x - 500; P.y = g.surfaceY(P.x); let woke = [], at = []; const left = raid(g); run(w, 14, now => { for (const k of left) if (!(k.roost > 0) && !woke.includes(k)) { woke.push(k); at.push(now); } return woke.length >= 2; });
+    assert.deepEqual(woke, left.slice(0, 2), 'in the order of the nests'); assert.ok(Math.abs(at[1] - at[0] - g.runRaidInterval()) < .1, `${(at[1] - at[0]).toFixed(2)} s apart`); run(w, 2); assert.ok(Math.abs(woke[0].x - w.x) < 200 && woke[0].target === p, 'awake it is a pest like the others');
+  }
+});
+
+test('all of them hit in their sleep: the wave is over before it began', () => {
+  const w = before('roost', { stage: 1 }), { g } = w; run(w, 2); raid(g).forEach(k => g.damagePest(k, .3, k.x)); const at = run(w, 3, () => !g.gardenRaidActive);
+  assert.ok(at >= 0 && at < .2 && w.p.health === 1);
+});
+
+test('while they sleep the label counts and the arrow leads over the floors to the nearest nest', () => {
+  const w = before('roost', { stage: 5 }), { g } = w, wave = g.gardenWave + 1; g.gardenRaidT = 8.2; assert.equal(g.levelGuideObjective().text, `SLEEPERS ${wave}/3 IN 9`); g.gardenRaidT = 0; run(w, .5);
+  const seen = new Set(); let q; run(w, 11, () => { q = g.levelGuideObjective(); assert.ok(raid(g).includes(q.target) && q.id === 'roost'); seen.add(q.text); if (/IN [123]$/.test(q.text)) assert.equal(q.ink, '#ffae71'); });
+  assert.ok(seen.has('HIT THEM ASLEEP') && seen.has('THEY WAKE IN 10') && seen.has('THEY WAKE IN 3') && seen.has('THEY WAKE IN 1'), [...seen].join()); run(w, 1.5);
+  q = g.levelGuideObjective(); assert.equal(q.id, 'raid'); assert.equal(q.text, `WAVE ${wave}/3 - ${raid(g).length} LEFT`);
+});
+
+test('friends see the same nests, and a new host lets the same birds sleep on', () => {
+  const { host, guest, sync, room, phone, x, ids } = together('roost', 5, 2); run({ h: { advance() {} }, g: host }, 4); sync();
+  const view = g => [...raid(g)].map(k => [k.x, k.y, k.perch, k.roost.toFixed(3), k.kind].join()); assert.ok(view(host).length >= 12, 'one nest more for a second gardener'); assert.deepEqual(view(guest), view(host)); assert.equal(guest.levelGuideObjective().text, host.levelGuideObjective().text);
+  guest.coopRoster({ ...room, host: ids[1], members: [room.members[1]] }); Object.assign(guest.P, { x: x - 420, st: 'free' }); const all = raid(guest);
+  run({ h: phone, g: guest }, 7); assert.ok(all.every(k => k.roost > 0 && k.y === k.perch)); run({ h: phone, g: guest }, 3); assert.ok(all.some(k => !(k.roost > 0)));
+});
+
+test('when the last plant falls the sleepers leave too, and the same kind comes again', () => {
+  const w = before('roost', { stage: 5 }), { g, p } = w, wave = g.gardenWave + 1; run(w, 3); const all = raid(g); p.health = 0; p.dead = 8; run(w, 2);
+  assert.ok(all.length && all.every(k => k.leaving) && !g.gardenRaidActive && g.gardenWave === wave - 1); run(w, 13); assert.equal(raid(g).length, 0); assert.ok(all.every(k => !g.floatKrek.includes(k))); assert.equal(g.waveStyle(g.gardenWave + 1), 'roost');
+});
+
+test('where no nest fits an ordinary wave takes their place', () => {
+  const w = before('roost', { stage: 5 }), { g } = w, x = g.levelOriginX(5) + 312; w.p.x = x; Object.assign(g.P, { x, y: g.surfaceY(x) }); const wave = g.gardenWave + 1;
+  run(w, 2, () => raid(g).length >= 1); const total = g.rogueRun.raidTotal, defended = g.gardenStats.defended || 0, [first] = raid(g); assert.ok(first && !(first.roost > 0) && first.diver === undefined && g.rogueRun.raidRemaining >= total - 2);
+  assert.equal(g.levelGuideObjective().text, `WAVE ${wave}/3 - ${raid(g).length + g.rogueRun.raidRemaining} LEFT`);
+  assert.ok(run(w, 60, () => { raid(g).forEach(k => g.damagePest(k, 50, k.x)); return !g.gardenRaidActive; }) > 0, 'and it ends'); assert.equal(g.gardenStats.defended - defended, total);
+});
+
+test('divers sweep in high from the side of their group, one after the other, and show in time where each will fall', () => {
+  for (const [stage, classId] of [[2, 'bulwark'], [5, 'mech'], [14, 'mycel'], [17, 'mech']]) {
+    const w = before('divers', { stage, classId: classId === 'mycel' ? 'herbalist' : classId }), { g, x } = w, P = g.P, ground = P.y, side = Math.sign(1), came = new Map(), falls = [];
+    run(w, 7, now => {
+      Object.assign(P, { x, y: ground, vx: 0, vy: 0, st: 'free', grounded: true });
+      for (const k of raid(g)) {
+        if (!came.has(k)) { came.set(k, { now, side: Math.sign(k.x - x) }); assert.ok(Math.abs(k.x - x) > 90 && Math.abs(k.y - ground + 72) < 4, `garden ${stage}: ${Math.round(k.x - x)},${Math.round(k.y - ground)}`); }
+        const q = came.get(k); if (k.divePhase === 1 && !q.warned) { q.warned = now; const h = g.runHazards.find(h => h.id === k.diveHazard); assert.ok(h && h.x === x && h.type === 'gust' && Math.abs(h.tell - 1.21) < .05, 'the mark on the floor under the gardener'); }
+        if (k.divePhase === 2 && !q.fell) { q.fell = now; falls.push(now); assert.ok(now - q.warned > .8, `${(now - q.warned).toFixed(2)} s of warning`); }
+      }
+    });
+    const first = [...came.values()].slice(0, 3); assert.ok(falls.length >= 3 && first.every(q => q.fell), `garden ${stage}: ${falls.length} fell`);
+    assert.equal(new Set(first.map(q => q.side)).size, 1, 'a group keeps to its side'); for (let i = 1; i < 3; i++) assert.ok(first[i].now - first[i - 1].now > .6 && falls[i] - falls[i - 1] > .5, 'one after the other');
+  }
+});
+
+test('a step aside and the diver crashes; a hit sends it on to the plant with a smaller bite; nobody dives twice', () => {
+  for (const how of ['step', 'dodge', 'stand']) {
+    const w = before('divers', { stage: 5 }), { g, x, p } = w, P = g.P, ground = P.y; let k, dives = 0, phase = 0;
+    const defended = g.gardenStats.defended || 0;
+    run(w, 6, () => {
+      k ||= raid(g)[0]; Object.assign(P, { y: ground, vx: 0, vy: 0, st: 'free', grounded: true }); if (!k) return;
+      if (k.divePhase === 2 && phase !== 2) dives++; phase = k.divePhase;
+      if (how === 'step' && k.divePhase) P.x = x + 18; if (how === 'dodge') P.dodgeT = k.divePhase === 2 ? .2 : 0;
+      return dives && !k.divePhase;
+    });
+    assert.equal(dives, 1); const hit = how === 'stand'; assert.equal(g.floatKrek.includes(k), hit, how);
+    if (!hit) { assert.equal(g.gardenStats.defended - defended, 1, 'it counts as beaten'); continue; }
+    g.floatKrek = [k]; g.rogueRun.raidRemaining = 0; P.x = x - 300; k.x = x + 6; k.y = ground - 20; let bitten = 0;
+    run(w, 8, () => { if (k.divePhase) dives++; bitten = 1 - p.health; return bitten > 0; }); assert.ok(bitten > 0 && dives === 1, `${dives} dives, ${bitten}`);
+    const plain = { ...k, diver: undefined }, full = { ...p, health: 1 }; p.health = 1; g.biteGarden(k, p); const small = 1 - p.health; p.health = 1; g.biteGarden(plain, p); assert.ok(Math.abs(small / (1 - p.health) - .4) < .02, `${small} of ${1 - p.health}`);
+  }
+});
+
+test('divers end their wave alone where the gardener stands far from the plant', () => {
+  const w = before('divers', { stage: 5 }), { g, x } = w, P = g.P, away = x - 420, y = g.surfaceY(away); w.p.health = 1;
+  assert.ok(run(w, 60, () => { Object.assign(P, { x: away, y, vx: 0, vy: 0, st: 'free', grounded: true }); w.p.health = 1; raid(g).forEach(k => { if (k.diver && k.diveCool > 90 && !k.divePhase) g.damagePest(k, 50, k.x); }); return !g.gardenRaidActive; }) > 0);
+});
+
+test('the second group dives at the friend, whose dodge counts as well', () => {
+  const { host, x, ids } = together('divers', 5, 2), m = host.coop.members[ids[1]], fx = x - 260, fy = host.surfaceY(fx), y = host.P.y, w = { h: { advance() {} }, g: host }, own = [], friends = [];
+  const still = () => {
+    Object.assign(host.P, { x, y, vx: 0, vy: 0, st: 'free', grounded: true }); Object.assign(m.avatar, { x: fx, y: fy, vx: 0, vy: 0, st: 'free', grounded: true, world: 5 }); m.last = 1e12; host.gardenPlots[0].health = 1;
+    for (const k of raid(host)) if (k.divePhase === 1) { const list = k.diveX === fx ? friends : own; if (!list.includes(k)) list.push(k); }
+  };
+  run(w, 20, () => { still(); return friends.length; }); assert.ok(own.length >= 3 && own.every(k => k.diveX === x), 'the first group dives at the host'); const [k] = friends; assert.ok(k);
+  m.dodge = { world: 5, expires: 1e12 }; run(w, 3, () => { still(); return !k.divePhase; }); assert.ok(!host.floatKrek.includes(k), 'past the friend it crashes');
+  m.dodge = null; run(w, 4, () => { still(); return friends.length > 1 && !friends[1].divePhase; }); assert.ok(host.floatKrek.includes(friends[1]), 'the next one hits');
 });

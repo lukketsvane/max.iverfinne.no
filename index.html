@@ -4654,7 +4654,7 @@ function updateGardenFun(dt){
       rogueRun.raidThreat=raidPressure();
       var kind=WAVES[waveStyle(gardenWave)];
       rogueRun.raidTotal=kind?Math.max(kind.least,Math.round(raidBudget(active)*kind.share)):raidBudget(active);
-      rogueRun.raidRemaining=rogueRun.raidTotal;
+      rogueRun.raidRemaining=rogueRun.raidTotal;if(kind===WAVES.roost)seatSleepers();
       gardenRaidGrace=.8;gardenRaidSpawn=0;
       gardenBossSpawned=false;raidLostStart=gardenStats.lost||0;
       saveGarden();
@@ -4670,7 +4670,8 @@ function updateGardenFun(dt){
     rogueRun.raidRemaining=Math.max(0,rogueRun.raidTotal-raidAlive);
   }
   // A group comes together, and once it is gone there is time to breathe.
-  var style=WAVES[waveStyle(gardenWave)],concurrent=style?MAX_ACTIVE_ENEMIES:runRaidLimit();
+  var style=WAVES[waveStyle(gardenWave)];if(style===WAVES.roost)style=null; // Without a nest theirs is an ordinary wave.
+  var concurrent=style?MAX_ACTIVE_ENEMIES:runRaidLimit();
   if(style&&!raidAlive)gardenRaidSpawn=Math.min(gardenRaidSpawn,3.5);
 
   if(gardenRaidGrace<=0&&gardenRaidSpawn<=0&&rogueRun.raidRemaining>0&&raidAlive<concurrent&&floatKrek.length<MAX_ACTIVE_ENEMIES){
@@ -4720,7 +4721,7 @@ function makeKrek(side,elite,kind){
 function staggerKrek(k,time){if(k.boss)return;if(isRat(k)){cancelRatAttack(k);ratState(k,'hurt');}if(k.divePhase)cancelPestDive(k);k.flee=Math.max(k.flee||0,time);k.fleeFromX=P.x;k.target=null;k.windup=0;k.attackTarget=null;k.healing=false;k.draining=false;k.chargeT=0;k.bite=.35;}
 function biteGarden(k,p,pressure){
   if(blockWithFireflies(p))return;
-  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*(k.swarm||1)*runDamageScale(),1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
+  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*(k.swarm||k.diver||1)*runDamageScale(),1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
   if(defense.multiplier<1)p.guard=.35;
   p.health=clamp01(p.health-dmg);p.moisture=Math.max(0,p.moisture-.045);p.growth=Math.max(0,p.growth-(k.kind===1?.025:.018));p.hit=1;p.pulse=.3;
   cairnReducedBite(defense,cairnContact(k,context),before,{health:p.health});
@@ -4794,6 +4795,7 @@ function updateKrek(dt){
     if(i>=floatKrek.length)continue;
     var k=floatKrek[i],pressure=raidPressure();k.flash=Math.max(0,k.flash-dt*5);k.guard=Math.max(0,(k.guard||0)-dt);k.think-=dt;k.bite=Math.max(0,k.bite-dt);k.lampCooldown=Math.max(0,(k.lampCooldown||0)-dt);k.hitStaggerCooldown=Math.max(0,(k.hitStaggerCooldown||0)-dt);k.startle=Math.max(0,(k.startle||0)-dt);
     if(k.glue>0)k.glue-=dt;
+    if(sleeps(k)){k.roost-=dt;k.vx=k.vy=0;k.y+=Math.min(90*dt,k.perch-k.y);if(k.roost>0)continue;}
     if(k.burn>0){var burnContext=mycelBurnContext(k),burnStep=Math.min(dt,k.burn);k.burn-=burnStep;var burnDamage=burnStep*k.burnRate*runPlayerPower()/runDurabilityScale(k);k.hp=enemyHpAfter(k,burnDamage);if(k.hp<=0){floatKrek.splice(i,1);burstKrek(k,burnContext);continue;}if(k.burn<=0)mycelSetBurnCause(k,null);}
     if(k.flee>0&&!k.boss&&!k.raid&&!k.eventId&&pestGone(k,k.leaving)){floatKrek.splice(i,1);continue;}
     if(k.leaving&&!(k.flee>0)){booms.push({x:k.x,y:k.y,t:0,poof:true,big:false});floatKrek.splice(i,1);continue;}
@@ -4854,7 +4856,7 @@ function pestBird(k) {
 function drawBirdPest(k, sx, sy, t) {
   var bird = pestBird(k), im = bird.im;
   if (!ready(im) || k.boss) return false;
-  var row = k.flash > 0 ? 2 : k.windup > 0 ? 1 : 0, f = Math.floor(t * 10 + (k.ph || 0)) % bird.n[row];
+  var asleep = k.roost > 1, row = k.flash > 0 || asleep ? 2 : k.windup > 0 ? 1 : 0, f = asleep ? 0 : Math.floor(t * 10 + (k.ph || 0)) % bird.n[row];
   var dx = k.target ? k.target.x - k.x : k.vx || 0;
   ctx.save();
   if (dx < 0) { ctx.translate(sx * 2, 0); ctx.scale(-1, 1); }
@@ -5882,7 +5884,7 @@ function skillCue(kind,dist){
   else if(kind==='absorb'){sfx('thud',dist);chime([392,494,587],.04,.035);}
   else if(kind==='bloom'||kind==='revive'){chime([523,659,784,1047],.045,.05);if(kind==='revive')chime([784,1175],.1,.06);}
 }
-var RUN_CUES={swarm:[[1175,1047,1175,1047,1175],.04,.04],thieves:[[587,784,587,784],.19,.04],fall:[[466,392,311],.09,.05],lost:[[311,262],.16,.035],raid:[[440,330,440],.09,.045],clear:[[262,392,523,784],.09,.045],level:[[587,740,880,1175],.05,.04],boon:[[1175,1568],.06,.045],trial:[[294,440],.08,.04],done:[[659,880,1319],.06,.05]},heard=null;
+var RUN_CUES={swarm:[[1175,1047,1175,1047,1175],.04,.04],thieves:[[587,784,587,784],.19,.04],roost:[[392,330,262],.24,.04],divers:[[1175,784,523],.12,.05],fall:[[466,392,311],.09,.05],lost:[[311,262],.16,.035],raid:[[440,330,440],.09,.045],clear:[[262,392,523,784],.09,.045],level:[[587,740,880,1175],.05,.04],boon:[[1175,1568],.06,.045],trial:[[294,440],.08,.04],done:[[659,880,1319],.06,.05]},heard=null;
 var heardShrines={seed:null,worlds:{}};
 function runCue(kind,dist){
   if(kind==='hurt')return sfx('crunch',dist);
@@ -5903,7 +5905,7 @@ function waveWarning(){
     roundLastSecond=left;
     chime([220+(3-left)*55],0,.026);
     for(var side=-1;side<=1;side+=2){
-      if(next&&side!==waveSide(gardenWave+1,0))continue;
+      if(next==='roost'||next&&side!==waveSide(gardenWave+1,0))continue;
       var wx=P.x+side*IW*.36,wy=surfaceY(wx)-18;
       for(var spark=0;spark<7;spark++)parts.push({x:wx,y:wy+spark-3,vx:-side*(3+spark),vy:-5,l:.65,m:.65,c:'226,170,91'});
     }

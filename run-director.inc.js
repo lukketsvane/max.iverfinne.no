@@ -756,7 +756,9 @@ function runRaidInterval(){
 // the beat between them.
 var WAVES={
   swarm:{name:'SWARM',verb:'SCARE',noun:'BIRDS',kind:2,share:1.35,least:6,size:5,gap:.1},
-  thieves:{name:'THIEVES',verb:'CATCH',noun:'THIEVES',kind:3,share:.5,least:6,size:4,gap:.75}
+  thieves:{name:'THIEVES',verb:'CATCH',noun:'THIEVES',kind:3,share:.5,least:6,size:4,gap:.75},
+  roost:{name:'SLEEPERS',share:1,least:4},
+  divers:{name:'DIVERS',verb:'DODGE',noun:'DIVERS',kind:2,share:1,least:4,size:3,gap:.7}
 };
 // Every garden has an ordinary wave, one of SWARM and THIEVES and one of SLEEPERS and DIVERS; the garden beside it has the
 // other two. The first garden begins at the plant and ends with the sleepers.
@@ -776,8 +778,28 @@ function waveGroup(s,index){
 function waveKrek(s,group,side,elite){
   var up=runPlayers().filter(function(a){return !seedDown(a.member);}),a=(up[group.n%up.length]||{p:P}).p,home=nearestGardenPlot(a.x)||a,k=makeKrek(side,elite,s.kind);
   if(s===WAVES.swarm){safeEnemyPosition(k,home.x+side*(100+group.i*9),Math.min(surfaceY(home.x),surfaceY(home.x+side*100))-30-group.i%3*7);k.swarm=.25;k.diveCool=99;if(home.id)k.target=home;}
+  else if(s===WAVES.divers){k.x=a.x+side*110;k.y=a.y-72;k.diver=.4;k.diveCool=0;}
   else{k.x=home.x+side*110;k.y=surfaceY(k.x)-36;k.stolen=elite?3:1;k.stoleAt=k.x;k.escape=-side;k.hop=36;} // A jump high, on their way with the seeds.
   return k;
+}
+// SLEEPERS sit there from the start: four side by side to a nest, two nests and one more for each gardener, spread over the
+// floors around the tallest plant. Whoever stands in the middle hits all four. The nearest nest wakes first, bird by bird.
+var ROOST_SLEEP=12;
+function sleeps(k){return k.roost>0&&!k.leaving;}
+function seatSleepers(){
+  var plant=gardenPlots.filter(function(p){return !p.dead;}).sort(function(a,b){return b.growth-a.growth;})[0],home={x:plant.x,y:surfaceY(plant.x)},seats=[];
+  function seat(q,n){return guideMap.floors[q.at].path[q.i+n];}
+  spreadSpots(roundTrips(home.x,home.y).filter(function(q){
+    return q.way<=300&&q.home<=300&&[-12,-6,6].every(function(n){var p=seat(q,n);return p&&Math.abs(p.y-q.y)<4&&!playerWetAt(p.x,p.y);});
+  }),2+coopSize(),56,rogueRun.seed+worldLevel()*7+gardenWave,home).slice(1).sort(function(a,b){return a.way-b.way;}).forEach(function(q){
+    [0,-6,6,-12].forEach(function(n){seats.push(seat(q,n));});
+  });
+  seats=seats.slice(0,Math.max(0,Math.min(rogueRun.raidTotal,MAX_ACTIVE_ENEMIES-floatKrek.length)));
+  seats.forEach(function(q,i){
+    var k=makeKrek(1,!i&&gardenWave===FINAL_WAVE,i%3);
+    k.raid=true;k.x=q.x;k.perch=q.y-5;k.y=k.perch-24;k.roost=ROOST_SLEEP+i*runRaidInterval();floatKrek.push(k);
+  });
+  if(seats.length){rogueRun.raidTotal=seats.length;rogueRun.raidRemaining=0;}
 }
 function runPatrolLimit(active){var d=difficultyProfile(),base=(active?2+Math.ceil(active/2):1+coopSize())+Math.floor(pressureClock()/45)+Math.max(0,coopSize()-1);return Math.min(MAX_ACTIVE_ENEMIES,Math.max(1,Math.round(base*d.density)));}
 function runPatrolInterval(){var d=difficultyProfile();return Math.max(.18,7/(Math.max(.35,d.pressure)*Math.pow(1+pressureClock()/120,1.4)));}
@@ -815,6 +837,7 @@ function damagePest(k,amount,x,build,context){
     if(k.pattern==='echo'&&k.windup>0){openGuardian(k,3.4);if(context)context.useful=true;gardenPlots.forEach(function(p){if(!p.dead&&Math.abs(p.x-k.x)<110)combatPlotRestore(p,.05,.1,context);});}
   }
   if(k.boss&&k.exposed>0)factor*=2;
+  if(sleeps(k)){k.roost=0;amount=1e6;} // Asleep it falls to any hit.
   var damage=amount*factor*runPlayerPower()/runDurabilityScale(k);
   var beforeHp=k.hp;k.hp=enemyHpAfter(k,damage);if(frontal)k.guard=.35;else k.flash=1;if(context&&k.hp<beforeHp)context.useful=true;
   if(k.bossId==='moon-moth'&&k.healing&&k.windup>0){k.healing=false;if(k.guardianStage&&!k.tideBoss)openGuardian(k,3.4);else{k.windup=0;k.exposed=k.guardianStage?2.2:1.4;k.cool=k.exposed+.8;}}
@@ -1046,10 +1069,18 @@ function updatePestDive(k,dt){
   }
   if(k.divePhase===2){
     var step=Math.min(dt,k.diveT),wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*step*wet;k.y+=k.vy*step*wet;k.diveT=Math.max(0,k.diveT-dt);k.attackT=k.diveT;
-    if(!k.diveT){k.divePhase=0;k.diveCool=3.8;k.vx*=.2;k.vy=-12;k.bite=.65;}
+    if(!k.diveT){
+      k.divePhase=0;k.diveCool=k.diver?99:3.8;k.vx*=.2;k.vy=-12;k.bite=.65;
+      // One dive for each of the DIVERS: whoever lands on nobody crashes, whoever hits a gardener goes on to the plant.
+      if(k.diver&&!runPlayers().some(function(a){return !gardenerDodging(a.member,a.p)&&runHazardTouches({x:k.diveX,y:k.diveY,r:12},a.p.x,a.p.y);})){floatKrek.splice(floatKrek.indexOf(k),1);burstKrek(k);}
+    }
     return true;
   }
   if(k.diveCool>0)return false;
+  if(k.diver){ // High above and nearly over somebody before it falls.
+    var prey=runPlayers().filter(function(a){return !seedDown(a.member);}).map(function(a){return a.p;}).sort(function(a,b){return Math.abs(a.x-k.x)-Math.abs(b.x-k.x);})[0];
+    if(prey&&Math.abs(prey.x-k.x)>34){k.vx=Math.sign(prey.x-k.x)*150;k.vy=(prey.y-72-k.y)*3;k.x+=k.vx*dt;k.y+=k.vy*dt;return true;}
+  }
   var target=null,near=125;
   runPlayers().forEach(function(a){var d=Math.hypot(a.p.x-k.x,a.p.y-12-k.y);
     if(a.p.st!=='float'&&!(a.p===P&&climb&&climb.exit)&&d<near&&d>30){target=a.p;near=d;}
