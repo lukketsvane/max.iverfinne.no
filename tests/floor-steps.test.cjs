@@ -413,4 +413,11 @@ test('a skill that needs a footing starts wherever the feet hold, also on the la
     h.key('keydown', 'v'); h.advance(17); h.key('keyup', 'v');
     assert.ok(g[state]()[clock] > 0, `${classId}, ${over} px past the edge, facing ${face}`);
   }
+  // Ridge needs 80 px of ledge in front of it.
+  for (const over of [-1, 0, 1, 2, 2.9]) for (const face of [1, -1]) {
+    const { h, g, L } = enter(3, 'bulwark'), P = g.P, p = L.platforms.find(q => q.id === (face > 0 ? 'l10' : 'l8')), edge = face > 0 ? p.x : p.x + p.w;
+    Object.assign(P, { x: edge - face * over, y: p.y, vx: 0, vy: 0, st: 'free', grounded: true, platform: p.id, face }); g.cairnState().strata = 3;
+    g.floatKrek = []; g.krekSpawnT = 9999; h.advance(17); assert.ok(P.grounded, 'the feet hold'); const free = g.cairnRidgePlacement(null, face);
+    assert.ok(free.valid, `Ridge, ${over} px past the edge, facing ${face}: ${free.reason}`);
+  }
 });

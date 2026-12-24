@@ -83,7 +83,9 @@ function cairnSupportRoute(x0,y0,x1,y1){
 function cairnSegmentRect(a,b,left,right,top,bottom){var t0=0,t1=1;return [[a.x,b.x-a.x,left,right],[a.y,b.y-a.y,top,bottom]].every(function(v){if(Math.abs(v[1])<1e-9)return v[0]>=v[2]&&v[0]<=v[3];var lo=(v[2]-v[0])/v[1],hi=(v[3]-v[0])/v[1];if(lo>hi){var z=lo;lo=hi;hi=z;}t0=Math.max(t0,lo);t1=Math.min(t1,hi);return t0<=t1;});}
 function cairnRidgePlacement(member,face){
   member=cairnMember(member);var a=cairnActor(member);face=face==null?a.face:face;var origin=cairnSupportPoint(a.x,a.y,a.platform||null,window.MaxStageLayout.foot),x=a.x+(face<0?-1:1)*48,L=stageLayout();function deny(reason){return {valid:false,x:x,y:a.y,supportId:'',reason:reason};}
-  if(!cairnDryGround(a,member)||!origin)return deny('ground');var centre=cairnExactNear(x,a.y,6),y=centre?centre.y:highTideMode()?NaN:cairnFloor(x,a.y);if(!Number.isFinite(y)||Math.abs(y-origin.y)>6||!cairnSupportRoute(a.x,a.y,x,y))return deny('route');
+  if(!cairnDryGround(a,member)||!origin)return deny('ground');
+  // The feet hold up to 3 px past a ledge; the way to the ridge starts on it.
+  var ledge=L.platforms.find(function(p){return p.id===origin.id;}),from=ledge?Math.max(ledge.x,Math.min(ledge.x+ledge.w,a.x)):a.x,centre=cairnExactNear(x,a.y,6),y=centre?centre.y:highTideMode()?NaN:cairnFloor(x,a.y);if(!Number.isFinite(y)||Math.abs(y-origin.y)>6||!cairnSupportRoute(from,a.y,x,y))return deny('route');
   var samples=cairnRouteSamples(x-32,x+32);for(var i=0;i<samples.length;i++){var nx=samples[i],support=cairnExactNear(nx,y,6),sy=support?support.y:highTideMode()?NaN:cairnFloor(nx,y);if(!Number.isFinite(sy)||Math.abs(sy-y)>6||cairnWetPoint(nx,sy)||window.MaxStageLayout.inRock(L,nx,sy-8)||!combatLineClear(a.x,a.y-12,nx,sy-12))return deny('footprint');}
   var left=x-32,right=x+32;
   if(L.platforms.some(function(p){return p.solid&&p.x<right&&p.x+p.w>left&&p.y<y-1e-7&&p.y+(p.h||0)>y-16;}))return deny('rock');
