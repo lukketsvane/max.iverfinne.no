@@ -27,6 +27,14 @@ test('a floor and a wall stop the light a few pixels in', () => {
   assert.equal(at(x - 44, y), 0, 'nothing behind the wall');
 });
 
+test('a lamp on the floor above leaves the light of the room below as it is', () => {
+  const { g, x } = room(), y = Math.round(g.surfaceY(x)) - 200, px = new Uint8ClampedArray(W * H * 4), one = [];
+  Object.assign(g.stageLayout(), { platforms: [{ id: 'f', x: x - 90, y: y + 10, w: 180, depth: 6 }] });
+  const light = up => g.castLight(px, W, H, x - 65, y - 86, { x, y: y + (up ? -7 : 27), r: 46, p: 1, c: [150, 108, 62] }, []);
+  const below = () => px.slice((86 + 24) * W * 4).reduce((a, v) => a + v, 0);
+  light(false); one.push(below()); light(true); one.push(below()); assert.ok(one[0] > 1e5); assert.equal(one[1], one[0]);
+});
+
 test('the soil stops the light too, and a lamp held against a wall still shines', () => {
   const { g, x } = room(), y = Math.round(g.surfaceY(x)) - 17, at = cast(g, { x, y });
   assert.ok(at(x + 12, y) > 60); assert.equal(at(x, y + 17 + 12), 0);
@@ -40,15 +48,17 @@ test('a body throws a shadow, and the lamp in its own hand does not', () => {
   Object.assign(g.stageLayout(), { platforms: [] });
   const at = cast(g, { x, y }, [{ x: x + 14, y: y + 8, w: 7, h: 17 }]);
   assert.ok(at(x + 26, y) < at(x - 29, y) * .7, `behind the body ${at(x + 26, y)}, on the other side ${at(x - 29, y)}`);
-  const own = cast(g, { x, y }, [{ x: x - 2, y: y + 17, w: 7, h: 17 }]);
-  assert.ok(Math.abs(own(x + 26, y) - own(x - 29, y)) < 8);
+  const own = cast(g, { x, y }, [{ x: x - 2, y: y + 17, w: 7, h: 17 }]), alone = cast(g, { x, y });
+  assert.equal(own(x + 26, y), alone(x + 26, y)); assert.equal(own(x - 29, y), alone(x - 29, y));
 });
 
 test('a light at the edge of the picture does not wrap round to the other side', () => {
   const { g, x } = room(), y = Math.round(g.surfaceY(x)) - 200; Object.assign(g.stageLayout(), { platforms: [] });
-  const px = new Uint8ClampedArray(W * H * 4); g.castLight(px, W, H, x + 10, y - 86, { x, y, r: 46, p: 1, c: [150, 108, 62] }, []);
-  let left = 0, right = 0; for (let j = 0; j < H; j++) { left += px[(j * W + 2) * 4]; right += px[(j * W + W - 3) * 4]; }
-  assert.ok(left > 0); assert.equal(right, 0);
+  const sides = ox => {
+    const px = new Uint8ClampedArray(W * H * 4); g.castLight(px, W, H, ox, y - 86, { x, y, r: 46, p: 1, c: [150, 108, 62] }, []);
+    let left = 0, right = 0; for (let j = 0; j < H; j++) { left += px[(j * W + 2) * 4]; right += px[(j * W + W - 3) * 4]; } return [left > 0, right > 0];
+  };
+  assert.deepEqual(sides(x + 10), [true, false]); assert.deepEqual(sides(x - W - 10), [false, true]);
 });
 
 test('lanterns, fires, blasts and the lights of a chase shine, those of friends as well', () => {
