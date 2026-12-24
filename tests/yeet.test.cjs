@@ -88,7 +88,7 @@ for (const [stage, picture] of [[5, 'railway-depot'], [7, 'living-root-vault'], 
   });
 }
 
-for (const [stage, edge] of [[3, 4], [18, 59]]) {
+for (const [stage, edge] of [[3, 9], [18, 59]]) {
   test('delayed cat art keeps both actors supported inside scene garden ' + stage, () => {
     const h = scene(stage, { __scenes: true }), g = h.game, L = g.stageLayout();
     assert.equal(L.scene, true);

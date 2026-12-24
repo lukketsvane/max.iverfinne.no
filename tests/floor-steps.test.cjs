@@ -87,7 +87,8 @@ test("Rattus' charge along the floor follows every rise that carries a walking g
       g.floatKrek.length = g.gardenPlots.length = g.runHazards.length = 0;
       const aim = { x: x + dir * 80, y: from.y - 12 }, tag = ++count;
       assert.ok(g.rattusDrivingStartWorld(aim, tag), `${where}: the charge starts`); h.advance(600); assert.ok(g.rattusDrivingReleaseWorld(aim, tag), where);
-      const over = () => dir * (g.P.x - edge) >= Math.min(12, to.w / 2);
+      // Beside the edge of a painted room its wall stops everybody 9 px inside the picture.
+      const end = room.L.scene ? dir * ((dir > 0 ? room.L.bounds.x1 : room.L.bounds.x0) - edge) - 9 : 12, over = () => dir * (g.P.x - edge) >= Math.min(12, to.w / 2, end);
       for (let t = 0; t < 1 && !over(); t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis: 0, top: 48 }); g.updateRattusCombat(dt); }
       assert.ok(over() && g.P.y <= to.y + 1e-6, `${where} drops the charge through the floor`);
       assert.ok(q.driveTravel <= 80 + 1e-6, where);

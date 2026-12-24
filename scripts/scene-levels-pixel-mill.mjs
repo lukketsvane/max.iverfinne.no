@@ -16,8 +16,8 @@ function project(s) {
   const objects = [
     { id: 'backdrop', asset: 'backdrop', name: 'Backdrop', x: Math.round((s.w - s.backdrop.w) / 2), y: Math.round((s.h - s.backdrop.h) / 2), w: s.backdrop.w, h: s.backdrop.h, kind: 'decor', locked: true },
     { id: 'foreground', asset: 'foreground', name: 'Foreground', x: 0, y: 0, w: s.w, h: s.h, kind: 'decor', locked: true },
-    { id: 'room-west', name: 'Room wall', x: -8, y: -480, w: 8, h: s.h + 960, kind: 'solid', color: '#202020', opacity: .4 },
-    { id: 'room-east', name: 'Room wall', x: s.w, y: -480, w: 8, h: s.h + 960, kind: 'solid', color: '#202020', opacity: .4 }
+    { id: 'room-west', name: 'Room wall', x: -3, y: -480, w: 8, h: s.h + 960, kind: 'solid', color: '#202020', opacity: .4 },
+    { id: 'room-east', name: 'Room wall', x: s.w - 5, y: -480, w: 8, h: s.h + 960, kind: 'solid', color: '#202020', opacity: .4 }
   ];
   s.ground.forEach(([x0, x1, y], i) => objects.push({ id: 'ground-' + i, name: 'Ground ' + i, x: x0, y, w: x1 - x0, h: Math.max(4, s.h + 40 - y), kind: 'solid', color: '#ff3b3b', opacity: .25 }));
   s.ledges.forEach(([x, y, w], i) => objects.push({ id: 'ledge-' + i, name: s.names.ledges[i], x, y, w, h: 4, kind: 'platform', color: '#39ff6a', opacity: .5 }));

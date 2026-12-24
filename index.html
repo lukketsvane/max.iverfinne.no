@@ -347,7 +347,8 @@ function pictureLayout(level){
     L.backdrop={img:gardenPicture(d.backdrop.art),w:d.backdrop.w,h:d.backdrop.h};
     L.ground.steps=d.ground.map(function(q){return [ax+q[0],ax+q[1],ay+q[2]];});
     d.ground.forEach(function(q,i){var a=d.ground[i-1];if(!a||Math.abs(q[2]-a[2])<=6)return;var high=q[2]<a[2];L.platforms.push({id:'w'+i,x:ax+(high?q[0]:a[1]-6),y:ay+Math.min(q[2],a[2]),w:6,h:Math.abs(q[2]-a[2]),depth:6,route:1,style:'stone',solid:true});});
-    L.platforms.push({id:'room-west',x:ax-8,y:ay-480,w:8,h:d.h+960,depth:6,route:1,style:'stone',solid:true},{id:'room-east',x:ax+d.w,y:ay-480,w:8,h:d.h+960,depth:6,route:1,style:'stone',solid:true});
+    // The view ends with the room, so its walls stand a little inside: nobody is cut in half there.
+    L.platforms.push({id:'room-west',x:ax-3,y:ay-480,w:8,h:d.h+960,depth:6,route:1,style:'stone',solid:true},{id:'room-east',x:ax+d.w-5,y:ay-480,w:8,h:d.h+960,depth:6,route:1,style:'stone',solid:true});
     L.pools=(d.pools||[]).map(function(q,i){return {id:level+':pool:'+i,scene:true,b:'scene:'+i,cx:ax+(q[0]+q[1])/2,hw:(q[1]-q[0])/2,bank:0,depth:Math.max(2,sceneGroundY(L.ground,ax+(q[0]+q[1])/2)-(ay+q[2])),level:ay+q[2],pop:true,deco:[],df:true};});
   }
   L.art={img:gardenPicture(d.art),x:ax,y:ay,w:d.w,h:d.h};

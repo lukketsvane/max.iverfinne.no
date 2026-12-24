@@ -72,7 +72,9 @@ test('each mapped stage becomes a bounded scene room with backdrop, guardian cou
     assert.equal(L.campaign.title, s.title);
     assert.ok(L.backdrop && L.backdrop.w === s.backdrop.w, s.id);
     assert.deepEqual([L.bounds.x1 - L.bounds.x0, L.bounds.y1 - L.bounds.y0], [s.w, s.h]);
-    assert.ok(L.platforms.some(p => p.id === 'room-west' && p.solid) && L.platforms.some(p => p.id === 'room-east' && p.solid), s.id);
+    const [west, east] = ['room-west', 'room-east'].map(id => L.platforms.find(p => p.id === id)); assert.ok(west.solid && east.solid, s.id);
+    // The view ends at the room's edge: a gardener at a wall stands four pixels from it and is drawn eight or more to that side.
+    for (const [side, wall] of [[-1, west], [1, east]]) { const stop = side < 0 ? wall.x + wall.w + 4 : wall.x - 4; assert.ok((side < 0 ? stop - L.bounds.x0 : L.bounds.x1 - stop) >= 9, `${s.id} ${wall.id}`); }
     assert.equal(L.expedition, undefined, s.id);
     assert.equal(L.guardianSites.length, 3, s.id);
     for (const site of L.guardianSites) {
