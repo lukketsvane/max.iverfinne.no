@@ -3451,6 +3451,7 @@ function finalizeRogueRun(won){
   if(rogueRun.finalized)return;
   if(nightRelayMode()){finalizeNightRelay(won);return;}
   if(highTideMode()){finalizeHighTide(won);return;}
+  if(rogueRun.fell===worldLevel())gardenWave=Math.max(gardenWave,rogueRun.fellWave|0);
   gardenPlots.forEach(recordGardenPlant);
   rogueRun.finalized=true;
   var mine=coop&&coop.members[coop.me],resultClass=mine?mine.classId:rogueRun.classId,resultSkin=mine?mine.skin:rogueRun.skinId;
@@ -3489,7 +3490,7 @@ function resetRogueRun(reason,selection){
   classShots=[];classFighters=[];
   selection=selection||{};var classId=window.MaxClasses.clean(selection.classId||rogueRun.classId),skin=window.MaxClasses.skin(selection.skinId||selection.skin||(selection.classId&&classId==='runner'?null:P.skin),classId),difficulty=['easy','medium','hard','insane'].indexOf(selection.difficulty)>=0?selection.difficulty:(rogueRun.difficulty||'medium');
   runActive=true;menuPaused=false;
-  if(!rogueRun.finalized&&gardenWave>0)finalizeRogueRun(false);
+  if(!rogueRun.finalized&&(gardenWave>0||rogueRun.fell))finalizeRogueRun(false);
   gardenPlots.length=0;floatKrek.length=0;seedPickups.length=0;seedCollected={};
   gardenSeeds=0;seedDust=0;gardenScore=0;gardenCombo=0;gardenComboT=0;gardenPower=0;gardenFeverT=0;seedStreak=0;seedStreakT=0;
   seedSpawnClock=0;
@@ -4250,6 +4251,7 @@ function levelCleared(){
   for(var i=0;i<gardenPlots.length;i++){var p=gardenPlots[i];if(p.dead||p.health<=0)continue;var local=guardianCourtPlant(p,bossEvent);var s=p.growth+p.health*2+(local?1000:0)+(bossEvent&&bossEvent.plantId===p.id?2000:0);if(s>bs){bs=s;best=p;}}
   if(best){best.growth=Math.max(best.growth,G_TOP);makeStalk(best);}
   if(cleared)return;
+  if(!best)rogueRun.worldElapsed=0;
   rogueRun.clearedWorld=w;gardenRaidActive=false;
   gardenScore+=1500+w*250;
   for(i=0;i<36;i++)parts.push({x:P.x+(Math.random()-.5)*45,y:P.y-12-Math.random()*45,vx:(Math.random()-.5)*18,vy:-8-Math.random()*18,l:1.2+Math.random()*1.8,m:1.2,c:i&1?'238,222,132':'171,206,135'});

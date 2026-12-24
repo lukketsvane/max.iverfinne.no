@@ -648,7 +648,7 @@ function coopCapture(){
   capturedPests.forEach(function(k,i){if(typeof mycelRestorePestEvents==='function')Object.assign(k,coopMycelPest(floatKrek[i]));k.crownMotionT=Number.isFinite(k.crownMotionT)?Math.max(0,Math.min(3.1,k.crownMotionT)):Math.max(0,Math.min(3.1,(k.attackDuration||0)-(k.attackT||0)));});
   return {revision:coop&&coop.snapshotRevision||0,mode:rogueRun.mode,survival:relicRunMode()?coopPlain(rogueRun.survival):null,world:worldLevel(),time:tSec,elapsed:runElapsed,wave:gardenWave,seeds:gardenSeeds,score:gardenScore,stats:coopPlain(gardenStats),level:rogueRun.level,xp:rogueRun.xp,next:rogueRun.next,
     secrets:coopPlain(secrets),yeet:coopPlain(yeet),wonders:coopPlain(wonders),sligoMeat:sligoMeat.map(coopPlain),fighters:classFighters.map(coopPlain),shots:classShots.slice(-48).map(function(s){return s.kind==='spore'?coopMycelShot(s,worldLevel(),members):Object.assign(coopPlain(s),{perks:coopPlain(s.perks||{})});}).filter(function(s){return !!s;}),
-    difficulty:rogueRun.difficulty,seed:rogueRun.seed,worldElapsed:rogueRun.worldElapsed,fell:rogueRun.fell|0,patrolIndex:rogueRun.patrolIndex||0,enemyDirector:coopPlain(rogueRun.enemyDirector||{seen:0,last:-1,serial:0}),ascender:rogueRun.ascenderId||'',ended:rogueRun.ended,won:runWon,cleared:rogueRun.clearedWorld||0,bossDefeated:!!rogueRun.bossDefeated,
+    difficulty:rogueRun.difficulty,seed:rogueRun.seed,worldElapsed:rogueRun.worldElapsed,fell:rogueRun.fell|0,fellWave:rogueRun.fellWave|0,patrolIndex:rogueRun.patrolIndex||0,enemyDirector:coopPlain(rogueRun.enemyDirector||{seen:0,last:-1,serial:0}),ascender:rogueRun.ascenderId||'',ended:rogueRun.ended,won:runWon,cleared:rogueRun.clearedWorld||0,bossDefeated:!!rogueRun.bossDefeated,
     expedition:runExpedition?coopPlain(runExpedition):null,bossEvent:bossEvent?coopPlain(bossEvent):null,overstay:rogueRun.overstay?coopPlain(rogueRun.overstay):null,
     raid:{active:gardenRaidActive,timer:gardenRaidT,remaining:rogueRun.raidRemaining||0,total:rogueRun.raidTotal||0,threat:rogueRun.raidThreat||0,grace:gardenRaidGrace,spawn:gardenRaidSpawn,bossSpawned:gardenBossSpawned},
     firefly:rogueRun.firefly?coopPlain(rogueRun.firefly):null,fireflyWard:rogueRun.fireflyWard,fireflyClaims:(rogueRun.fireflyClaims||0)&7,
@@ -686,7 +686,7 @@ function coopState(s){
   var previousSeed=rogueRun.seed,previousCleared=rogueRun.clearedWorld;
   if(Number.isInteger(s.seed))rogueRun.seed=s.seed>>>0;
   if(Number.isFinite(s.worldElapsed))rogueRun.worldElapsed=Math.max(0,s.worldElapsed);
-  rogueRun.fell=s.fell|0;
+  rogueRun.fell=s.fell|0;rogueRun.fellWave=s.fellWave|0;
   if(Number.isSafeInteger(s.patrolIndex))rogueRun.patrolIndex=Math.max(0,Math.min(1e9,s.patrolIndex));
   if(s.enemyDirector){var ed=s.enemyDirector;rogueRun.enemyDirector={seen:(ed.seen|0)&4095,last:Number.isInteger(ed.last)&&ed.last>=0&&ed.last<=11?ed.last:-1,serial:Number.isSafeInteger(ed.serial)?Math.max(0,Math.min(1e9,ed.serial)):0};}
   var previousWorld=worldLevel(),wasEnded=rogueRun.ended;

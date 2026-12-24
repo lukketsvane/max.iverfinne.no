@@ -652,7 +652,7 @@ var QUIET=12;
 function lastChance(){return rogueRun.fell===worldLevel()?QUIET-rogueRun.worldElapsed:0;}
 function gardenFell(){
   var p=gardenPlots[gardenPlots.length-1]||P;
-  rogueRun.fell=worldLevel();rogueRun.worldElapsed=0;rogueRun.overstay=null;
+  rogueRun.fell=worldLevel();rogueRun.fellWave=gardenWave;rogueRun.worldElapsed=0;rogueRun.overstay=null;
   if(gardenRaidActive&&!(bossEvent&&bossEvent.status==='active')){gardenRaidActive=false;gardenWave--;}
   gardenRaidT=openingRaidT();krekSpawnT=QUIET;
   floatKrek=floatKrek.filter(function(k){

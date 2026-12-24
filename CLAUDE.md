@@ -693,7 +693,9 @@ Waves, gifts and lights:
 - Once in a garden the fall of the last plant is not the end (`gardenFell`): it leaves a
   seed, the pests flee, roaming guardians leave, the broken-off wave starts over and the
   garden's clock starts afresh, so `lastChance()` counts `QUIET` seconds down to sow
-  again. `rogueRun.fell` holds the garden it happened in and travels in the snapshot.
+  again. `rogueRun.fell` holds the garden it happened in, `fellWave` the wave for the
+  record; both travel in the snapshot. Beating the guardian without a living plant
+  starts the countdown afresh.
   An awake guardian and shrine guards stay. The relic modes keep their own endings.
 - Nobody comes in the first `QUIET` seconds of a new garden, no patrol for `QUIET`
   seconds after a cleared wave, and a patrol is hurried only after them.

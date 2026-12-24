@@ -59,6 +59,21 @@ test('a guardian stays where it is, and the word on screen counts the seconds do
   g.gardenPlots = [plot({ id: 2, x: g.P.x })]; assert.equal(g.levelGuideObjective().id, 'fight');
 });
 
+test('whoever still beats the guardian gets the full twelve seconds to sow the plant that leads out', () => {
+  const { game: g } = garden(); g.gardenPlots[0].x = g.bossEvent.courtX; g.gardenWave = 3; g.startGardenGuardian(); const boss = g.liveBoss(); fall(g); pass(g, 11);
+  Object.assign(boss, { hp: .01, phase: 3, exposed: 1 }); g.damagePest(boss, 5, boss.x, {}); assert.equal(g.rogueRun.clearedWorld, 1);
+  pass(g, 11.5); assert.equal(g.rogueRun.ended, false); assert.equal(g.levelGuideObjective().id, 'chance');
+  g.gardenPlots.push(plot({ id: 2, x: g.P.x })); pass(g, 1); assert.equal(g.rogueRun.ended, false); assert.ok(g.gardenPlots.at(-1).stalk); assert.equal(g.levelGuideObjective().id, 'exit');
+});
+
+test('a run lost in the countdown is remembered with the wave that took the last plant', () => {
+  const h = garden(), g = h.game, saved = []; h.window.MaxRunRecords = { uuid: () => 'run', save: run => { saved.push(run.wave); return { record: { id: 'run' }, persisted: true }; } };
+  wave(g, 1); fall(g); pass(g, 12.2); assert.equal(g.rogueRun.ended, true); assert.deepEqual(saved, [1]);
+  const [host, friend] = ids.map((id, i) => garden({}, { room, user: { id }, host: i === 0, action() { return true; }, tick() {} }).game);
+  wave(host, 3); fall(host); friend.coopState(JSON.parse(JSON.stringify(host.coopCapture()))); friend.coopRoster({ ...room, host: ids[1], members: [room.members[1]] }); friend.P.st = 'free';
+  pass(friend, 12.2); assert.equal(friend.rogueRun.ended, true); assert.equal(friend.gardenWave, 3);
+});
+
 test('friends see the same countdown, and whoever becomes host counts on instead of starting over', () => {
   const [g, q] = ids.map((id, i) => garden({}, { room, user: { id }, host: i === 0, action() { return true; }, tick() {} }).game);
   wave(g); fall(g); pass(g, 4); q.coopState(JSON.parse(JSON.stringify(g.coopCapture())));
