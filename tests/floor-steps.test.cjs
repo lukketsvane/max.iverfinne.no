@@ -330,3 +330,15 @@ test('nobody hangs on a wall built of two blocks, in whatever order they come', 
   }
   assert.equal(S.solid({ platforms: [low] }, 246, 51, 247, 52).step, true, 'without a block on top it is a step');
 });
+
+test('a skill that needs a footing starts wherever the feet hold, also on the last pixels of a ledge', () => {
+  const kits = [['herbalist', 'mycelState', 'utilityCool'], ['bulwark', 'cairnState', 'braceT']];
+  for (const [classId, state, clock] of kits) for (const over of [-1, 0, 1, 2, 2.9]) for (const face of [1, -1]) {
+    const { h, g, L, S } = enter(3, classId), P = g.P;
+    const p = L.platforms.find(q => { const edge = face > 0 ? q.x + q.w : q.x, x = edge + face * 8; return !q.solid && q.w >= 40 && !S.at(L, x, q.y, 14) && !S.solid(L, edge, q.y, x, q.y) && g.bodyFloorY(x, q.y) - q.y > 40; });
+    Object.assign(P, { x: (face > 0 ? p.x + p.w : p.x) + face * over, y: p.y, vx: 0, vy: 0, st: 'free', grounded: true, platform: p.id, face });
+    g.floatKrek = []; g.krekSpawnT = 9999; h.advance(17); assert.ok(P.grounded, 'the feet hold');
+    h.key('keydown', 'v'); h.advance(17); h.key('keyup', 'v');
+    assert.ok(g[state]()[clock] > 0, `${classId}, ${over} px past the edge, facing ${face}`);
+  }
+});

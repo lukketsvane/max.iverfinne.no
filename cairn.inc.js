@@ -49,12 +49,13 @@ function cairnRefreshClocks(member,now){var q=cairnState(member),c=cairnClocks.g
 function cairnWetPoint(x,y){return highTideMode()?y>=rogueRun.survival.waterY:playerWetAt(x,y);}
 function cairnWetBody(a,member){return !!(a&&(highTideMode()?highTideHead({p:a,member:cairnMember(member)})>=rogueRun.survival.waterY:a.wet||playerWetAt(a.x,a.y)));}
 function cairnFloor(x,y){return highTideMode()?rogueRun.survival.base+110:bodyFloorY(x,y);}
-function cairnSupportPoint(x,y,id){
-  var L=stageLayout(),p=id==='ground'?null:L.platforms.find(function(p){return (!id||p.id===id)&&x>=p.x-1e-7&&x<=p.x+p.w+1e-7&&Math.abs(p.y-y)<=2;});
-  if(p&&Math.abs(p.y-y)<=2&&x>=p.x-1e-7&&x<=p.x+p.w+1e-7)return {x:x,y:p.y,id:p.id};
+// A gardener's feet hold a little past the edge of a ledge: `foot` is how far.
+function cairnSupportPoint(x,y,id,foot){
+  var pad=(foot||0)+1e-7,L=stageLayout(),p=id==='ground'?null:L.platforms.find(function(p){return (!id||p.id===id)&&x>=p.x-pad&&x<=p.x+p.w+pad&&Math.abs(p.y-y)<=2;});
+  if(p)return {x:x,y:p.y,id:p.id};
   if((!id||id==='ground')&&Math.abs(cairnFloor(x,y)-y)<=2&&!highTideMode())return {x:x,y:cairnFloor(x,y),id:'ground'};return null;
 }
-function cairnRootedGround(a,member){member=cairnMember(member);var local=!member||!coop||member.id===coop.me||coopActor&&member.id===coopActor.id;return !!(a&&a.grounded&&(!Number.isFinite(a.world)||a.world===worldLevel())&&!a.exitClimb&&!cairnWetBody(a,member)&&!cairnWetPoint(a.x,a.y)&&!seedDown(member)&&!['float','climb','ladder','burrow'].includes(a.st)&&!(local&&(warp||climb||a.tun>0))&&cairnSupportPoint(a.x,a.y,a.platform||null));}
+function cairnRootedGround(a,member){member=cairnMember(member);var local=!member||!coop||member.id===coop.me||coopActor&&member.id===coopActor.id;return !!(a&&a.grounded&&(!Number.isFinite(a.world)||a.world===worldLevel())&&!a.exitClimb&&!cairnWetBody(a,member)&&!cairnWetPoint(a.x,a.y)&&!seedDown(member)&&!['float','climb','ladder','burrow'].includes(a.st)&&!(local&&(warp||climb||a.tun>0))&&cairnSupportPoint(a.x,a.y,a.platform||null,window.MaxStageLayout.foot));}
 function cairnAutomaticIdle(a,member){var local=!member||!coop||member.id===coop.me||coopActor&&member.id===coopActor.id;return !!(a&&a.autoIdlePose===true&&a.grounded&&['lampUp','lamp','lampDn','toSit','rest','unsit'].includes(a.st)&&(!local||!task&&!holdWater&&!heldDown&&!heldSpace&&!swipeDown&&!gardenPress&&!lampToggle));}
 function cairnWakeAutomaticIdle(){if(!cairnAutomaticIdle(P,cairnMember()))return false;P.autoIdlePose=false;P.st='free';P.still=0;P.lampLit=0;setAnim('idle');return true;}
 function cairnDryGround(a,member){return cairnRootedGround(a,member)&&(['free','idle','run','crouch','toss'].includes(a.st||'free')||cairnAutomaticIdle(a,member));}
@@ -81,7 +82,7 @@ function cairnSupportRoute(x0,y0,x1,y1){
 }
 function cairnSegmentRect(a,b,left,right,top,bottom){var t0=0,t1=1;return [[a.x,b.x-a.x,left,right],[a.y,b.y-a.y,top,bottom]].every(function(v){if(Math.abs(v[1])<1e-9)return v[0]>=v[2]&&v[0]<=v[3];var lo=(v[2]-v[0])/v[1],hi=(v[3]-v[0])/v[1];if(lo>hi){var z=lo;lo=hi;hi=z;}t0=Math.max(t0,lo);t1=Math.min(t1,hi);return t0<=t1;});}
 function cairnRidgePlacement(member,face){
-  member=cairnMember(member);var a=cairnActor(member);face=face==null?a.face:face;var origin=cairnSupportPoint(a.x,a.y,a.platform||null),x=a.x+(face<0?-1:1)*48,L=stageLayout();function deny(reason){return {valid:false,x:x,y:a.y,supportId:'',reason:reason};}
+  member=cairnMember(member);var a=cairnActor(member);face=face==null?a.face:face;var origin=cairnSupportPoint(a.x,a.y,a.platform||null,window.MaxStageLayout.foot),x=a.x+(face<0?-1:1)*48,L=stageLayout();function deny(reason){return {valid:false,x:x,y:a.y,supportId:'',reason:reason};}
   if(!cairnDryGround(a,member)||!origin)return deny('ground');var centre=cairnExactNear(x,a.y,6),y=centre?centre.y:highTideMode()?NaN:cairnFloor(x,a.y);if(!Number.isFinite(y)||Math.abs(y-origin.y)>6||!cairnSupportRoute(a.x,a.y,x,y))return deny('route');
   var samples=cairnRouteSamples(x-32,x+32);for(var i=0;i<samples.length;i++){var nx=samples[i],support=cairnExactNear(nx,y,6),sy=support?support.y:highTideMode()?NaN:cairnFloor(nx,y);if(!Number.isFinite(sy)||Math.abs(sy-y)>6||cairnWetPoint(nx,sy)||window.MaxStageLayout.inRock(L,nx,sy-8)||!combatLineClear(a.x,a.y-12,nx,sy-12))return deny('footprint');}
   var left=x-32,right=x+32;
