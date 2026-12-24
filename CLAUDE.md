@@ -665,9 +665,11 @@ Floors (`stage-layout.js`):
   anywhere, and in painted rooms (`layout.ground.steps`) up to 14 px both ways
   where two ledges meet or a tread is at most 24 px wide. A wider rule closes the
   way down in garden 8. Place ledges are left out because they hang over
-  doorways. Ledges more than 6 px apart never join. `solid()` steps feet over low blocks; while a gardener rises,
-  a block never catches the feet, and a gardener in the air belongs to no ledge. A head
-  that clips a block's corner by up to 3 px slides round it, so no jump is swallowed.
+  doorways. Ledges more than 6 px apart never join. `solid()` steps feet over low
+  blocks, but the joint between two blocks of a wall is no step, or whoever presses
+  against it in the air hangs there. While a gardener rises, a block never catches the
+  feet, and a gardener in the air belongs to no ledge. A head that clips a block's
+  corner by up to 3 px slides round it, so no jump is swallowed.
 - Up and Down take the ladder that leads that way (`ladderAt` with a direction), also
   where two stand side by side. A held key rests where a ladder ends (`P.ladderRest`);
   the next ladder beside it takes a fresh press or a step aside.

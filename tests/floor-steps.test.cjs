@@ -315,3 +315,18 @@ test('the stone footing of a place is walked onto from the soil on both sides', 
     assert.ok((g.P.x - edge) * dir >= 8 && Math.abs(g.P.y - pf.y) < .01, `garden ${world}, seed ${seed}, going ${dir > 0 ? 'right' : 'left'}: stopped ${((edge - g.P.x) * dir).toFixed(1)} px before the footing`);
   }
 });
+
+test('nobody hangs on a wall built of two blocks, in whatever order they come', () => {
+  // The top of the lower block looked like a step: it lifted the feet, and the upper block pushed them out again, for as long as the key was held.
+  const { g, S } = enter(1, 'mech'), P = g.P, x = g.levelOriginX(1) + 240;
+  for (const top of [48, 88]) {
+    Object.assign(P, { x, y: 20, vx: 0, vy: 0, grounded: false, st: 'free', platform: null, ladderRegrab: 9, coyote: 0 }); g.heldR = true; let t = 0;
+    for (; t < 1.5 && !P.grounded; t += 1 / 60) g.updatePlayer(1 / 60, { axis: 1, top });
+    assert.ok(P.grounded && P.y === 86 && t < .8, `beside the ladder of garden 1: ${P.y.toFixed(1)} after ${t.toFixed(2)} s`);
+  }
+  const low = { id: 'low', x: 250, y: 48, w: 30, h: 38, solid: true }, high = { id: 'high', x: 250, y: -12, w: 30, h: 60, solid: true };
+  for (const platforms of [[low, high], [high, low]]) for (let y = 40; y < 60; y += .5) {
+    const hit = S.solid({ platforms }, 246, y - 1, 247, y); assert.ok(hit.wall && hit.x === 246 && hit.y === y && !hit.top, `${platforms.map(p => p.id)} at ${y}: ${JSON.stringify(hit)}`);
+  }
+  assert.equal(S.solid({ platforms: [low] }, 246, 51, 247, 52).step, true, 'without a block on top it is a step');
+});
