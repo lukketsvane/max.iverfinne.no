@@ -6693,7 +6693,7 @@ function frame(now) {
   if(coop)rogueRun.perks=coop.members[coop.me].perks;
   }else{
     bombCool=Math.max(0,bombCool-dt);
-    updateSeedPickups(dt);updateRunLoot();
+    updateSeedPickups(dt);updateRunLoot();updateFirefly(dt);
     bombs.forEach(function(b){if(b.st==='fly'){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=BOMB_G*dt;}});
     floatKrek.forEach(function(k){if(isRat(k)){predictRat(k,dt);return;}var wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=(k.vx||0)*dt*wet;k.y+=(k.vy||0)*dt*wet;});
     updateFeathers(dt);

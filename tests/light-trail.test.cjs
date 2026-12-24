@@ -179,6 +179,20 @@ test('whoever caught the highest light brings it home, a teammate only once they
   assert.ok(!guest.rogueRun.firefly && guest.rogueRun.fireflyWard === 1, 'the one who is left finishes it');
 });
 
+test("a guest who catches the last light flies home in their own game", () => {
+  const { host, guest, sync, place, guestFrame } = pair(5), room = { g: host, L: host.stageLayout() }, home = room.L.guardianSites[0].courtX;
+  for (const wave of [1, 2, 3]) {
+    const trail = startTrail(room, 5, wave, home), f = host.rogueRun.firefly, open = [...host.openLights(f)], top = open[0] || trail.at(-2);
+    if (open.length) open.slice(1).forEach(q => { delete f['x' + q.i]; delete f['y' + q.i]; });
+    Object.assign(f, { step: f.count - 2, x: top.x, y: top.y }); sync();
+    Object.assign(guest.P, { x: top.x, y: top.y + 12, vx: 0, vy: 0, grounded: false, st: 'free', wet: false, platform: null, carried: false }); guestFrame();
+    place(top); host.updateFirefly(dt); assert.equal(f.step, f.count - 1, `wave ${wave}: the host counts it`); sync();
+    const from = guest.P.y; let highest = from, carried = 0;
+    for (let i = 0; i < 60; i++) { guestFrame(); highest = Math.min(highest, guest.P.y); carried += guest.P.carried; }
+    assert.ok(from - highest > 40 && carried > 30, `wave ${wave}: thrown up ${Math.round(from - highest)} px and carried for ${carried} pictures`);
+  }
+});
+
 test('a guest ignores a damaged chase', () => {
   const { host, guest, sync } = pair(6), home = host.levelOriginX(6);
   startTrail({ g: host }, 6, 2, home);
