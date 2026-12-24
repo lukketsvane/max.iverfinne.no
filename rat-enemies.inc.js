@@ -181,9 +181,11 @@ function drawRat(k,x,y,t,native){
 }
 function drawRatHazard(h,x,y){
   if(h.type!=='rat-bite'&&h.type!=='rat-plague')return false;
-  ctx.save();ctx.fillStyle=h.type==='rat-plague'?'#a6b879':h.tell>0?'#dcb45e':'#e2dece';
-  ctx.globalAlpha=h.tell>0?.7:Math.min(1,h.life*3);
-  for(var n=-h.r;n<h.r;n+=4)ctx.fillRect(x+n,y-1,2,1);
+  ctx.save();ctx.globalAlpha=h.tell>0?.85:Math.min(1,h.life*3);
+  // Above the snow edge, on a dark line of its own: gold and white vanish in snow.
+  ctx.fillStyle='#0f1416';ctx.fillRect(x-h.r,y-3,Math.ceil(h.r*2/4)*4-2,2);
+  ctx.fillStyle=h.type==='rat-plague'?'#a6b879':h.tell>0?'#dcb45e':'#e2dece';
+  for(var n=-h.r;n<h.r;n+=4)ctx.fillRect(x+n,y-3,2,1);
   if(h.type==='rat-plague')for(var i=-1;i<=1;i++)ctx.fillRect(x+i*5,y-5-(i===0?2:0),2,2);
   ctx.restore();return true;
 }

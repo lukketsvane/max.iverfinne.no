@@ -4603,9 +4603,10 @@ function drawRunHud(){
   if(campaignDamageMode())drawGardenerVitals();
   var crown=crownPresentationBoss();if(crown){drawCrownHud(crown);if(chanceSeconds()!=null)drawLevelGuide(0);return;}
   drawLevelTallies(worldLevel());
-  var rows=hudBoonRows();
-  rows.forEach(function(row,r){row.forEach(function(b,i){drawTinyBoon(b.id,4+i*11,safeTopArt()+3+r*11,b.count);});});
-  drawLevelGuide(rows.length);
+  // On a low screen the open cards hang over the rows, which then stand at the bottom as in the final fight.
+  var rows=hudBoonRows(),cards=boonCards(),top=safeTopArt()+3,low=cards&&rows.length&&cards.top<top+8&&cards.left<4+rows[0].length*11;
+  rows.forEach(function(row,r){row.forEach(function(b,i){drawTinyBoon(b.id,4+i*11,(low?IH-1-rows.length*11:top)+r*11,b.count);});});
+  drawLevelGuide(low?0:rows.length);
   drawRoster();
 }
 function difficultyProfile(){

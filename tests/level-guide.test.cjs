@@ -330,3 +330,15 @@ test('late in a run one row shows the latest boons, clear of the garden tally, a
   for (const id of [...owned].reverse()) { g.rogueRun.perks[id] = id === 'water' ? 2 : 1; assert.equal(ids(g.hudBoonRows())[0][0], id, 'also in the next run'); }
   g.IW = 1; assert.equal(g.hudBoonRows()[0].length, 1, 'a window that has no width for a moment does not hang the game');
 });
+
+test('open cards that hang over the boons of a low screen push them to the bottom', () => {
+  const h = loadGame({ __randomSeed: 3 }), g = h.game; g.resetRogueRun('LOW', { classId: 'mech' }); Object.assign(g, { IW: 125, IH: 167 }); Object.assign(g.rogueRun, { seed: 1, world: 9, choice: ['magnet'] }); g.activeStageLayout = null; g.stageLayout();
+  for (const id of ['growth', 'water', 'yield', 'regen', 'bloom', 'tender', 'spread', 'bark', 'mulch']) g.rogueRun.perks[id] = 2;
+  const cards = h.window.document.getElementById('perkMenu'), fill = g.ctx.fillRect, s = 960 / 125, n = g.hudBoonRows().length; assert.equal(n, 2);
+  const rows = (left, top, width) => {
+    const ys = new Set(); cards.getBoundingClientRect = () => ({ left: left * s, top: top * s, width: width * s, height: 58 * s });
+    g.ctx.fillRect = (x, y, w, hh) => { if (w === 1 && hh === 1 && g.ctx.fillStyle === '#ece8dc' && (x - 13) % 11 === 0) ys.add(y); }; g.drawRunHud(); g.ctx.fillRect = fill; return Math.max(...ys) - 8;
+  };
+  assert.equal(rows(4, 2, 117), 167 - 12, 'the last row stands at the bottom'); assert.equal(rows(4, 105, 117), 3 + 11, 'cards at the bottom leave the rows at the top');
+  assert.equal(rows(95, 2, 30), 3 + 11, 'and so do cards beside them');
+});
