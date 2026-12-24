@@ -91,9 +91,27 @@ test('the scene room camera keeps a player standing on the highest surface below
   for (const s of stages) {
     const L = enter(g, s.stage), cam = g.sceneRoomCamera(L);
     const top = L.art.y + Math.min(...s.ledges.map(l => l[1]), ...s.ground.map(q => q[2]));
-    assert.equal(cam.minY, Math.min(L.bounds.y0, top - 34), s.id);
+    // The label under the top edge ends 26 px down and the tallest gardener is 26 px, so nobody stands behind it.
+    assert.equal(cam.minY, Math.min(L.bounds.y0, top - 53), s.id);
     assert.ok(cam.maxY >= cam.minY && cam.maxY === L.bounds.y1 - g.IH, s.id);
   }
+});
+
+test('where the view reaches above a painted room, a trunk cut off by the picture goes on to the top of the screen', () => {
+  const g = game(); let above = 0;
+  g.IW = 130; g.IH = 173;
+  for (const s of stages) {
+    const L = enter(g, s.stage), image = L.art.img, drawn = [];
+    Object.assign(image, { complete: true, naturalWidth: s.w, naturalHeight: s.h });
+    g.ctx = new Proxy({}, { get: (t, key) => key in t ? t[key] : key === 'drawImage' ? (...args) => { if (args[0] === image) drawn.push(args.slice(1)); } : () => {} });
+    const cam = g.sceneRoomCamera(L), x = L.art.x - cam.minX, gap = L.art.y - cam.minY;
+    g.camX = cam.minX; g.camY = cam.minY; g.drawPlatforms(0);
+    assert.deepEqual(drawn, [[x, gap], ...gap > 0 ? [[0, 0, s.w, 1, x, 0, s.w, gap]] : []], s.id);
+    if (gap > 0) above++;
+    drawn.length = 0; g.camY = L.art.y; g.drawPlatforms(0);
+    assert.deepEqual(drawn, [[x, 0]], `${s.id}: nothing else inside the picture`);
+  }
+  assert.ok(above > 0);
 });
 
 test('scene pools are real water for movement, planting and bombs without drawing a second surface', () => {
