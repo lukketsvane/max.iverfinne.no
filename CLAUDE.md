@@ -666,13 +666,17 @@ Floors (`stage-layout.js`):
   where two ledges meet or a tread is at most 24 px wide. A wider rule closes the
   way down in garden 8. Place ledges are left out because they hang over
   doorways. Ledges more than 6 px apart never join. `solid()` steps feet over low blocks; while a gardener rises,
-  a block never catches the feet, and a gardener in the air belongs to no ledge.
+  a block never catches the feet, and a gardener in the air belongs to no ledge. A head
+  that clips a block's corner by up to 3 px slides round it, so no jump is swallowed.
+- Up and Down take the ladder that leads that way (`ladderAt` with a direction), also
+  where two stand side by side.
 - Two ledges overlap on a stair, so recognise a floor by its ledge id, never by
   height alone. `tests/floor-steps.test.cjs` covers stairs, blocks, jumps and hits.
 - Rattus' charge climbs a painted stair and pays for the rise out of its path;
   going down it leaps off the top. Mycel's drift still passes under one.
 - A Tend sows one step ahead, or at the feet or just behind where rock, water or a
-  drop is in the way.
+  drop is in the way. `sowSpot()` is that one rule; the words TO PLANT, PLANT AGAIN and
+  FIND SOIL ask it too, so they never promise what a Tend does not do.
 
 Waves, gifts and lights:
 
@@ -693,15 +697,24 @@ Waves, gifts and lights:
 - Once in a garden the fall of the last plant is not the end (`gardenFell`): its seed goes
   back into the pocket, its pests run off for good, roaming guardians leave, the
   broken-off wave starts over and the garden's clock starts afresh, so `lastChance()`
-  counts `CHANCE` seconds down. The slowest gardener needs almost that long from the
-  highest gallery down to soil (`tests/guide-route.test.cjs`). An awake guardian, shrine
-  guards and cache keepers stay. Beating the guardian without a living plant starts the
-  countdown afresh. The relic modes keep their own endings.
+  counts `CHANCE` seconds down, no faster than the gardener moves on a slow phone. The
+  slowest gardener runs from anywhere down to soil in at most 17 of them, by the arrow
+  alone (`tests/guide-route.test.cjs`). An awake guardian, shrine guards and cache keepers
+  stay. Beating the guardian without a living plant starts the countdown afresh. The relic
+  modes keep their own endings.
+- What was sent away (`k.leaving`) vanishes only 396 px from everybody (`pestGone`), or
+  in a puff of smoke when its time is up, and never turns round for a second plant.
 - `chanceSeconds()` is the number on screen. Its label shows over boon cards and in the
   Crown fight, says what is missing (soil or a seed) and its arrow follows floors a
-  gardener can reach. Altars, the offering and the trader leave the seeds alone meanwhile.
+  gardener can reach. Altars, the offering and the trader leave the seeds alone meanwhile
+  and say nothing, and no keeper calls new pests. Open boon cards never cover the arrow,
+  and a thumb that drags from a card steers.
 - `rogueRun.fell` holds the garden it happened in, `fellWave` the wave for the record. Both
-  travel in the snapshot, and so does `krekSpawnT`, so a new host keeps the quiet.
+  travel in the snapshot, and so does `krekSpawnT`, so a new host keeps the quiet. Whoever
+  becomes host during the countdown gets at least five seconds of it.
+- A host that hears nothing from the server for five seconds (`CoopSession.adrift`) does
+  not end the run (`endRogueRun`): a friend may have taken over and saved the garden. The
+  others' longer run then replaces a record that was closed too early.
 - Nobody comes in the first `QUIET` seconds after a climb into a new garden, no patrol for
   `QUIET` seconds after a cleared wave, and a patrol is hurried only after them.
 
@@ -723,6 +736,10 @@ Guide: `growGuideMap()` maps the floors a gardener can really reach, ladder
 landings included, a little per frame; `guideWay()` picks the route and
 `guideArrow()` draws the only arrow. `guideFall()` leaves out drops through slots no
 wider than the feet, and `nearestSoil()` finds the closest spot where a Tend can sow.
+Each floor knows the ledges it runs along (`on`), because floors overlap on a stair: it
+needs no hop onto a ledge of its own, and `guideHolds()` prefers a spot's own ledge.
+Ways cost time, not height. `tests/guide-walker.cjs` walks by the arrow alone; run
+`tests/guide-route.test.cjs` after every change to the map.
 The exit plant can be taken from a ledge as well as from the ground.
 
 Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
