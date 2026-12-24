@@ -58,7 +58,9 @@ target. Defeat uses the existing final-victory and actual-run result path.
   narrowest shrine courts with an unupgraded walking Erasmus Berg.
 - Boss art, warnings, effects and objectives render above decorative vegetation.
   Camera framing includes the boss and the nearby player without moving either
-  actor or changing native pixel scale.
+  actor or changing native pixel scale. Where the picture has no room for both,
+  as from the highest galleries on a phone, the gardener stays in it and the
+  king shows as far as he fits.
 - The larger visible body has a matching attackable rectangle; every class can
   strike it from the ground and a planted bomb can reach a grounded recovery.
 - Host authority owns damage, phase changes, hazards and objectives. Encounter

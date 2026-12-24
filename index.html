@@ -6466,18 +6466,20 @@ function updateCrownCanvasScale(){
   crownCompactScale=active;resize();
 }
 function crownHeaderBottom(){return safeTopArt()+25;}
-// The broad court gets one stable composition; phones still keep both bodies in view.
+// The broad court gets one stable composition; phones still keep both bodies in view. Where there is no room for both,
+// the gardener comes first.
 function crownFightCamera(tx,ty){
-  var k=crownPresentationBoss(),court=crownSceneCourt();if(!k||!court||warp||P.st==='float'||climb&&climb.exit)return {x:tx,y:ty};
+  var k=crownPresentationBoss(),court=crownSceneCourt(),own=tx;if(!k||!court||warp||P.st==='float'||climb&&climb.exit)return {x:tx,y:ty};
   if(Math.abs(P.x-k.x)>IW||Math.abs(P.y-k.y)>IH)return {x:tx,y:ty};
   if(court.right-court.left+44<=IW)tx=court.centre-IW/2;
   ty=court.y-Math.round(IH*.72);
   var left=Math.min(P.x-12,k.x-22),right=Math.max(P.x+12,k.x+22),margin=8,top=Math.min(P.y-30,k.y-63),bottom=Math.max(P.y+9,k.y+33);
   if(right-left>IW-16){left=Math.min(P.x-9,k.x-(k.bodyHalfW||14)-2);right=Math.max(P.x+9,k.x+(k.bodyHalfW||14)+2);margin=2;}
+  if(P.y<k.y)bottom=Math.min(bottom,top+IH-16);
   var minX=right-IW+margin,maxX=left-margin;
-  if(minX<=maxX)tx=Math.max(minX,Math.min(maxX,tx));
+  tx=minX<=maxX?Math.max(minX,Math.min(maxX,tx)):own;
   if(bottom-top<=IH-16)ty=Math.max(bottom-IH+8,Math.min(top-8,ty));
-  var maxY=k.y-crownHeaderBottom()-63,minY=bottom-IH+8;
+  var maxY=Math.min(k.y-crownHeaderBottom()-63,P.y-26),minY=bottom-IH+8;
   if(minY>maxY)minY=bottom-IH+2;
   if(minY<=maxY)ty=Math.max(minY,Math.min(maxY,ty));
   return {x:tx,y:ty,minX:minX<=maxX?minX:null,maxX:minX<=maxX?maxX:null,minY:minY<=maxY?minY:null,maxY:minY<=maxY?maxY:null};

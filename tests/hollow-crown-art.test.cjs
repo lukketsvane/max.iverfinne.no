@@ -77,6 +77,27 @@ test('real shrine arrival and a rapid airborne maul keep both bodies visible bel
   }
 });
 
+test('a gardener on the galleries above the court or far beside it never leaves the picture', () => {
+  const { loadGame, plot } = require('./game-harness.cjs');
+  for (const [width, height] of [[156, 208], [346, 260]]) {
+    const h = loadGame({ __randomSeed: 4242 }), g = h.game, P = g.P;
+    g.resetRogueRun('test', { classId: 'mech', difficulty: 'medium' }); g.rogueRun.seed = 1; g.enterLevel(20);
+    const e = g.bossEvent, soil = g.surfaceY(e.courtX), ledges = g.stageLayout().platforms.filter(p => !p.solid && Math.abs(p.x + p.w / 2 - e.courtX) < 60 && soil - p.y > 125);
+    assert.ok(ledges.length >= 3 && Math.max(...ledges.map(p => soil - p.y)) > 175, `galleries above the court: ${ledges.map(p => soil - p.y)}`);
+    g.gardenPlots = [plot({ id: 2001, x: e.courtX, growth: .3 })]; g.floatKrek = [];
+    Object.assign(P, { x: e.x, y: e.y, st: 'free', grounded: true, wet: false }); g.gardenWave = 3; assert.equal(g.interactBossEvent(), true); h.tick(16);
+    g.IW = width; g.IH = height; g.ANCHOR = Math.round(height * .69); const boss = g.liveBoss();
+    const stand = (x, y, id, kingX) => {
+      for (let i = 0; i < 30; i++) { Object.assign(P, { x, y, vx: 0, vy: 0, st: 'free', grounded: true, platform: id, hurt: 0 }); Object.assign(boss, { x: kingX, y: soil, vx: 0, vy: 0, cool: 9, windup: 0, attackT: 0 }); h.tick(50); }
+      const feet = P.y - g.camY, side = P.x - g.camX, king = boss.y - 63 - g.camY;
+      assert.ok(feet - 26 >= 0 && feet <= height && side >= 8 && side <= width - 8, `${width}x${height}: ${Math.round(soil - y)} px up, ${Math.round(x - e.courtX)} px from the court's middle: row ${Math.round(feet)}, column ${Math.round(side)}`);
+      return king;
+    };
+    for (const p of ledges) assert.ok(stand(p.x + p.w / 2, p.y, p.id, e.courtX) < height - 20, 'and the king shows at the lower edge');
+    for (const dx of [-240, 230]) { const x = e.courtX + dx; stand(x, g.bodyFloorY(x, soil), null, e.courtX - Math.sign(dx) * 90); }
+  }
+});
+
 test('the actual summon gives shallow Crown views enough native height and restores normal zoom on exit', () => {
   const { loadGame, plot } = require('./game-harness.cjs');
   const h = loadGame({ __randomSeed: 4242, 'max-pixel-scale-v1': 'auto' }), g = h.game;
