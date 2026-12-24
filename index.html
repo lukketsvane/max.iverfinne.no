@@ -5935,7 +5935,7 @@ function listenRun(){
   function burst(q){for(var i=0;i<10;i++)parts.push({x:q.x,y:q.y,vx:Math.cos(i*.628)*36,vy:Math.sin(i*.628)*26-12,l:.48,m:.48,c:i%2?'244,217,126':'163,212,165'});}
   if(b.light&&(now.ward||now.light&&now.light.step>b.light.step)){
     var left=now.light?openLights(now.light):[],taken=openLights(b.light).filter(function(q){return !left.some(function(p){return p.i===q.i;});});
-    chime(now.ward?[988,1175,1568]:[[659,784,880,988,1175][Math.min(5,now.light.step)-1]],.07,.035);(taken.length?taken:[b.light]).forEach(burst);
+    chime(now.ward?[988,1175,1568]:[659,784,880,988,1175].slice(Math.min(4,b.light.step),now.light.step),.07,.035);(taken.length?taken:[b.light]).forEach(burst);
   }
   if(b.light&&now.light&&(now.light.got|0)>(b.light.got|0)){
     chime([[784,880,988,1175,1319,1568][Math.min(6,sparksCaught(now.light))-1]],.07,.035);

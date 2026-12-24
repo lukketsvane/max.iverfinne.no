@@ -103,6 +103,14 @@ test('the map knows no step that leads nowhere, and also the way out from under 
   const say = g.levelGuideObjective(); assert.equal(say.id, 'soil'); assert.ok(g.guideWay(say.target.x, say.target.y), 'out over the edge'); assert.equal(typeof follow(g, () => { const q = g.levelGuideObjective(); return q.id === 'soil' ? q.target : null; }), 'number');
 });
 
+test('the arrow takes the short way, also onto a long floor that can be entered in several places', () => {
+  for (const [world, x, y, to, limit] of [[13, -573, -408, 56, 22], [14, 583, -339, 340, 10], [14, 583, -339, -180, 25], [15, 690, -406, 787, 16]]) {
+    const g = garden(world, 1), o = g.levelOriginX(world); stand(g, o + x, y); while (g.guideMap.done < g.guideMap.floors.length) g.growGuideMap();
+    const t = follow(g, { x: o + to, y: g.surfaceY(o + to) });
+    assert.ok(t < limit, `garden ${world}, from ${x}, ${y} to ${to}: ${typeof t === 'number' ? t.toFixed(1) : t} of ${limit} s`);
+  }
+});
+
 test('the arrow turns in the very frame the gardener lands on another floor', () => {
   const g = waiting(3, 1), P = g.P, L = g.stageLayout(), site = L.guardianSites[0], high = g.guideMap.floors.map(f => f.path[f.path.length >> 1]).filter(q => q.on && q.y < P.y - 60);
   stand(g, P.x, P.y); g.guideWay(site.x, site.y); let turns = 0;

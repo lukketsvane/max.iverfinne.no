@@ -19,9 +19,8 @@ function pair(stage) {
     host.coopInput(ids[1], { avatar: JSON.parse(JSON.stringify(guest.coopAvatar())), actions: [] });
     Object.assign(host.coop.members[ids[1]].avatar, { x: q.x, y: q.y + 12, world: stage });
   };
-  // One picture of the guest's own game, with everything the guest's device does by itself.
-  const guestFrame = () => benches[1].tick(1000 / 60);
-  return { ids, room, host, guest, sync, place, guestFrame };
+  // The guest's own device, which runs whole pictures with tick().
+  return { ids, room, host, guest, sync, place, phone: benches[1] };
 }
 
 module.exports = { pair };

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { enter, plantSpots, startTrail } = require('./light-trail-walker.cjs');
 const { pair } = require('./light-pair.cjs');
 const { follow, DT } = require('./guide-walker.cjs');
+const { fakeAudio } = require('./game-harness.cjs');
 
 const GARDENS = Array.from({ length: 20 }, (_, i) => i + 1);
 const plant = x => ({ id: 1, x, kind: 3, seed: 5, growth: .5, health: 1, moisture: .8, age: 0, dead: 0, hit: 0, pulse: 0 });
@@ -32,7 +33,36 @@ test('after the second wave the slowest gardener gathers every light by the arro
       P.carried = false;
     }
   }
-  assert.ok(swarms / all > .9, `nearly every plant has them: ${swarms} of ${all}`);
+  assert.ok(swarms / all > .85, `nearly every plant has them: ${swarms} of ${all}`);
+});
+
+test('whichever light is caught last, there is time to walk home from it', () => {
+  let walks = 0; const late = [];
+  for (const stage of GARDENS) {
+    const room = enter(stage), { g, L, S } = room, P = g.P;
+    for (const home of plantSpots(room, stage, 312)) {
+      const f = scatter(room, stage, home), y = g.surfaceY(home);
+      for (const q of [...g.openLights(f)]) {
+        const ledge = S.at(L, q.x, q.y + 36, 1), time = 3 + (Math.abs(q.x - home) + Math.abs(q.y - y + 14)) / 30;
+        Object.assign(P, { x: q.x, y: q.y + 36, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: ledge && ledge.id, ladderId: null, ladderRegrab: 0 }); g.tSec += 1; walks++;
+        const took = follow(g, { x: home, y });
+        if (!(took <= time)) late.push(`garden ${stage}, plant ${Math.round(home - g.levelOriginX(stage))}, light ${Math.round(q.x - home)},${Math.round(q.y - y)}: ${took} of ${time.toFixed(1)} s`);
+      }
+    }
+  }
+  assert.deepEqual(late, [], `${walks} ways home`);
+});
+
+test('the clock counts from the gift, wherever it was taken', () => {
+  for (const [stage, side] of [[8, 600], [8, 400], [17, -500], [3, 700], [6, 400], [10, -500]]) {
+    const room = enter(stage), { g, L, S } = room, home = L.guardianSites[0].courtX, near = plantSpots(room, stage, 8).reduce((a, b) => Math.abs(b - home - side) < Math.abs(a - home - side) ? b : a);
+    startTrail(room, stage, 2, home); g.gardenPlots.push(plant(home));
+    const f = g.rogueRun.firefly = { world: stage, wave: 2, home, step: 0, x: near, y: g.surfaceY(near) - 38 }, where = `garden ${stage}, gift ${Math.round(near - home)} px from the plant`;
+    g.lightFirefly(f); Object.assign(g.P, { x: near, y: g.surfaceY(near), vx: 0, vy: 0, grounded: true, st: 'free', platform: null }); g.tSec += 1;
+    const swarm = !!f.swarm;
+    const walked = follow(g, () => { g.updateFirefly(DT); const q = g.rogueRun.firefly && g.levelGuideObjective(); return q && f.step < f.count - 1 ? { x: q.target.x, y: q.target.y, jump: true } : null; });
+    assert.ok(g.rogueRun.firefly === f && f.step === f.count - 1, `${where}: ${f.step} of ${f.count - 1} lights${swarm ? '' : ' of a trail'}, ${walked} of ${f.limit} s`);
+  }
 });
 
 test('the lights hang apart over floors around the plant, within a jump and in the open', () => {
@@ -105,6 +135,17 @@ test('the light caught last throws its gardener up, whichever it is', () => {
   }
 });
 
+test('a friend hears and sees every catch, also two at once', () => {
+  const { host, guest, sync, phone } = pair(5), tones = [], f = scatter({ g: host }, 5, host.stageLayout().guardianSites[0].courtX);
+  phone.window.AudioContext = fakeAudio(tones); phone.key('keydown', 'ArrowLeft'); phone.key('keyup', 'ArrowLeft');
+  sync(); phone.tick(1000 / 60); tones.length = 0; guest.parts.length = 0;
+  const caught = [...host.openLights(f)].slice(-2);
+  for (const q of caught) { under(host, q); host.updateFirefly(DT); }
+  sync(); phone.tick(1000 / 60);
+  assert.deepEqual(tones.filter(q => [659, 784, 880].includes(q)), [659, 784]);
+  for (const q of caught) assert.ok(guest.parts.filter(p => Math.hypot(p.x - q.x, p.y - q.y) < 3).length >= 10, 'and sees each of them burst where it hung');
+});
+
 test('when time runs out the lights just go, and nothing is lost', () => {
   const room = enter(7), { g } = room, f = scatter(room, 7, room.L.guardianSites[0].courtX), before = JSON.stringify([g.gardenPlots, g.gardenSeeds, g.gardenWave, g.runLoot]);
   const first = g.openLights(f)[0]; under(g, first); g.updateFirefly(DT);
@@ -129,6 +170,7 @@ test('a trail is worked out once and kept for all its lights', () => {
   under(g, trail[0]); g.updateFirefly(DT);
   assert.ok(f.step === 1 && g.fireflyTrail(f) === trail);
   assert.ok(startTrail(room, 5, 3, home) !== trail && startTrail(room, 5, 1, home + 40) !== trail, 'another wave or plant has its own');
+  g.rogueRun.seed++; assert.ok(startTrail(room, 5, 1, home) !== trail, 'and so has another run');
 });
 
 test('the label counts them, says when to jump and turns amber near the end', () => {
@@ -138,12 +180,35 @@ test('the label counts them, says when to jump and turns amber near the end', ()
   f.left = f.limit - 3; assert.equal(say().text, `CATCH THEM ALL  0/${n}`);
   const q = g.openLights(f)[0]; Object.assign(g.P, { x: q.x, y: q.y + 36 }); g.tSec += 1; g.growGuideMap();
   assert.equal(say().text, `JUMP FOR IT  0/${n}`); assert.deepEqual([say().target.x, say().target.y], [q.x, q.y], 'the nearest one');
+  g.P.y = q.y - 12; assert.equal(say().text, `CATCH THEM ALL  0/${n}`, 'no jump reaches a light below the feet');
   under(g, q); g.updateFirefly(DT); Object.assign(g.P, { x: f.home, y: g.surfaceY(f.home) }); g.tSec += 1; g.growGuideMap();
   assert.equal(say().text, `CATCH THEM ALL  1/${n}`); const calm = say().ink;
   f.left = 3.5; assert.notEqual(say().ink, calm);
   while (g.openLights(f).length) { under(g, g.openLights(f)[0]); g.updateFirefly(DT); }
   assert.equal(say().text, `BRING IT HOME  ${n}/${n}`);
   for (const text of ['LIGHTS FOR A SHIELD', 'CATCH THEM ALL  5/5', 'JUMP FOR IT  5/5', 'BRING IT HOME  5/5']) assert.ok(text.length <= 19, `${text} fits one line of a phone`);
+});
+
+test('the arrow leads to the light that is nearest on foot, not as the crow flies', () => {
+  let other = 0, all = 0;
+  for (const stage of [2, 5, 8, 12, 19]) {
+    const room = enter(stage), { g } = room;
+    for (const home of plantSpots(room, stage, 144)) {
+      const f = scatter(room, stage, home), open = [...g.openLights(f)]; if (!open.length) continue;
+      g.tSec += 1; g.growGuideMap(); all++;
+      const cost = q => g.guideWay(q.x, q.y).cost, best = open.reduce((a, b) => cost(b) < cost(a) ? b : a), to = g.nearestLight(open);
+      assert.equal(cost(to), cost(best));
+      if (open.some(q => Math.hypot(q.x - g.P.x, q.y - g.P.y) < Math.hypot(best.x - g.P.x, best.y - g.P.y))) other++;
+    }
+  }
+  assert.ok(other > 3, `the two differ at ${other} of ${all} plants`);
+});
+
+test('what has been caught circles whoever caught it', () => {
+  const room = enter(5), { g } = room, f = scatter(room, 5, room.L.guardianSites[0].courtX), drawn = [];
+  Object.assign(g, { IW: 130, IH: 173, camX: f.home - 65, camY: g.surfaceY(f.home) - 120, ctx: { fillRect(x, y, w, h) { drawn.push([x, y, w, h, this.fillStyle]); }, beginPath() {}, arc() {}, fill() {}, save() {}, restore() {} } });
+  const near = () => { drawn.length = 0; g.drawFireflies(0); return drawn.filter(q => q[2] === 2 && q[3] === 2 && q[4] === '#fbf4cf' && Math.abs(q[0] + 1 - g.P.x + g.camX) <= 15 && Math.abs(q[1] + 13 - g.P.y + g.camY) <= 11).length; };
+  for (let i = 1; i <= 2; i++) { under(g, g.openLights(f)[0]); g.updateFirefly(DT); assert.equal(near(), i, `${i} caught`); }
 });
 
 test('each light beyond the screen glints at its edge, below the label', () => {

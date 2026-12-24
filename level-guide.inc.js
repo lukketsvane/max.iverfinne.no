@@ -99,7 +99,7 @@ function gardenObjective(){
   var f=rogueRun.firefly;
   if(f){
     var open=openLights(f),light=open.length?nearestLight(open):f,last=f.count-f.step;
-    return {id:'firefly',text:!f.step&&f.limit-f.left<2?'LIGHTS FOR A SHIELD':(last===1?'BRING IT HOME':(open.length||last===2)&&Math.abs(light.x-P.x)<24&&P.y-light.y<50?'JUMP FOR IT':
+    return {id:'firefly',text:!f.step&&f.limit-f.left<2?'LIGHTS FOR A SHIELD':(last===1?'BRING IT HOME':(open.length||last===2)&&Math.abs(light.x-P.x)<24&&P.y>light.y&&P.y-light.y<50?'JUMP FOR IT':
       open.length?'CATCH THEM ALL':'CHASE THE LIGHT')+'  '+(f.swarm?f.step+'/'+(f.count-1):f.step+1+'/'+f.count),ink:f.left<(open.length?4:2)?'#ffae71':'#f5d25a',target:light};
   }
   var choice=rewardGuideObjective();
@@ -215,15 +215,26 @@ function growGuideMap(){
     else{mapGuideEnds(f);m.done++;m.ledge=0;}
   }
 }
-// The cheapest way from a spot on one floor to every other.
-function guideRoutes(at,x){
-  var m=guideMap,routes=[],open=at>=0?[{at:at,x:x,cost:0,first:null}]:[];
+// The cheapest ways from a spot on one floor to every other, on the guide's map or on one made from it. For each floor
+// that is a list: a long one is entered in several places, unless walking along it from another is as quick.
+function guideRoutes(at,x,floors){
+  var routes=[],open=at>=0?[{at:at,x:x,cost:0,first:null}]:[];floors=floors||guideMap.floors;
   while(open.length){
-    var next=0;open.forEach(function(q,i){if(q.cost<open[next].cost)next=i;});
-    var n=open.splice(next,1)[0],f=m.floors[n.at];if(routes[n.at])continue;routes[n.at]=n;
-    f.ways.forEach(function(w){if(!routes[w.to])open.push({at:w.to,x:w.x,cost:n.cost+guideWalk(f,n.x,w.fx)+w.cost,first:n.first||w});});
+    for(var next=0,i=1;i<open.length;i++)if(open[i].cost<open[next].cost)next=i;
+    var n=open.splice(next,1)[0],f=floors[n.at];if(guideCost(routes,n.at,n.x)<=n.cost)continue;
+    (routes[n.at]=routes[n.at]||[]).push(n);
+    f.ways.forEach(function(w){
+      var cost=n.cost+guideWalk(f,n.x,w.fx)+w.cost;
+      if(cost<guideCost(routes,w.to,w.x))open.push({at:w.to,x:w.x,cost:cost,first:n.first||w});
+    });
   }
   return routes;
+}
+// What a spot on that floor costs by those ways.
+function guideCost(routes,at,x){
+  var least=Infinity;
+  (routes[at]||[]).forEach(function(n){least=Math.min(least,n.cost+guideWalk(guideMap.floors[at],n.x,x));});
+  return least;
 }
 function currentRoutes(){
   var m=guideMap;
@@ -233,7 +244,7 @@ function currentRoutes(){
 // The nearest soil by the ways there are: straight below there may be none, or no way down.
 function nearestSoil(){
   var best=null,least=Infinity;
-  if(guideMap.layout===stageLayout())currentRoutes().forEach(function(n){
+  if(guideMap.layout===stageLayout())[].concat.apply([],currentRoutes()).forEach(function(n){
     var f=guideMap.floors[n.at],from=guideSpot(f,n.x);
     [-1,1].forEach(function(side){
       // With soil on both sides: right at an edge a Tend finds rock or water.
@@ -252,9 +263,9 @@ function nearestLight(open){
 function guideWay(x,y){
   var L=stageLayout();if(guideMap.layout!==L)return null;
   var soil=bodyFloorY(x,y),ledge=window.MaxStageLayout.landing(L,x,y-1,x,soil),holds=guideHolds(x,ledge?ledge.y:soil),routes=currentRoutes(),way=null;
-  guideMap.floors.forEach(function(f,i){
-    var n=routes[i],cost=n&&n.cost+guideWalk(f,n.x,x);
-    if(n&&(!way||cost<way.cost)&&holds(f))way={cost:cost,first:n.first};
+  routes.forEach(function(list,i){
+    var f=guideMap.floors[i];
+    if((!way||guideCost(routes,i,x)<way.cost)&&holds(f))list.forEach(function(n){var cost=n.cost+guideWalk(f,n.x,x);if(!way||cost<way.cost)way={cost:cost,first:n.first};});
   });
   return way;
 }

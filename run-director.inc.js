@@ -334,16 +334,22 @@ function openLights(f){
 }
 function lightSwarm(f){
   // The guide's map knows every floor that can be reached from the plant, and how far it is.
-  growGuideMap();var y=surfaceY(f.home),here=addGuideFloor(f.home,y),spots=[],swarm=[{x:f.home,y:y}],tour=0,x=f.home;
+  growGuideMap();var y=surfaceY(f.home),here=addGuideFloor(f.home,y),gift=addGuideFloor(f.x,f.y+38),spots=[],swarm=[{x:f.home,y:y}],tour=0;
   while(guideMap.done<guideMap.floors.length)growGuideMap();
-  function way(routes,q){var n=routes[q.at];return n?n.cost+guideWalk(guideMap.floors[q.at],n.x,q.x):Infinity;}
   if(here>=0){
-    var from=guideRoutes(here,x);
-    from.forEach(function(n){
-      var floor=guideMap.floors[n.at];
+    // The way back is the same map with every step turned round.
+    var back=guideMap.floors.map(function(q){return {path:q.path,ways:[]};}),holds=guideHolds(f.home,y);
+    guideMap.floors.forEach(function(q,i){
+      q.ways.forEach(function(w){back[w.to].ways.push({fx:w.x,x:w.fx,to:i,cost:w.cost});});
+      if(i!==here&&holds(q))back[here].ways.push({fx:f.home,x:f.home,to:i,cost:0});
+    });
+    var from=guideRoutes(here,f.home),home=guideRoutes(here,f.home,back);
+    guideMap.floors.forEach(function(floor,at){
       for(var i=guideSpot(floor,f.home-160);i<=guideSpot(floor,f.home+160);i+=4){
-        var q={x:floor.path[i].x,y:floor.path[i].y,at:n.at};
-        if(way(from,q)<=400&&Math.abs(q.x-f.home)<=160&&!playerWetAt(q.x,q.y)&&jumpRoom(q.x,q.y,26)&&!window.MaxStageLayout.landing(stageLayout(),q.x,q.y-50,q.x,q.y-5))spots.push(q);
+        var q={x:floor.path[i].x,y:floor.path[i].y,at:at};
+        // Any of them may be the last one, so the slowest gardener has to be able to walk home from each in time.
+        if(Math.abs(q.x-f.home)<=160&&guideCost(from,at,q.x)<=400&&guideCost(home,at,q.x)<=40*lightTime({x:q.x,y:q.y-36},{x:f.home,y:y-14})&&
+          !playerWetAt(q.x,q.y)&&jumpRoom(q.x,q.y,26)&&!window.MaxStageLayout.landing(stageLayout(),q.x,q.y-50,q.x,q.y-5))spots.push(q);
       }
     });
   }
@@ -354,15 +360,18 @@ function lightSwarm(f){
     swarm.push(i?spots[gaps.indexOf(Math.max.apply(null,gaps))]:fit[(rogueRun.seed+f.world*7)%fit.length]);
   }
   if(swarm.length<4)return;
-  // Time for the slowest gardener, on foot and always to the nearest light, and a third as much again.
-  for(var left=swarm.slice(1);left.length;){
-    var routes=guideRoutes(here,x),near=left.reduce(function(a,b){return way(routes,b)<way(routes,a)?b:a;});
-    tour+=way(routes,near);here=near.at;x=near.x;left.splice(left.indexOf(near),1);
+  // Time for the slowest gardener from where the gift hung, on foot and always to the nearest light, a third as much again
+  // and six seconds to look around.
+  for(var left=swarm.slice(1),at=gift,x=f.x;left.length;){
+    var routes=guideRoutes(at,x),near=left.reduce(function(a,b){return guideCost(routes,b.at,b.x)<guideCost(routes,a.at,a.x)?b:a;});
+    tour+=guideCost(routes,near.at,near.x);at=near.at;x=near.x;left.splice(left.indexOf(near),1);
   }
   if(tour>1600)return;
   swarm.slice(1).forEach(function(q,i){f['x'+i]=q.x;f['y'+i]=q.y-36;});
   f.swarm=1;f.count=swarm.length;f.limit=f.left=Math.round(tour/30+6);
 }
+// The seconds from one light to the next, or home from the last.
+function lightTime(from,to){return 3+(Math.abs(to.x-from.x)+Math.abs(to.y-from.y))/30;}
 // Lights the current step of the trail; false once the last light is home.
 function lightFirefly(f){
   if(!f.step&&f.wave===2)lightSwarm(f);
@@ -371,7 +380,7 @@ function lightFirefly(f){
   var trail=f.swarm?open.concat(f.step<f.count?home:[]):fireflyTrail(f).slice(f.step),light=trail[0],next=trail[1]||(f.step?caught:light);
   if(!light)return false;
   if(!f.swarm)f.count=f.step+trail.length;
-  if(!open.length)f.limit=f.left=3+(Math.abs(light.x-f.x)+Math.abs(light.y-f.y))/30;
+  if(!open.length)f.limit=f.left=lightTime(f,light);
   f.x=light.x;f.y=light.y;f.nx=next.x;f.ny=next.y;
   return true;
 }
