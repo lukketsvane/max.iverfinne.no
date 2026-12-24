@@ -6432,6 +6432,7 @@ function drawVignette() {
 "MAX_HOLLOW_CROWN";
 "MAX_LEVEL_GUIDE";
 "MAX_CAMPAIGN_ATMOSPHERE";
+"MAX_FLOORS";
 "MAX_WORLD_LIGHT";
 "MAX_ASCENT_PRESENTATION";
 "MAX_RAT_ENEMIES";
@@ -6707,8 +6708,7 @@ function frame(now) {
   // Faster than any jump ends, the picture runs ahead of the fall, as far as the floor below, and shows it before the feet reach it.
   var fall = 0;
   if(P.st==='free'&&P.vy>170){
-    var soil=bodyFloorY(P.x,P.y),ledge=window.MaxStageLayout.landing(stageLayout(),P.x,P.y,P.x,soil);
-    fall=Math.max(0,Math.min(104,(P.vy-170)*1.2,(ledge?ledge.y:soil)-P.y));
+    fall=Math.max(0,Math.min(104,(P.vy-170)*1.2,floorUnder(P.x,P.y)-P.y));
   }
   var tx = P.x - IW * 0.5 + look, ty = P.y - climbAnchor() + fall;
   var crownCamera=crownFightCamera(tx,ty);tx=crownCamera.x;ty=crownCamera.y;
