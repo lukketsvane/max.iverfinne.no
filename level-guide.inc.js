@@ -86,12 +86,22 @@ function shrineObjective(control){
   if(trial)return {id:'trial',text:'FINISH THE TRIAL',ink:'#a0c9c5',target:{x:trial.x,y:encounterFloor(trial)}};
   return {id:'summon',text:Math.abs(P.x-e.x)<=16&&Math.abs(P.y-e.y)<=6?control+' / BOSS':'GO TO THE SHRINE',ink:'#dfba73',target:{x:e.x,y:e.y}};
 }
+// SWARM 1/3 before it comes, SCARE 9 BIRDS while it is here; an ordinary wave is WAVE 2/3 and WAVE 2/3 - 5 LEFT.
+function waveName(n,left){
+  var s=WAVES[waveStyle(n)],name=(s?s.name:'WAVE')+' '+n+'/'+FINAL_WAVE;
+  return left==null?name:s?s.verb+(left===1?' THE LAST':' '+left+' '+s.noun):name+' - '+left+' LEFT';
+}
+// In the quiet between two groups the arrow waits on the side the next one will come from.
+function waveNext(){
+  var s=WAVES[waveStyle(gardenWave)];
+  return s&&rogueRun.raidRemaining?{x:P.x+waveSide(gardenWave,waveGroup(s,rogueRun.raidTotal-rogueRun.raidRemaining).n)*300,y:P.y}:null;
+}
 function gardenObjective(){
   var plant=nearestGardenPlot(P.x),near=plant&&Math.abs(plant.x-P.x)<18,control=gardenControl();
   var shrine=bossEvent&&bossEvent.status==='ready',last=shrine&&gardenWave>=FINAL_WAVE;
   if(gardenRaidActive){
     var raid=floatKrek.filter(function(k){return k.raid&&k.hp>0;}).sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});
-    return {id:'raid',text:'WAVE '+gardenWave+'/'+FINAL_WAVE+' - '+(rogueRun.raidRemaining+raid.length)+' LEFT',ink:'#df9565',target:raid[0]};
+    return {id:'raid',text:waveName(gardenWave,rogueRun.raidRemaining+raid.length),ink:'#df9565',target:raid[0]||waveNext()};
   }
   if(!plant&&!last)return gardenSeeds?plantObjective(control):seedObjective();
   var time=Math.ceil(gardenRaidT);
@@ -105,13 +115,13 @@ function gardenObjective(){
   var choice=rewardGuideObjective();
   if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
   if(last)return shrineObjective(control);
-  if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
+  if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:waveName(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
   if(!shrine&&gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
     var call=control==='DRAG DOWN'?'DRAG DOWN + HOLD':'HOLD '+control;
     return {id:'summon',text:near?call+' / BOSS':'BACK TO PLANT',ink:'#dfba73',target:plant};
   }
   if(plant.moisture<.5||plant.growth<=.12)return waterObjective(plant,control);
-  return {id:'prepare',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#a7c68c',target:plant};
+  return {id:'prepare',text:waveName(gardenWave+1)+' IN '+time,ink:'#a7c68c',target:plant};
 }
 // The last plant fell: the count down to zero for planting another, or null.
 function chanceSeconds(){var left=lastChance();return left>0&&!gardenPlots.some(function(p){return !p.dead;})?Math.max(0,Math.ceil(left-1)):null;}
@@ -351,7 +361,7 @@ function drawLevelGuide(boonRows){
     text=q.target.bossName;
   }
   if(q.id==='exit')text=exitStalk()&&stalkInReach(exitStalk())?gardenControl()+' TO CLIMB':'REACH THE STALK';
-  if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text='NEXT WAVE IN '+Math.ceil(gardenRaidT);
+  if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text=waveName(gardenWave+1)+' IN '+Math.ceil(gardenRaidT);
   if((q.id==='seed'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
   var cx=IW/2,y=top+2,cards=boonCards();
   // Beside or below the boon cards where those hang from the top.

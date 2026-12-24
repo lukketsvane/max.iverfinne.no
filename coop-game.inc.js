@@ -753,7 +753,8 @@ function coopState(s){
   if(s.secrets&&typeof s.secrets==='object')secretSync(s.secrets);if(s.yeet&&typeof s.yeet==='object')yeetSync(s.yeet);
   if(s.wonders&&typeof s.wonders==='object')wonderSync(s.wonders);
   if(previousWorld===s.world&&(!s.ended||s.won))floatKrek.forEach(function(k){
-    if(s.pests.some(function(q){return q.kind===k.kind&&q.bossId===k.bossId&&q.ph===k.ph;}))return;
+    var still=s.pests.find(function(q){return q.kind===k.kind&&q.bossId===k.bossId&&q.ph===k.ph;});
+    if(still){if(still.counted&&!k.counted)pestFeathers(still,3);return;}
     // A roaming guardian leaves unbeaten when the last plant falls.
     if(k.boss||isRat(k)){if(window.MaxNativeArt&&!(k.overstay&&justFell))window.MaxNativeArt.enemyDefeated(k,s.time);}
     // Whoever flies off is gone only out of sight, and a thief with its seeds 260 px from the theft.

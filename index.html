@@ -4652,7 +4652,8 @@ function updateGardenFun(dt){
       if(bossEvent&&bossEvent.status==='calling')bossEvent=null;
       gardenWave++;gardenRaidActive=true;
       rogueRun.raidThreat=raidPressure();
-      rogueRun.raidTotal=raidBudget(active);
+      var kind=WAVES[waveStyle(gardenWave)];
+      rogueRun.raidTotal=kind?Math.max(kind.least,Math.round(raidBudget(active)*kind.share)):raidBudget(active);
       rogueRun.raidRemaining=rogueRun.raidTotal;
       gardenRaidGrace=.8;gardenRaidSpawn=0;
       gardenBossSpawned=false;raidLostStart=gardenStats.lost||0;
@@ -4668,15 +4669,17 @@ function updateGardenFun(dt){
     rogueRun.raidTotal=raidBudget(active);
     rogueRun.raidRemaining=Math.max(0,rogueRun.raidTotal-raidAlive);
   }
-  var concurrent=runRaidLimit();
+  // A group comes together, and once it is gone there is time to breathe.
+  var style=WAVES[waveStyle(gardenWave)],concurrent=style?MAX_ACTIVE_ENEMIES:runRaidLimit();
+  if(style&&!raidAlive)gardenRaidSpawn=Math.min(gardenRaidSpawn,3.5);
 
   if(gardenRaidGrace<=0&&gardenRaidSpawn<=0&&rogueRun.raidRemaining>0&&raidAlive<concurrent&&floatKrek.length<MAX_ACTIVE_ENEMIES){
     var bossWave=gardenWave===FINAL_WAVE,elite=bossWave&&!gardenBossSpawned;
-    var index=rogueRun.raidTotal-rogueRun.raidRemaining,side=(Math.floor(index/2)+worldLevel()+gardenWave)%2?1:-1;
-    var k=makeKrek(side,elite,nextRunEnemyKind());k.raid=true;floatKrek.push(k);
+    var index=rogueRun.raidTotal-rogueRun.raidRemaining,group=style&&waveGroup(style,index),side=waveSide(gardenWave,group?group.n:Math.floor(index/2));
+    var k=group?waveKrek(style,group,side,elite):makeKrek(side,elite,nextRunEnemyKind());k.raid=true;floatKrek.push(k);
     rogueRun.raidRemaining--;raidAlive++;
     if(elite)gardenBossSpawned=true;
-    gardenRaidSpawn=runRaidInterval();
+    gardenRaidSpawn=!group?runRaidInterval():group.last?9:style.gap;
   }
 
   if(gardenRaidGrace<=0&&rogueRun.raidRemaining===0&&raidAlive===0){
@@ -4717,7 +4720,7 @@ function makeKrek(side,elite,kind){
 function staggerKrek(k,time){if(k.boss)return;if(isRat(k)){cancelRatAttack(k);ratState(k,'hurt');}if(k.divePhase)cancelPestDive(k);k.flee=Math.max(k.flee||0,time);k.fleeFromX=P.x;k.target=null;k.windup=0;k.attackTarget=null;k.healing=false;k.draining=false;k.chargeT=0;k.bite=.35;}
 function biteGarden(k,p,pressure){
   if(blockWithFireflies(p))return;
-  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*runDamageScale(),1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
+  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*(k.swarm||1)*runDamageScale(),1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
   if(defense.multiplier<1)p.guard=.35;
   p.health=clamp01(p.health-dmg);p.moisture=Math.max(0,p.moisture-.045);p.growth=Math.max(0,p.growth-(k.kind===1?.025:.018));p.hit=1;p.pulse=.3;
   cairnReducedBite(defense,cairnContact(k,context),before,{health:p.health});
@@ -4736,8 +4739,21 @@ function plantFalls(p){
   p.dead=8;return true;
 }
 function krekAt(wx,wy,maxD){var best=null,bd=maxD==null?999:maxD;for(var i=0;i<floatKrek.length;i++){var k=floatKrek[i],d=enemyDistance(k,wx,wy);if(d<bd){bd=d;best=k;}}return best;}
-function pestFeathers(k){
-  var pal=['#202221','#4c5340','#757b59','#b4b58a','#d8d4a2'];for(var i=0;i<14;i++){var a=Math.random()*Math.PI*2,sp=18+Math.random()*38;feathers.push({x:k.x,y:k.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-10,c:pal[i%pal.length],life:2+Math.random()*2,ph:Math.random()*6.28,big:false});}
+function pestFeathers(k,n){
+  var pal=['#202221','#4c5340','#757b59','#b4b58a','#d8d4a2'];for(var i=0;i<(n||14);i++){var a=Math.random()*Math.PI*2,sp=18+Math.random()*38;feathers.push({x:k.x,y:k.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-10,c:pal[i%pal.length],life:2+Math.random()*2,ph:Math.random()*6.28,big:false});}
+}
+// What a pest that will not be back brings, beaten or scared off, and only once.
+function pestDefended(k,context,ownerBuild){
+  if(k.counted)return;k.counted=1;
+  if(k.stolen)spawnLooseSeeds(k.x,k.y,k.stolen,true);
+  gardenStats.defended=(gardenStats.defended||0)+1;var mulch=(context?context.build&&context.build.mulch:(ownerBuild||rogueRun.perks).mulch)||0;if(mulch)gardenPlots.forEach(function(p){if(!p.dead&&(p.tideVine?highTideStemDistance(k.x,k.y):Math.abs(p.x-k.x))<48+mulch*8)combatPlotRestore(p,.025*mulch,.018*mulch,context);});
+  var bonus=k&&(k.queen||k.boss)?7:(k&&k.elite?3:((gardenStats.defended%3)===0?1:0));
+  if(bonus){spawnLooseSeeds(k.x,k.y,bonus);}
+  grantRogueXP(runReward(k&&(k.queen||k.boss)?7:(k&&k.elite?3:1)));if(k&&k.boss)grantRogueLevel();gardenAction(k&&k.queen?520:(k&&k.elite?180:55),k&&k.queen?65:(k&&k.elite?30:10),k&&k.queen?'DRONNING':(k&&k.elite?'STORKREK':'FORSVAR'),context);
+}
+// Scared for good, it drops what it carries and takes wing.
+function scarePest(k,x){
+  pestDefended(k);pestFeathers(k,3);staggerKrek(k,2.5);k.stolen=0;k.fleeFromX=x;k.vy=-40-70*h1(k.ph);k.raid=false;k.leaving=1;
 }
 function burstKrek(k,context,ownerBuild){
   if(k.overstay)runHazards=runHazards.filter(function(h){return h.guardianOwner!==k.ph;});
@@ -4751,11 +4767,7 @@ function burstKrek(k,context,ownerBuild){
   if(k.tideBoss&&highTideMode()){highTideBossDefeated(k);return;}
   if(k.boss&&k.finalBoss!==false){gardenBossDefeated(k);rogueRun.bossDefeated=true;winRogueRun();return;}
   if(k.scout){puff(k.x,k.y,6,.5);return;}
-  if(k.stolen)spawnLooseSeeds(k.x,k.y,k.stolen,true);
-  gardenStats.defended=(gardenStats.defended||0)+1;var mulch=(context?context.build&&context.build.mulch:(ownerBuild||rogueRun.perks).mulch)||0;if(mulch)gardenPlots.forEach(function(p){if(!p.dead&&(p.tideVine?highTideStemDistance(k.x,k.y):Math.abs(p.x-k.x))<48+mulch*8)combatPlotRestore(p,.025*mulch,.018*mulch,context);});
-  var bonus=k&&(k.queen||k.boss)?7:(k&&k.elite?3:((gardenStats.defended%3)===0?1:0));
-  if(bonus){spawnLooseSeeds(k.x,k.y,bonus);}
-  grantRogueXP(runReward(k&&(k.queen||k.boss)?7:(k&&k.elite?3:1)));if(k&&k.boss)grantRogueLevel();gardenAction(k&&k.queen?520:(k&&k.elite?180:55),k&&k.queen?65:(k&&k.elite?30:10),k&&k.queen?'DRONNING':(k&&k.elite?'STORKREK':'FORSVAR'),context);
+  pestDefended(k,context,ownerBuild);
   if(k.boss)gardenBossDefeated(k);
   if(isRat(k)){puff(k.x,k.y+RAT_FOOT,5,.35);saveGarden();return;}
   pestFeathers(k);booms.push({x:k.x,y:k.y,t:0,poof:true,big:false});
@@ -4791,7 +4803,8 @@ function updateKrek(dt){
     if(lastSeedEnemy(k,dt))continue;
     if(campaignEnemyContact(k,dt))continue;
     if(updateEnemyRole(k,dt))continue;
-    var shoo=k.kind<3&&!k.elite&&!k.queen&&!k.boss&&!k.scout&&!k.startle&&runPlayers().find(function(a){return Math.abs(a.p.vx)>30&&Math.abs(a.p.x-k.x)<18&&Math.abs(a.p.y-12-k.y)<22&&(k.x-a.p.x)*a.p.vx>0;});
+    var shoo=k.kind<3&&(!k.elite||k.swarm)&&!k.queen&&!k.boss&&!k.scout&&!k.startle&&runPlayers().find(function(a){return Math.abs(a.p.vx)>30&&Math.abs(a.p.x-k.x)<18&&Math.abs(a.p.y-12-k.y)<22&&(k.x-a.p.x)*a.p.vx>0;});
+    if(shoo&&k.swarm){scarePest(k,shoo.p.x);continue;}
     if(shoo){staggerKrek(k,.5);k.fleeFromX=shoo.p.x;k.startle=4;continue;}
     if(!k.target||gardenPlots.indexOf(k.target)<0||k.target.dead){k.windup=0;k.attackTarget=null;k.target=pickKrekTarget(k);}
     if(!k.target){if(k.eventId){moveEnemyTo(k,k.eventX,(Number.isFinite(k.eventY)?k.eventY:surfaceY(k.eventX))-18,dt,14);continue;}if(k.scout){var player=runPlayers().reduce(function(a,b){return Math.abs(a.p.x-k.x)<Math.abs(b.p.x-k.x)?a:b;});moveEnemyTo(k,player.p.x+(k.x<player.p.x?-54:54),player.p.y-34,dt,18);continue;}k.vx+=(k.face*7-k.vx)*dt;var wander=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wander;k.y+=Math.sin(tSec*1.8+k.ph)*4*dt*wander;if(!k.raid&&pestGone(k,true))floatKrek.splice(i,1);continue;}
@@ -5805,7 +5818,7 @@ function effectNoise(v,volume,duration,from,to,type,delay){
 }
 function sfx(kind,dist){
   try{
-    var length={boom:.31,place:.11,fuse:.095,swish:.12,thud:.18,crunch:.1,poof:.13,hit:.095},duration=length[kind]||.13;
+    var length={boom:.31,place:.11,fuse:.095,swish:.12,thud:.18,crunch:.1,poof:.13,hit:.095,wings:.21},duration=length[kind]||.13;
     var v=effectVoice(kind,duration,kind==='boom'?.065:kind==='fuse'?.22:.055,0,dist);if(!v)return;
     var pitch=1+v.variant;
     if(kind==='boom'){
@@ -5817,6 +5830,7 @@ function sfx(kind,dist){
     }else if(kind==='fuse'){
       effectTone(v,690,520,.018,.065,'sine');effectNoise(v,.011,.05,1050,680,'bandpass');
     }else if(kind==='swish')effectNoise(v,.035,.105,1500,530,'bandpass');
+    else if(kind==='wings')for(var beat=0;beat<4;beat++)effectNoise(v,.034-beat*.006,.04,1700-beat*200,700,'bandpass',beat*.052);
     else if(kind==='thud'){
       effectNoise(v,.07,.13,980,260,'lowpass');effectTone(v,175*pitch,92,.065,.14,'triangle');
     }else if(kind==='crunch'){
@@ -5868,7 +5882,7 @@ function skillCue(kind,dist){
   else if(kind==='absorb'){sfx('thud',dist);chime([392,494,587],.04,.035);}
   else if(kind==='bloom'||kind==='revive'){chime([523,659,784,1047],.045,.05);if(kind==='revive')chime([784,1175],.1,.06);}
 }
-var RUN_CUES={fall:[[466,392,311],.09,.05],lost:[[311,262],.16,.035],raid:[[440,330,440],.09,.045],clear:[[262,392,523,784],.09,.045],level:[[587,740,880,1175],.05,.04],boon:[[1175,1568],.06,.045],trial:[[294,440],.08,.04],done:[[659,880,1319],.06,.05]},heard=null;
+var RUN_CUES={swarm:[[1175,1047,1175,1047,1175],.04,.04],thieves:[[587,784,587,784],.19,.04],fall:[[466,392,311],.09,.05],lost:[[311,262],.16,.035],raid:[[440,330,440],.09,.045],clear:[[262,392,523,784],.09,.045],level:[[587,740,880,1175],.05,.04],boon:[[1175,1568],.06,.045],trial:[[294,440],.08,.04],done:[[659,880,1319],.06,.05]},heard=null;
 var heardShrines={seed:null,worlds:{}};
 function runCue(kind,dist){
   if(kind==='hurt')return sfx('crunch',dist);
@@ -5881,14 +5895,15 @@ function guardianCue(kind,k){
   else if(kind==='open')chime([523,784],.065,.055,'guardian:open',dist);
   else if(kind==='break')chime([392,587,784],.04,.05,'guardian:break',dist);
 }
-// The last three seconds before a wave, heard and seen by everybody.
+// The last three seconds before a wave, heard and seen by everybody: from both sides, or from where its first group comes.
 function waveWarning(){
-  var left=Math.ceil(gardenRaidT),due=!relicRunMode()&&gardenWave<FINAL_WAVE&&rogueRun.clearedWorld!==worldLevel()&&!(bossEvent&&bossEvent.status==='active')&&gardenPlots.some(function(p){return !p.dead&&p.growth>.12;});
+  var next=waveStyle(gardenWave+1),left=Math.ceil(gardenRaidT),due=!relicRunMode()&&gardenWave<FINAL_WAVE&&rogueRun.clearedWorld!==worldLevel()&&!(bossEvent&&bossEvent.status==='active')&&gardenPlots.some(function(p){return !p.dead&&p.growth>.12;});
   if(!due||left>3)roundLastSecond=-1;
   else if(left>0&&left!==roundLastSecond){
     roundLastSecond=left;
     chime([220+(3-left)*55],0,.026);
     for(var side=-1;side<=1;side+=2){
+      if(next&&side!==waveSide(gardenWave+1,0))continue;
       var wx=P.x+side*IW*.36,wy=surfaceY(wx)-18;
       for(var spark=0;spark<7;spark++)parts.push({x:wx,y:wy+spark-3,vx:-side*(3+spark),vy:-5,l:.65,m:.65,c:'226,170,91'});
     }
@@ -5901,6 +5916,8 @@ function listenRun(){
   runEncounters.forEach(function(e){if(e.done&&!e.failed)now.done++;else if(e.active)now.trial++;});
   var district=runExpedition,region=!relicRunMode()&&stageLayout().expedition,court=region&&region.circuit;
   now.circuit=district&&court?{done:!!district.circuitDone,warn:district.circuitActive&&district.circuitQueued>0?[district.circuitSerial,district.circuitSpawnX,district.circuitSpawnY].join(':'):'',x:court.focus.x,y:court.focus.y}:null;
+  // Whoever was scared a moment ago has the longest flight still ahead.
+  now.flown=floatKrek.reduce(function(q,k){return k.counted&&k.leaving&&k.flee>(q?q.flee:0)?k:q;},null);now.flee=now.flown?now.flown.flee:0;
   floatKrek.forEach(function(k){if(!k.boss)return;var key=k.bossId+':'+k.ph;now.boss[key]={warn:k.windup>0,open:k.exposed>0,hp:k.hp,act:guardianActs(k)?k.phase:0,flash:k.flash,nodes:(k.nodes||[]).reduce(function(sum,n){return sum+Math.max(0,n.hp);},0),actor:k};});
   bombs.forEach(function(q){if(!q.planted)return;var old=null;
     ((b&&b.fuses)||[]).forEach(function(v){if(v.owner===q.owner&&Math.abs(v.x-q.x)<1&&q.t>=v.t-.02&&q.t-v.t<1&&matched.indexOf(v)<0&&(!old||v.t>old.t))old=v;});
@@ -5929,8 +5946,9 @@ function listenRun(){
   if(now.chance!=null&&now.chance<b.chance)chime([now.chance>3?196:262],0,.026,'run:chance');
   if(shrine)chime([440,659],.1,.036,'shrine:found');
   if(hurt)runCue('hurt',Math.abs(hurt.x-P.x));
+  if(now.flee>b.flee)sfx('wings',Math.hypot(now.flown.x-P.x,now.flown.y-P.y));
   // The plant that started the countdown has had its farewell.
-  ['fall','lost','raid','clear','trial','done'].forEach(function(k){if(now[k]>b[k]&&(k!=='lost'||lastChance()<=0))runCue(k);});
+  ['fall','lost','raid','clear','trial','done'].forEach(function(k){if(now[k]>b[k]&&(k!=='lost'||lastChance()<=0))runCue(k==='raid'&&waveStyle(gardenWave)||k);});
   if(now.level!==b.level){if(b.level)runCue('boon');if(now.level)runCue('level');}
   if(fuse)sfx('fuse',Math.hypot(fuse.x-P.x,fuse.y-P.y));
   if(now.circuit&&b.circuit){

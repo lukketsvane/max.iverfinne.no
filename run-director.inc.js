@@ -743,6 +743,34 @@ function runRaidInterval(){
   var pairComplete=(rogueRun.raidTotal-rogueRun.raidRemaining)%2===0;
   return pairComplete?Math.max(.45,beat+Math.min(1.5,beat*1.6)):Math.max(.12,beat*.8);
 }
+// Waves with a character, each with one plain task. Which one comes follows from the seed, the garden and the number of the
+// wave alone, so nothing new travels to friends. share: of an ordinary wave's number; size: how many belong together; gap:
+// the beat between them.
+var WAVES={
+  swarm:{name:'SWARM',verb:'SCARE',noun:'BIRDS',kind:2,share:1.35,least:6,size:5,gap:.1},
+  thieves:{name:'THIEVES',verb:'CATCH',noun:'THIEVES',kind:3,share:.5,least:6,size:4,gap:.75}
+};
+// Every garden has an ordinary wave, one of SWARM and THIEVES and one of SLEEPERS and DIVERS; the garden beside it has the
+// other two. The first garden begins at the plant and ends with the sleepers.
+function waveStyle(n){
+  var w=worldLevel(),pair=Math.ceil(w/2)*977,roll=function(i){return secretHash(rogueRun.seed,i);},turn=function(i){return (w+Math.floor(roll(pair+i)*2))%2;};
+  if(masterMapMode()||relicRunMode()||n<1||n>FINAL_WAVE)return '';
+  var kinds=[turn(0)?'swarm':'thieves',(w<3?w<2:turn(1))?'roost':'divers'];
+  if(w>1&&roll(w*613)<.5)kinds.reverse();
+  kinds.splice(w<2?1:Math.floor(roll(w*613+1)*3),0,'');return WAVES[kinds[n-1]]?kinds[n-1]:'';
+}
+function waveSide(n,group){return (group+worldLevel()+n)%2?1:-1;}
+function waveGroup(s,index){
+  var total=rogueRun.raidTotal,groups=Math.max(2,Math.min(4,Math.round(total/s.size))),n=Math.floor(index*groups/total),first=Math.ceil(n*total/groups);
+  return {n:n,i:index-first,last:index===Math.ceil((n+1)*total/groups)-1};
+}
+// The groups go round the gardeners on their feet, and the plants nearest to them.
+function waveKrek(s,group,side,elite){
+  var up=runPlayers().filter(function(a){return !seedDown(a.member);}),a=(up[group.n%up.length]||{p:P}).p,home=nearestGardenPlot(a.x)||a,k=makeKrek(side,elite,s.kind);
+  if(s===WAVES.swarm){safeEnemyPosition(k,home.x+side*(100+group.i*9),Math.min(surfaceY(home.x),surfaceY(home.x+side*100))-30-group.i%3*7);k.swarm=.25;k.diveCool=99;if(home.id)k.target=home;}
+  else{k.x=home.x+side*110;k.y=surfaceY(k.x)-36;k.stolen=elite?3:1;k.stoleAt=k.x;k.escape=-side;k.hop=36;} // A jump high, on their way with the seeds.
+  return k;
+}
 function runPatrolLimit(active){var d=difficultyProfile(),base=(active?2+Math.ceil(active/2):1+coopSize())+Math.floor(pressureClock()/45)+Math.max(0,coopSize()-1);return Math.min(MAX_ACTIVE_ENEMIES,Math.max(1,Math.round(base*d.density)));}
 function runPatrolInterval(){var d=difficultyProfile();return Math.max(.18,7/(Math.max(.35,d.pressure)*Math.pow(1+pressureClock()/120,1.4)));}
 function raidBudget(active){
@@ -1035,7 +1063,10 @@ function updateEnemyRole(k,dt){
   if(updatePestDive(k,dt))return true;
   if(k.kind===3){
     if(k.stolen){
+      var hand=runPlayers().find(function(a){return !seedDown(a.member)&&Math.abs(a.p.x-k.x)<13&&Math.abs(a.p.y-12-k.y)<17;});
+      if(hand){scarePest(k,hand.p.x);return true;} // Whoever touches a thief has its seed.
       k.face=k.escape||1;k.vx=k.face*36*(1+raidPressure()*.035);k.x+=k.vx*dt*mechWetFactor(k)*mycelSlowFactor(k);
+      if(k.hop){var pool=waterAt(k.x);k.y+=((pool?Math.min(pool.level,surfaceY(k.x)):surfaceY(k.x))-k.hop-k.y)*Math.min(1,dt*6);}
       if(Math.abs(k.x-k.stoleAt)>260||masterMapMode()&&(k.x<0||k.x>window.MaxMasterMapData.width)){floatKrek.splice(floatKrek.indexOf(k),1);}return true;
     }
     var seed=null,sd=180;seedPickups.forEach(function(q){var d=Math.hypot(q.x-k.x,q.y-k.y);if(!q.sky&&d<sd){sd=d;seed=q;}});

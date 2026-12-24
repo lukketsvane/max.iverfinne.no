@@ -351,7 +351,7 @@ test('late join and authority handoff retain a pending raid partner, event clock
   const [g, q] = games; g.runElapsed = 52; g.rogueRun.worldElapsed = 43;
   for (let i = 0; i < 7; i++) g.nextRunEnemyKind();
   g.gardenPlots = [plot({ id: 1, x: g.P.x, growth: .6 })];
-  g.gardenRaidT = 0; g.updateGardenFun(.01); g.updateGardenFun(.9);
+  g.gardenWave = 1; g.gardenRaidT = 0; g.updateGardenFun(.01); g.updateGardenFun(.9);
   assert.equal(g.floatKrek.length, 1);
   g.rollWonders(); Object.assign(g.wonders, { en: 'keeper', ens: 1, keeperTell: .75, keeperKills: 1, meets: 1 });
   g.stageWeather = { type: 'dewfall', next: 'forage', at: 20, life: 4, started: true, round: 0 };
