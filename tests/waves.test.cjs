@@ -208,6 +208,28 @@ test('a friend catches a thief too, and nobody who is down', () => {
   host.rogueRun.difficulty = 'hard'; m.vital = { hp: 0, max: 100 }; Object.assign(m.avatar, { x: b.x, y: host.surfaceY(b.x) - 12 }); host.updateKrek(DT); assert.ok(!b.leaving, 'a gardener who is down catches nothing');
 });
 
+test('thieves start inside the room, however near the wall the plant stands', () => {
+  let near = 0;
+  for (const stage of GARDENS.slice(0, 19)) for (const n of [0, 1, 2]) {
+    const { g } = before('thieves', { stage }), L = g.stageLayout(), site = L.guardianSites[n]; if (!L.bounds) continue;
+    g.gardenPlots[0].x = site.courtX; Object.assign(g.P, { x: site.courtX, y: g.surfaceY(site.courtX) });
+    for (const side of [-1, 1]) { const k = g.waveKrek(g.WAVES.thieves, { n: 0, i: 0 }, side, false), x = k.x; assert.ok(x >= L.bounds.x0 + 12 && x <= L.bounds.x1 - 12, `garden ${stage} court ${n} side ${side}: ${x} in ${L.bounds.x0}..${L.bounds.x1}`); if (Math.abs(x - site.courtX) < 109) near++; }
+  }
+  assert.ok(near > 0, 'some courts lie that near a wall');
+});
+
+test('a thief among the scouts gives back only the seed it took', () => {
+  const { g } = before('thieves', { stage: 5 }); g.gardenPlots = []; const xp = g.rogueRun.xp, k = g.makeKrek(1, false, 3); Object.assign(k, { x: g.P.x + 4, y: g.P.y - 14, scout: true, stolen: 1, stoleAt: g.P.x + 4, escape: 1 }); g.floatKrek = [k];
+  g.updateKrek(DT); assert.ok(k.leaving && !k.stolen); assert.equal(g.seedPickups.reduce((n, q) => n + q.amount, 0), 1); assert.equal(g.gardenStats.defended || 0, 0); assert.equal(g.rogueRun.xp, xp);
+});
+
+test('a touched thief of the cache keeper counts as beaten, once', () => {
+  const { g } = before('thieves', { stage: 5 }), k = g.makeKrek(1, false, 3); g.updateWonders(0);
+  Object.assign(g.wonders, { en: 'keeper', enx: g.P.x, eny: g.P.y, t: 1, ent: 1, end: 0, ens: 1, keeperKills: 1, keeperRemaining: 0, keeperTell: 0 });
+  Object.assign(k, { x: g.P.x + 4, y: g.P.y - 14, stolen: 1, stoleAt: g.P.x + 4, escape: 1, keeperWorld: 5 }); g.floatKrek = [k];
+  g.updateKrek(DT); assert.equal(g.wonders.keeperKills, 2); k.hp = 0; g.burstKrek(k); assert.equal(g.wonders.keeperKills, 2); g.floatKrek = [k]; k.hp = 1; g.updateWonders(DT); assert.ok(g.wonders.end > 0, 'the keeper pays while it still flies off');
+});
+
 test('the groups of a wave go round the gardeners and the plants beside them', () => {
   for (const kind of ['swarm', 'thieves']) {
     const { host, x, ids } = together(kind, 5, 2), far = x + 420, m = host.coop.members[ids[1]], seen = new Map();

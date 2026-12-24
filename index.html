@@ -4746,19 +4746,20 @@ function pestFeathers(k,n){
 // What a pest that will not be back brings, beaten or scared off, and only once.
 function pestDefended(k,context,ownerBuild){
   if(k.counted)return;k.counted=1;
+  if(k.keeperWorld===worldLevel()&&wonders.en==='keeper'&&wonders.ens===1&&!wonders.end)wonders.keeperKills=(wonders.keeperKills||0)+1;
   if(k.stolen)spawnLooseSeeds(k.x,k.y,k.stolen,true);
   gardenStats.defended=(gardenStats.defended||0)+1;var mulch=(context?context.build&&context.build.mulch:(ownerBuild||rogueRun.perks).mulch)||0;if(mulch)gardenPlots.forEach(function(p){if(!p.dead&&(p.tideVine?highTideStemDistance(k.x,k.y):Math.abs(p.x-k.x))<48+mulch*8)combatPlotRestore(p,.025*mulch,.018*mulch,context);});
   var bonus=k&&(k.queen||k.boss)?7:(k&&k.elite?3:((gardenStats.defended%3)===0?1:0));
   if(bonus){spawnLooseSeeds(k.x,k.y,bonus);}
   grantRogueXP(runReward(k&&(k.queen||k.boss)?7:(k&&k.elite?3:1)));if(k&&k.boss)grantRogueLevel();gardenAction(k&&k.queen?520:(k&&k.elite?180:55),k&&k.queen?65:(k&&k.elite?30:10),k&&k.queen?'DRONNING':(k&&k.elite?'STORKREK':'FORSVAR'),context);
 }
-// Scared for good, it drops what it carries and takes wing.
+// Scared for good, it drops what it carries and takes wing. A scout brings nothing else, scared or beaten.
 function scarePest(k,x){
-  pestDefended(k);pestFeathers(k,3);staggerKrek(k,2.5);k.stolen=0;k.fleeFromX=x;k.vy=-40-70*h1(k.ph);k.raid=false;k.leaving=1;
+  if(!k.scout)pestDefended(k);else if(k.stolen)spawnLooseSeeds(k.x,k.y,k.stolen,true);
+  k.keeperWorld=0;pestFeathers(k,3);staggerKrek(k,2.5);k.stolen=0;k.fleeFromX=x;k.vy=-40-70*h1(k.ph);k.raid=false;k.leaving=1;
 }
 function burstKrek(k,context,ownerBuild){
   if(k.overstay)runHazards=runHazards.filter(function(h){return h.guardianOwner!==k.ph;});
-  if(k.keeperWorld===worldLevel()&&wonders.en==='keeper'&&wonders.ens===1&&!wonders.end)wonders.keeperKills=(wonders.keeperKills||0)+1;
   if(isRat(k))cancelRatAttack(k);
   if(window.MaxNativeArt)window.MaxNativeArt.enemyDefeated(k,tSec);
   dropPest(k);

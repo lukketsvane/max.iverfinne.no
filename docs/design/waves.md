@@ -20,7 +20,7 @@ Every garden has three waves. One is the mixed wave it always was. The other two
 
 - SWARM, THIEVES and DIVERS come in two to four groups from alternating sides. The next group follows 3.5 seconds after the last bird is gone, or nine seconds after the last one came. That is the time to water, plant or move.
 - With friends the groups go round the gardeners on their feet and the plants beside them.
-- The sleepers' nearest nest wakes first, one bird after the other, at the pace of an ordinary wave. A nest needs a dry, level floor within 300 px on foot, there and back, by the guide's map (`roundTrips`, `spreadSpots`, which also place the chase lights). There are two nests and one more for each friend. Where none fits, an ordinary wave takes their place.
+- The sleepers' nearest nest wakes first, one bird after the other, at the pace of an ordinary wave. A nest needs a dry, level floor within 300 px on foot, there and back, by the guide's map (`roundTrips`, `spreadSpots`, which also place the chase lights). There are three nests, and one more for each friend. Where none fits, an ordinary wave takes their place.
 
 ## What is said
 

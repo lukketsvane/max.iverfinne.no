@@ -779,7 +779,7 @@ function waveKrek(s,group,side,elite){
   var up=runPlayers().filter(function(a){return !seedDown(a.member);}),a=(up[group.n%up.length]||{p:P}).p,home=nearestGardenPlot(a.x)||a,k=makeKrek(side,elite,s.kind);
   if(s===WAVES.swarm){safeEnemyPosition(k,home.x+side*(100+group.i*9),Math.min(surfaceY(home.x),surfaceY(home.x+side*100))-30-group.i%3*7);k.swarm=.25;k.diveCool=99;if(home.id)k.target=home;}
   else if(s===WAVES.divers){k.x=a.x+side*110;k.y=a.y-72;k.diver=.4;k.diveCool=0;}
-  else{k.x=home.x+side*110;k.y=surfaceY(k.x)-36;k.stolen=elite?3:1;k.stoleAt=k.x;k.escape=-side;k.hop=36;} // A jump high, on their way with the seeds.
+  else{k.x=roomX(home.x+side*110);k.y=surfaceY(k.x)-36;k.stolen=elite?3:1;k.stoleAt=k.x;k.escape=-side;k.hop=36;} // A jump high, on their way with the seeds.
   return k;
 }
 // SLEEPERS sit there from the start: four side by side to a nest, two nests and one more for each gardener, spread over the
