@@ -206,7 +206,7 @@ function lagged(delay,jitter,prepare,act,seconds=1.6){
     n++;advance(step*1000);guest.updatePlayer(step,{axis:0,top:88});guest.updateRattusCombat(step);host.updateRattusCombat(step);high=Math.max(high,from.y-guest.P.y);far=Math.max(far,guest.P.x-from.x);sent+=step;
     if(sent>=.066){sent=0;up.push({at:n*step+delay+wobble(),avatar:JSON.parse(JSON.stringify(guest.coopAvatar())),actions:peers[1].pending.map(a=>({...a}))});down.push({at:n*step+delay+wobble(),state:JSON.parse(JSON.stringify(host.coopCapture()))});}
     while(up.length&&up[0].at<=n*step){const q=up.shift();send(q.actions,q.avatar);}
-    while(down.length&&down[0].at<=n*step){guest.coopState(down.shift().state);guest.activeStageLayout={stage:1,platforms:[],ladders:[],hazards:[],origin:from.x};}
+    while(down.length&&down[0].at<=n*step){guest.coopState(down.shift().state);guest.activeStageLayout={stage:1,platforms:host.activeStageLayout.platforms,ladders:[],hazards:[],origin:from.x};}
   }};
   run(.5);const before=member.runnerCorrection?member.runnerCorrection.serial:0;act(guest,run,from);run(seconds);
   return {high,far,corrections:(member.runnerCorrection?member.runnerCorrection.serial:0)-before,q:host.wrestlerState(member)};
@@ -231,5 +231,13 @@ test('a guest latched onto something heavy is pulled there at every delay',()=>{
   for(const c of connections){
     const r=lagged(...c,({host,guest})=>anchor(host,guest.P.x+80,guest.P.y-12),(guest,run,from)=>assert.equal(guest.rattusLatch({x:from.x+80,y:from.y-12}),true));
     assert.ok(r.far>68,`${named(c)}: ${r.far.toFixed(1)} of 74 px`);assert.ok(r.corrections<=2,`${named(c)}: ${r.corrections} corrections`);
+  }
+});
+
+test('a guest whose stomp clips the corner of a rock slides round it and is not thrown back',()=>{
+  for(const side of [-1,1])for(const clip of [1,2,3])for(const c of connections){
+    const rock=p=>{const {host,guest}=p,x=guest.P.x,y=guest.P.y;host.activeStageLayout.platforms=[{id:'rock',solid:true,x:side<0?x+4-clip:x-44+clip,y:y-60,w:40,h:36}];};
+    const r=lagged(...c,rock,guest=>assert.equal(guest.rattusStomp(),true));
+    assert.ok(r.high>40,`${named(c)}, ${clip} px: ${r.high.toFixed(1)} of 43 px`);assert.ok(r.corrections<=2,`${named(c)}, ${clip} px: ${r.corrections} corrections`);assert.equal(r.q.stompPhase,0);
   }
 });

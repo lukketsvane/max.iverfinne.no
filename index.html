@@ -427,9 +427,10 @@ function drawLadders(L){
     for(var y=top+3;y<bottom;y+=7){rect(x-w,y,w*2+1,2,'#a38655');rect(x-w+1,y+2,w*2-1,1,'#493d30');}
   });
 }
-function ladderAt(x,y,margin){
+// With a direction: the nearest ladder that leads on that way.
+function ladderAt(x,y,margin,direction){
   margin=margin==null?8:margin;var best=null,dist=Infinity;
-  (stageLayout().ladders||[]).forEach(function(q){var d=Math.abs(x-q.x);if(d<=Math.max(margin,(q.w||14)/2)&&y>=q.top-3&&y<=q.bottom+5&&d<dist){best=q;dist=d;}});return best;
+  (stageLayout().ladders||[]).forEach(function(q){var d=Math.abs(x-q.x);if(!(direction<0&&y<=q.top+1||direction>0&&y>=q.bottom-1)&&d<=Math.max(margin,(q.w||14)/2)&&y>=q.top-3&&y<=q.bottom+5&&d<dist){best=q;dist=d;}});return best;
 }
 function ladderInput(){
   var v=(heldDown||swipeDown?1:0)-(heldUp?1:0);
@@ -440,7 +441,7 @@ function ladderInput(){
 function beginLadder(direction){
   if(mechPlanted()||rattusPolicy().blockClimb||cairnPolicy().blockClimb||mycelPolicy().blockClimb)return false;
   if(runIsPaused()||seedDown()||P.ladderRegrab>0||P.tun>0||P.st==='float'||P.st==='burrow'||climb||warp)return false;
-  var q=ladderAt(P.x,P.y);if(!q||direction<0&&P.y<=q.top+1||direction>0&&P.y>=q.bottom-1)return false;
+  var q=ladderAt(P.x,P.y,null,direction);if(!q)return false;
   if(ownClass().id==='bulwark')cairnInterrupt('ladder');
   P.ladderId=q.id;P.st='ladder';P.x=q.x;P.vx=P.vy=0;P.grounded=false;P.platform=null;P.coyote=0;P.held=false;P.land=0;P.brace=0;P.dodgeT=0;P.airJumpUsed=false;
   task=holdWater=null;jumpBuf=0;gardenPress=false;cancelPounce();setAnim('climb');return true;

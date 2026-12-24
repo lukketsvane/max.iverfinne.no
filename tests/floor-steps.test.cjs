@@ -129,6 +129,39 @@ test('a jump against a block rises as high as a jump beside it', () => {
   assert.ok(count > 100, String(count));
 });
 
+test('a head that only clips the corner of a block slides round it, and the jump is never swallowed', () => {
+  const { h, g, L } = enter(1, 'mech'), P = g.P, y = g.surfaceY(L.origin);
+  const jump = (x, axis = 0) => {
+    Object.assign(P, { x, y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, coyote: .1, ladderId: null, platform: null });
+    g.heldUp = true; g.doJump(false); let top = y;
+    for (let t = 0; t < .5; t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis, top: 48 }); top = Math.min(top, P.y); }
+    g.heldUp = false; return y - top;
+  };
+  for (const side of [-1, 1]) for (const above of [0, 4, 12]) {
+    const x = L.origin, free = (L.platforms.length = 0, jump(x)), block = clip => { L.platforms = [{ id: 'roof', solid: true, x: side < 0 ? x + 4 - clip : x - 44 + clip, y: y - 18 - above - 40, w: 40, h: 40 }]; };
+    for (const clip of [1, 2, 3]) {
+      block(clip); assert.ok(jump(x) > free - 1, `${clip} px under a corner ${above} px up: ${jump(x).toFixed(1)} of ${free.toFixed(1)} px`);
+      assert.ok(Math.abs(P.x - x) <= clip + .01, 'and lands beside it');
+    }
+    block(8); assert.ok(jump(x) <= above + .01, 'a real ceiling stays one');
+  }
+});
+
+test('Up and Down take the ladder that leads that way, also where two stand side by side', () => {
+  let count = 0;
+  for (let stage = 1; stage <= 20; stage++) {
+    const { g, L, S } = enter(stage, 'mech'), P = g.P;
+    for (const q of L.ladders || []) for (const [dir, y] of [[-1, q.bottom], [1, q.top]]) for (let x = q.x - 7; x <= q.x + 7; x++) {
+      const on = S.at(L, x, y, 2), feet = on ? on.y : g.bodyFloorY(x, y);
+      if (Math.abs(feet - y) > 4 || S.solid(L, x, feet, x, feet)) continue;
+      Object.assign(P, { x, y: feet, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: on ? on.id : null, ladderId: null, ladderRegrab: 0 });
+      g.heldUp = dir < 0; g.heldDown = dir > 0; g.updatePlayer(dt, { axis: 0, top: 48 }); g.heldUp = g.heldDown = false; count++;
+      assert.equal(P.st, 'ladder', `garden ${stage}, ${dir < 0 ? 'up' : 'down'} at ${x - L.origin}, ${Math.round(feet)}`);
+    }
+  }
+  assert.ok(count > 1000, String(count));
+});
+
 test('a gardener struck off a ledge lands below and stays there', () => {
   const { h, g, L } = enter(5, 'mech'), ledge = L.platforms.find(p => p.id === 'l1'); let below = 0;
   for (let back = 1; back < 40; back += 2) {
