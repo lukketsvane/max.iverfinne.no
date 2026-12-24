@@ -170,7 +170,12 @@ test('Hollow Tree authoring leaves the complete other nineteen layouts unchanged
   const snapshots=[];
   for(const seed of [1,2026,0xffffffff]) {
     const h=fresh('bulwark',seed),g=h.game;
-    for(let stage=2;stage<=20;stage++){g.enterLevel(stage);const L=g.stageLayout();assert.equal(L.hollowCanopy,undefined);snapshots.push(plain(L));}
+    for(let stage=2;stage<=20;stage++){
+      g.enterLevel(stage);const L=plain(g.stageLayout());assert.equal(L.hollowCanopy,undefined);
+      // One flag has changed since, on purpose: the lift shaft's rungs are not in the picture, so the game draws them.
+      if(stage===2){assert.equal(L.ladders[1].art,false);L.ladders[1].art=true;}
+      snapshots.push(L);
+    }
   }
   // Taken from authoritative main before this Garden-1-only Figma source edit.
   assert.equal(sha(JSON.stringify(snapshots)),'2b0a8cb4b9204cd21461f0a86e45ea463868d81decec75ffac3a725f2e940d84');
