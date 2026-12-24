@@ -67,8 +67,9 @@ server.listen(8796,'127.0.0.1',async()=>{
   await page.bringToFront();await key(game,'ArrowRight',true);await key(game,'Shift',true);
   await game.waitForFunction(()=>window.__rattusReview.player.motionName==='run');
   for(let i=0;i<3;i++){
-   const avatar=await game.evaluate(()=>window.__rattusReview.avatar());
-   const remote=await hostGame.evaluate(({id,avatar})=>{const r=window.__rattusReview;r.input(id,{avatar,actions:[]});r.drawPeers(1/60);return r.coop.members[id].avatar;},{id:ids[1],avatar});
+   const {avatar,sent}=await game.evaluate(()=>({avatar:window.__rattusReview.avatar(),sent:performance.now()}));
+   // This script is the connection. A packet that it hands over sooner after the last one than they were sent apart looks like a jump to the host.
+   const remote=await hostGame.evaluate(async({id,avatar,sent})=>{const r=window.__rattusReview,last=r.packet,now=()=>performance.now();while(last&&now()-last.heard<sent-last.sent)await new Promise(f=>setTimeout(f,5));r.packet={sent,heard:now()};r.input(id,{avatar,actions:[]});r.drawPeers(1/60);return r.coop.members[id].avatar;},{id:ids[1],avatar,sent});
    assert.equal(remote.motionName,avatar.motionName);assert.equal(remote.motionTime,avatar.motionTime);
   }
   await hostPage.locator('iframe').screenshot({path:out+'/'+engineName+'-two-players.png'});

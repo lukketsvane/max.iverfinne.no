@@ -38,6 +38,24 @@ test('guest movement is immediate; forged positions and distant throws are rejec
   assert.equal(host.coop.members[ids[1]].avatar.x,accepted);assert.equal(host.bombs.length,0);
 });
 
+test('a friend who runs on through a gap in the connection is there for the host with the next packet', () => {
+  for (const classId of ['herbalist', 'bulwark', 'runner', 'polge', 'sligo']) for (const gap of [1, 3, 8]) {
+    const { games: [h, f], sync, send } = team(['mech', classId], 2), host = h.game, guest = f.game, seen = () => host.coop.members[ids[1]].avatar;
+    host.enterLevel(6); sync();
+    const run = (seconds, lost) => { for (let t = 0, wait = 0; t < seconds; t += .016) { f.tick(16); h.advance(16); if (!lost && (wait += 16) >= 66) { wait = 0; send(1, []); } } };
+    run(4); assert.equal(guest.P.st, 'free'); assert.ok(Math.abs(seen().x - guest.P.x) < 1);
+    const from = guest.P.x; f.key('keydown', 'Shift'); f.key('keydown', 'ArrowRight'); run(gap, true); send(1, []); sync(); f.tick(16);
+    assert.ok(guest.P.x - from > 50 * gap, `${classId} ran on for ${gap} s: ${guest.P.x - from}`);
+    assert.ok(Math.abs(seen().x - guest.P.x) < 3 && Math.abs(seen().y - guest.P.y) < 3, `${classId} after ${gap} s: the host sees ${seen().x - from}, ${guest.P.x - from} px were run`);
+  }
+});
+
+test('a place the host refuses once is believed as soon as there was time to run there', () => {
+  const { games: [h, f], send } = team(['mech', 'polge'], 2), host = h.game, seen = () => host.coop.members[ids[1]].avatar.x, from = f.game.P.x; send(1, []);
+  f.game.P.x = from + 400; let waited = 0; while (seen() < from + 399 && waited < 9000) { h.advance(66); waited += 66; send(1, []); }
+  assert.ok(waited > 2000 && waited < 2400, `after ${waited} ms`);
+});
+
 test('the player who physically reaches the exit top enters normally while teammates catch up',()=>{
   const {games,sync}=team(),host=games[0].game;
   const p=plot({id:77,x:host.P.x,stalk:true,growth:4,health:1,moisture:1});

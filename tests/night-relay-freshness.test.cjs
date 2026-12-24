@@ -85,7 +85,7 @@ test('invalid Relay avatars, wrong worlds and invalid action envelopes do not co
 test('rejected Relay movement and a selection-only rejoin cannot renew stale accepted controls',()=>{
   const f=fixture(3,0),m=f.g.coop.members[ids[0]];f.g.coopInput(ids[0],packet(f.g,ids[0]));tick(f.h);assert.equal(f.s.waiting,false);
   f.h.advance(1600);tick(f.h);assertFrozen(f);const elapsed=f.s.elapsed,energy=f.s.energy,x=m.avatar.x;
-  const rejected=packet(f.g,ids[0]);rejected.avatar.x+=200;f.g.coopInput(ids[0],rejected);
+  const rejected=packet(f.g,ids[0]);rejected.avatar.x+=2000;f.g.coopInput(ids[0],rejected);
   assert.equal(m.avatar.x,x,'valid-world movement is actually rejected');assert.equal(m.last,f.h.window.performance.now(),'generic presence timestamp still refreshes');
   tick(f.h);assertFrozen(f);assert.equal(f.s.elapsed,elapsed);assert.equal(f.s.energy,energy);
   assert.equal(f.g.coopJoin(ids[0],{classId:m.classId}),true);tick(f.h);assertFrozen(f);assert.equal(f.s.elapsed,elapsed);

@@ -112,7 +112,7 @@ function beginCoop(network){
 function stopCoop(){cancelAscentPresentation();coop=null;runActive=false;rogueRun.ended=true;rogueRun.choice=null;clearRunInput();if(perkMenu)perkMenu.style.display='none';}
 function coopMember(id,slot,kit,avatar){
   var classId=window.MaxClasses.clean(kit.classId||kit.class_id),skin=window.MaxClasses.skin(kit.skinId||kit.skin_id||kit.skin,classId);
-  return {id:id,slot:slot,classId:classId,skin:skin,skills:window.MaxSkillLoadouts.clean(classId,kit.skills),perks:window.MaxClasses.perks(classId),traits:emptyTraits(),choices:[],redrawn:false,owed:0,round:0,evergreenWorld:0,ack:0,last:performance.now(),cool:0,dodgeUntil:0,dodgeTag:0,secondaryTag:0,utilityTag:0,skillUntil:0,braceUntil:0,braceX:0,tunUntil:0,tunX:0,airTop:null,landAt:0,
+  return {id:id,slot:slot,classId:classId,skin:skin,skills:window.MaxSkillLoadouts.clean(classId,kit.skills),perks:window.MaxClasses.perks(classId),traits:emptyTraits(),choices:[],redrawn:false,owed:0,round:0,evergreenWorld:0,ack:0,last:performance.now(),seen:performance.now(),cool:0,dodgeUntil:0,dodgeTag:0,secondaryTag:0,utilityTag:0,skillUntil:0,braceUntil:0,braceX:0,tunUntil:0,tunX:0,airTop:null,landAt:0,
     avatar:Object.assign(coopAvatar(),{classId:classId,skin:skin},avatar),left:false};
 }
 function coopJoin(id,kit){
@@ -324,12 +324,13 @@ function coopInput(id,packet){
   var mycelMotion=m.classId==='herbalist'?coopMycelValidate(m,a,now):null;
   if(m.classId==='herbalist'){coopMycelReceiveInput(m,packet.avatar);if(mycelMotion){a=m.avatar;accepted=mycelMotion.accepted;m.trust=false;coopMycelCorrect(m,m.avatar,'canonical-replay');m.last=now;}}
   if(a&&a.world===worldLevel()&&!mycelMotion){
-    var elapsed=Math.min(.5,Math.max(.066,(now-m.last)/1000));
+    // The time they had to get there: a gap in the connection counts in full, and a refusal does not start it anew.
+    var elapsed=Math.max(.066,(now-m.seen)/1000);
     var runnerValid=m.classId!=='runner'||coopRunnerValidate(m,a,now),cairnValid=m.classId!=='bulwark'||coopCairnValidate(m,a);
     if(runnerValid&&cairnValid&&(m.trust||Math.abs(a.x-m.avatar.x)<180*elapsed+18&&Math.abs(a.y-m.avatar.y)<500*elapsed+24)){
       if(nightRelayMode())relayConstrain(a);a.wet=playerWetAt(a.x,a.y);if(m.classId==='runner')a.wet=rattusWetBody(a,m);a.grounded=a.grounded&&coopSupportY(a.x,a.y)!==null&&!a.wet;
       if(m.classId==='runner'&&m.trust)m.runnerObserved=null;
-      m.avatar=a;m.reviveHeld=!!a.reviveHeld;m.trust=false;accepted=true;
+      m.avatar=a;m.seen=now;m.reviveHeld=!!a.reviveHeld;m.trust=false;accepted=true;
       if(m.classId==='runner'){if(a.wet){var carried=coopRunnerKind(m)!=='walk';rattusCancelMotion(m,'water');if(carried)coopRunnerCorrect(m,m.avatar,'accepted-cast');}else coopRunnerObserve(m,before,a,now);}
       if(!a.grounded||a.st==='climb'){m.airTop=m.airTop==null?a.y:Math.min(m.airTop,a.y);m.landAt=0;}
       else{if(!m.landAt)m.landAt=now;if(now-m.landAt>800)m.airTop=null;}
