@@ -1478,7 +1478,7 @@ function drawFireflies(t){
   var f=rogueRun.firefly,gold='#f5d25a',cream='#fbf4cf';
   if(f){
     // The light after this one waits dimly, so the next hop can be planned.
-    var nx=Math.round(f.nx-camX),ny=Math.round(f.ny-camY),open=openLights(f),top=guideTop(runHudBoons().length),x,y;
+    var nx=Math.round(f.nx-camX),ny=Math.round(f.ny-camY),open=openLights(f),top=guideTop(hudBoonRows().length),x,y;
     if(!open.length&&f.step<f.count-1){disc(nx,ny,4,'rgba(245,210,90,.14)');rect(nx-1,ny-1,2,2,'#a08a48');}
     (open.length?open:[f]).forEach(function(q,i){
       x=Math.round(q.x-camX);y=Math.round(q.y-camY+Math.sin(t*5+i)*1.5);var wing=Math.sin(t*18+i)>0?1:0;

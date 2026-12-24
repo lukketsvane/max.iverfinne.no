@@ -4555,8 +4555,18 @@ function runHudBoons(){
   });
   return out;
 }
-function runHudIconPosition(index){
-  return {x:4+(index%8)*11,y:safeTopArt()+3+Math.floor(index/8)*11};
+var latestBoons={counts:{},ids:[]};
+// One row holds the latest boons, so that the way up stays in sight. While a new one is chosen, all of them show.
+function hudBoonRows(){
+  var counts={},all=runHudBoons(),fits=Math.min(8,Math.floor((IW-10-levelTallyLayout(worldLevel()).width)/11)),rows=[];
+  all.forEach(function(b){
+    if(latestBoons.counts[b.id]!==b.count)latestBoons.ids=[b.id].concat(latestBoons.ids.filter(function(id){return id!==b.id;}));
+    counts[b.id]=b.count;
+  });
+  latestBoons.counts=counts;
+  var shown=rogueRun.choice?all:latestBoons.ids.filter(function(id){return counts[id];}).slice(0,fits).map(function(id){return {id:id,count:counts[id]};});
+  while(shown.length)rows.push(shown.splice(0,fits));
+  return rows;
 }
 function tallyGroupWidth(count){return count>=5?9:count>0?(count-1)*2+1:0;}
 function levelTallyLayout(level){
@@ -4591,9 +4601,9 @@ function drawRunHud(){
   if(campaignDamageMode())drawGardenerVitals();
   var crown=crownPresentationBoss();if(crown){drawCrownHud(crown);if(chanceSeconds()!=null)drawLevelGuide(0);return;}
   drawLevelTallies(worldLevel());
-  var boons=runHudBoons();
-  for(var i=0;i<boons.length;i++){var pos=runHudIconPosition(i);drawTinyBoon(boons[i].id,pos.x,pos.y,boons[i].count);}
-  drawLevelGuide(boons.length);
+  var rows=hudBoonRows();
+  rows.forEach(function(row,r){row.forEach(function(b,i){drawTinyBoon(b.id,4+i*11,safeTopArt()+3+r*11,b.count);});});
+  drawLevelGuide(rows.length);
   drawRoster();
 }
 function difficultyProfile(){

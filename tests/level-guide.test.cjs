@@ -315,3 +315,17 @@ test('the garden event stays to be read after a boon was chosen on arrival', () 
   for (let i = 0; i < 100; i++) g.updateWarp(.1);
   assert.equal(g.worldBanner, 4); g.rogueRun.choice = null; g.updateWarp(1); assert.equal(g.worldBanner, 3);
 });
+
+test('late in a run one row shows the latest boons, clear of the garden tally, and the label keeps its height', () => {
+  const { game: g } = loadGame({ __randomSeed: 3 }); g.resetRogueRun('ROW', { classId: 'mech' }); Object.assign(g, { IW: 130, IH: 173 }); Object.assign(g.rogueRun, { seed: 1, world: 18, choice: null }); g.activeStageLayout = null; g.stageLayout();
+  const perks = g.rogueRun.perks, ids = rows => [...rows].map(row => [...row].map(b => b.id)), top = () => { g.beginGuideLabels(); g.drawRunHud(); const { y } = g.guideLabelQueue[0].box; g.flushGuideLabels(); return y; };
+  const clear = rows => rows.forEach(row => assert.ok(4 + row.length * 11 <= 130 - 4 - g.levelTallyLayout(18).width - 2, 'nothing under the tally'));
+  assert.equal(g.hudBoonRows().length, 0); const label = top();
+  const owned = ['growth', 'water', 'yield', 'regen', 'bloom', 'tender', 'spread', 'bark', 'mulch', 'stride', 'spring', 'shield'];
+  for (const id of owned) { perks[id] = 1; const rows = g.hudBoonRows(); assert.equal(rows.length, 1); assert.equal(rows[0][0].id, id, 'the newest stands first'); clear(rows); assert.equal(top(), label); }
+  assert.deepEqual(ids(g.hudBoonRows()), [owned.slice(-7).reverse()]);
+  perks.water = 2; assert.deepEqual(ids(g.hudBoonRows())[0].slice(0, 2), ['water', 'shield']); assert.equal(g.hudBoonRows()[0][0].count, 2);
+  g.rogueRun.choice = ['magnet']; const all = g.hudBoonRows(); clear(all); assert.deepEqual(ids(all).flat().sort(), [...owned].sort()); assert.equal(all.length, 2); g.rogueRun.choice = null;
+  g.rogueRun.perks = { ...perks }; for (const id of owned) g.rogueRun.perks[id] = 0; assert.equal(g.hudBoonRows().length, 0);
+  for (const id of [...owned].reverse()) { g.rogueRun.perks[id] = id === 'water' ? 2 : 1; assert.equal(ids(g.hudBoonRows())[0][0], id, 'also in the next run'); }
+});

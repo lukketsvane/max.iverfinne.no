@@ -329,12 +329,12 @@ function drawRouteGuides(){
   });
 }
 // The first row of the label, below the boons.
-function guideTop(boonCount){return safeTopArt()+15+Math.max(0,Math.ceil(boonCount/8)-1)*11;}
-function drawLevelGuide(boonCount){
+function guideTop(boonRows){return safeTopArt()+15+Math.max(0,boonRows-1)*11;}
+function drawLevelGuide(boonRows){
   guideLabel=null;
   var q=levelGuideObjective();if(!q||warp)return;
   growGuideMap();
-  var top=guideTop(boonCount);
+  var top=guideTop(boonRows);
   drawGuideTarget(q,top);
   if(!q.urgent&&(rogueRun.choice&&q.id!=='firefly'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
   if(q.id==='choice'){
