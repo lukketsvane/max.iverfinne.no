@@ -660,14 +660,17 @@ compiled Figma capture, so repair a floor in the movement rules, never in the da
 Floors (`stage-layout.js`):
 
 - `support()` carries the feet across ledges that meet: up to 6 px of rise
-  anywhere, up to 14 px both ways in painted rooms (`layout.ground.steps`). Place
-  ledges are left out because they hang over doorways. Ledges more than 6 px
-  apart never join. `solid()` steps feet over low blocks; while a gardener rises,
+  anywhere, and in painted rooms (`layout.ground.steps`) up to 14 px both ways
+  where two ledges meet or a tread is at most 24 px wide. A wider rule closes the
+  way down in garden 8. Place ledges are left out because they hang over
+  doorways. Ledges more than 6 px apart never join. `solid()` steps feet over low blocks; while a gardener rises,
   a block never catches the feet, and a gardener in the air belongs to no ledge.
 - Two ledges overlap on a stair, so recognise a floor by its ledge id, never by
   height alone. `tests/floor-steps.test.cjs` covers stairs, blocks, jumps and hits.
-- Rattus' charge and Mycel's drift are path-limited aerial moves and still pass
-  under a painted stair.
+- Rattus' charge climbs a painted stair and pays for the rise out of its path;
+  going down it leaps off the top. Mycel's drift still passes under one.
+- A Tend sows one step ahead, or at the feet or just behind where rock, water or a
+  drop is in the way.
 
 Waves, gifts and lights:
 
@@ -689,6 +692,10 @@ holds at each notch until a hit lands in a cyan opening; the bar dims meanwhile.
 Strikes go for a gardener on the court's ground, so they can be led off the
 plant. While it is awake one hit takes at most a third of a plant's or gardener's
 health (`guardianFightHit`). Roaming guardians, the Crown and High Tide are exempt.
+
+Distant pests hover where a floor lies at most 28 px below them (`standoff`), within
+reach of Max's bombs. A moth mends a pest once over at most (`mended`), so every wave
+ends. A hit on a shield beetle's front glances off instead of flashing.
 
 Guide: `growGuideMap()` maps the floors a gardener can really reach, ladder
 landings included, a little per frame; `guideWay()` picks the route and
