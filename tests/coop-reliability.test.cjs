@@ -166,6 +166,20 @@ test('a genuine ended snapshot and host end packet still close guests and cannot
   await host.leave();await flush();await guest.leaving;assert.equal(guest.closed,true);assert.equal(guest.playing,false);assert.ok(net.sent.some(s=>s.id==='host'&&s.payload.end&&s.payload.ended));
   const requests=net.calls.length;await guest.resume();await guest.poll(true);assert.equal(net.calls.length,requests);assert.equal(guest.channels.size,0);
 });
+test('a run that friends saved is not over for a guest who saw it end',async()=>{
+  const net=server(),{session:host}=await join(net,'host'),{session:guest}=await join(net,'guest');
+  try{host.tick({},()=>state(true),Date.now());assert.equal(guest.runEnded,true);host.tick({},()=>state(),Date.now()+200);assert.equal(guest.runEnded,false);}
+  finally{await host.leave();await guest.leave();}
+});
+test('a session knows when friends may already play on under another host',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:100000});const net=server(),{session:s}=await join(net,'host');
+  try{
+    await s.poll(true);t.mock.timers.tick(4000);assert.equal(s.adrift,false);
+    net.fail('host','get',{message:'Failed to fetch'},0);await s.poll(true);t.mock.timers.tick(1500);assert.equal(s.adrift,true);
+    await s.poll(true);assert.equal(s.adrift,false,'the server answers again');
+    net.room={...net.room,members:net.room.members.slice(0,1)};await s.poll(true);t.mock.timers.tick(60000);assert.equal(s.adrift,false,'nobody else is there');
+  }finally{await s.leave();}
+});
 test('an explicitly ended host closes a guest even if its final state transfer was lost',async()=>{
   const net=server(),{session:s,events}=await join(net,'guest');s.receive('state',{v:1,proto:4,sid:'finished-host-session',seq:1,end:true,ended:true});await s.leaving;
   assert.equal(s.closed,true);assert.equal(events.errors.length,1);assert.equal(s.channels.size,0);

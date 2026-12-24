@@ -34,6 +34,8 @@ export class CoopSession {
     this.acknowledged = false; this.preparing = null; this.preparedId = null; this.launchId = null;
   }
   get host() { return this.room?.host === this.user.id; }
+  // Nothing heard from the server for a while: friends may already play on under another host.
+  get adrift() { return this.room?.members.length > 1 && Date.now() - this.lastPoll > 5000; }
   get canReady() { return !this.closed && !this.playing && this.acknowledged; }
   get canStart() {
     return this.host && !this.closed && !this.playing && this.room.state === 'lobby' &&
@@ -300,7 +302,7 @@ export class CoopSession {
       if (!this.playing && !matched) { this.fail('Your selection was not confirmed. Rejoin the garden before starting.'); return; }
       this.lastHost = Date.now(); this.begin();
       this.connectionExpired = false;
-      if (packet.state.ended === true) this.runEnded = true;
+      this.runEnded = packet.state.ended === true;
       const ack = packet.state.acks?.[this.user.id];
       if (Number.isSafeInteger(ack)) this.pending = this.pending.filter(a => a.id > ack);
       this.hooks.state?.(packet.state);

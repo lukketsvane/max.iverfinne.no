@@ -128,7 +128,7 @@ function updateRat(k,dt){
   if(k.flee>0){
     cancelRatAttack(k);k.flee=Math.max(0,k.flee-dt);ratState(k,k.flee>1?'run':'hurt');
     var away=k.x<(Number.isFinite(k.fleeFromX)?k.fleeFromX:P.x)?-1:1;if(k.flee>1)k.face=away;
-    ratMove(k,away*35,dt);k.bite=Math.max(k.bite,.45);return;
+    ratMove(k,away*(k.leaving?70:35),dt);k.bite=Math.max(k.bite,.45);return;
   }
   if(k.ratState==='hurt'){ratState(k,'recover');k.bite=Math.max(k.bite,.3);}
   if(k.ratState==='windup'){

@@ -233,6 +233,16 @@ test('every finished garden persists complete species, seed, growth and stalk da
   } finally { s.close(); reloaded?.close(); }
 });
 
+test('a run that went on after it was closed here replaces its record and keeps its number', () => {
+  const s = session(), records = s.w.MaxRunRecords;
+  try {
+    const run = { classId: 'mech', plants: plants(2), world: 4, wave: 1, seconds: 129 }, first = records.save(run).record; records.save({ classId: 'mech', seconds: 5 });
+    records.save({ ...run, id: first.id, plants: plants(5), world: 20, wave: 3, won: true, seconds: 940 }); records.save({ ...run, id: first.id });
+    const all = snapshot(records.getAll()), last = all.find(r => r.id === first.id); assert.equal(all.length, 2);
+    assert.deepEqual([last.number, last.world, last.won, last.seconds, last.plants.length], [first.number, 20, true, 940, 5]);
+  } finally { s.close(); }
+});
+
 test('all game modes save the captured outfit without changing their actual plants or statistics', () => {
   for (const mode of ['garden', 'last-seed', 'high-tide', 'night-relay']) {
     const s = session(), w = s.w;

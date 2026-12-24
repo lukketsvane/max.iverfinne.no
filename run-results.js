@@ -59,11 +59,12 @@
   }
   function save(options) {
     options = options || {};
-    var records = read(), record = records.find(function (entry) { return entry.id === options.id; });
-    if (!record) {
+    var records = read(), at = records.findIndex(function (entry) { return entry.id === options.id; }), record = records[at];
+    // Lost here while cut off from the others, the same run may go on.
+    if (!record || options.seconds > record.seconds) {
       record = {
         id: options.id || uuid(),
-        number: records.reduce(function (n, entry) { return Math.max(n, entry.number || 0); }, 0) + 1,
+        number: record ? record.number : records.reduce(function (n, entry) { return Math.max(n, entry.number || 0); }, 0) + 1,
         finishedAt: new Date().toISOString(), won: !!options.won, mode: ['last-seed', 'high-tide', 'night-relay'].indexOf(options.mode) >= 0 ? options.mode : 'garden', ascent: Math.max(0, Math.min(Math.max(480,+options.goal||480), +options.ascent || 0)), goal: options.mode === 'high-tide' ? Math.max(480,+options.goal||480) : 0, plantSeconds: Math.max(0, +options.plantSeconds || 0),
         world: Math.max(1, Math.floor(+options.world || 1)), wave: Math.max(0, Math.floor(+options.wave || 0)),
         seconds: Math.max(0, +options.seconds || 0), classId: options.classId || null, skinId: options.skinId || null,
@@ -73,7 +74,8 @@
       };
       var captured = runInfo(options.runInfo, record.classId, record.mode);
       if (captured) record.runInfo = captured;
-      records.push(record); pending[record.id] = record;
+      if (at < 0) records.push(record); else records[at] = record;
+      pending[record.id] = record;
     }
     var persisted = false;
     if (!lastError) {

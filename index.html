@@ -3501,7 +3501,7 @@ function resetRogueRun(reason,selection){
   classShots=[];classFighters=[];
   selection=selection||{};var classId=window.MaxClasses.clean(selection.classId||rogueRun.classId),skin=window.MaxClasses.skin(selection.skinId||selection.skin||(selection.classId&&classId==='runner'?null:P.skin),classId),difficulty=['easy','medium','hard','insane'].indexOf(selection.difficulty)>=0?selection.difficulty:(rogueRun.difficulty||'medium');
   runActive=true;menuPaused=false;
-  if(!rogueRun.finalized&&(gardenWave>0||rogueRun.fell))finalizeRogueRun(false);
+  if(!rogueRun.finalized&&(worldLevel()>1||gardenWave>0||rogueRun.fell))finalizeRogueRun(false);
   gardenPlots.length=0;floatKrek.length=0;seedPickups.length=0;seedCollected={};
   gardenSeeds=0;seedDust=0;gardenScore=0;gardenCombo=0;gardenComboT=0;gardenPower=0;gardenFeverT=0;seedStreak=0;seedStreakT=0;
   seedSpawnClock=0;
@@ -3531,7 +3531,8 @@ function resetRogueRun(reason,selection){
   saveGarden();
 }
 function endRogueRun(){
-  if(rogueRun.ended)return;
+  // A host cut off from the server waits: friends who took over may have saved the garden.
+  if(rogueRun.ended||coop&&coop.host&&coop.network.adrift)return;
   if(coop)Object.values(coop.members).forEach(function(m){m.choices=[];m.owed=0;});
   rogueRun.ended=true;rogueRun.won=false;rogueRun.choice=null;runWon=false;runFinishT=0;clearRunInput();finalizeRogueRun(false);saveGarden();showRunResult();
 }
@@ -3547,12 +3548,13 @@ function winRogueRun(){
   for(i=0;i<36;i++)parts.push({x:P.x+(Math.random()-.5)*45,y:P.y-12-Math.random()*45,vx:(Math.random()-.5)*18,vy:-8-Math.random()*18,l:1.2+Math.random()*1.8,m:1.2,c:i&1?'238,222,132':'171,206,135'});
   socialTone('gift');saveGarden();showRunResult();
 }
-function updateRunCompetition(dt){
+function updateRunCompetition(dt,step){
   if(isolatedRelicMode())return;
   if(lastSeedMode()&&!rogueRun.survival.started)return;
   if(runIsPaused()||!runActive)return;
   runElapsed+=dt;
-  rogueRun.worldElapsed=(+rogueRun.worldElapsed||0)+dt;
+  // The countdown for a new plant runs no faster than the gardener does on a slow phone.
+  rogueRun.worldElapsed=(+rogueRun.worldElapsed||0)+(step&&chanceSeconds()!=null?step:dt);
 }
 function showRunResult(){
   // A lost run closes with a chime of its own, once.
@@ -4749,6 +4751,8 @@ function burstKrek(k,context,ownerBuild){
   var pal=['#202221','#4c5340','#757b59','#b4b58a','#d8d4a2'];for(var i=0;i<14;i++){var a=Math.random()*Math.PI*2,sp=18+Math.random()*38;feathers.push({x:k.x,y:k.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-10,c:pal[i%pal.length],life:2+Math.random()*2,ph:Math.random()*6.28,big:false});}booms.push({x:k.x,y:k.y,t:0,poof:true,big:false});
   saveGarden();
 }
+// Far enough from everybody to vanish unseen; a friend's screen may be wider than this one.
+function pestGone(k,wide){return runPlayers().every(function(a){return Math.abs(k.x-a.p.x)>(wide&&coop?396:Math.min(IW,330)*1.2);});}
 function updateKrek(dt){
   if(nightRelayMode())return;
   if(highTideMode()){updateHighTideEnemies(dt);return;}
@@ -4769,8 +4773,9 @@ function updateKrek(dt){
     var k=floatKrek[i],pressure=raidPressure();k.flash=Math.max(0,k.flash-dt*5);k.guard=Math.max(0,(k.guard||0)-dt);k.think-=dt;k.bite=Math.max(0,k.bite-dt);k.lampCooldown=Math.max(0,(k.lampCooldown||0)-dt);k.hitStaggerCooldown=Math.max(0,(k.hitStaggerCooldown||0)-dt);k.startle=Math.max(0,(k.startle||0)-dt);
     if(k.glue>0)k.glue-=dt;
     if(k.burn>0){var burnContext=mycelBurnContext(k),burnStep=Math.min(dt,k.burn);k.burn-=burnStep;var burnDamage=burnStep*k.burnRate*runPlayerPower()/runDurabilityScale(k);k.hp=enemyHpAfter(k,burnDamage);if(k.hp<=0){floatKrek.splice(i,1);burstKrek(k,burnContext);continue;}if(k.burn<=0)mycelSetBurnCause(k,null);}
-    if(k.flee>0&&!k.boss&&!k.raid&&!k.eventId&&runPlayers().every(function(a){return Math.abs(k.x-a.p.x)>Math.min(IW,330)*1.2;})){floatKrek.splice(i,1);continue;}
-    if(k.flee>0&&!k.boss&&!isRat(k)){if(k.divePhase)cancelPestDive(k);k.windup=0;k.attackTarget=null;k.flee-=dt;var dir=k.x<(Number.isFinite(k.fleeFromX)?k.fleeFromX:P.x)?-1:1;if(k.flee>1)k.face=dir;k.vx+=(dir*38-k.vx)*dt*2;k.vy+=(-18-k.vy)*dt*1.5;var wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wet;k.y+=k.vy*dt*wet;continue;}
+    if(k.flee>0&&!k.boss&&!k.raid&&!k.eventId&&pestGone(k,k.leaving)){floatKrek.splice(i,1);continue;}
+    if(k.leaving&&!(k.flee>0)){booms.push({x:k.x,y:k.y,t:0,poof:true,big:false});floatKrek.splice(i,1);continue;}
+    if(k.flee>0&&!k.boss&&!isRat(k)){if(k.divePhase)cancelPestDive(k);k.windup=0;k.attackTarget=null;k.flee-=dt;var dir=k.x<(Number.isFinite(k.fleeFromX)?k.fleeFromX:P.x)?-1:1;if(k.flee>1)k.face=dir;k.vx+=(dir*(k.leaving?76:38)-k.vx)*dt*2;k.vy+=(-18-k.vy)*dt*1.5;var wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wet;k.y+=k.vy*dt*wet;continue;}
     var lamp=!k.boss&&k.lampCooldown<=0&&runPlayers().find(function(a){return a.p.lampLit>.45&&Math.hypot(k.x-a.p.x,k.y-(a.p.y-12))<42;});
     if(lamp){k.lampCooldown=7;staggerKrek(k,.85);k.fleeFromX=lamp.p.x;continue;}
     if(lastSeedEnemy(k,dt))continue;
@@ -4779,7 +4784,7 @@ function updateKrek(dt){
     var shoo=k.kind<3&&!k.elite&&!k.queen&&!k.boss&&!k.scout&&!k.startle&&runPlayers().find(function(a){return Math.abs(a.p.vx)>30&&Math.abs(a.p.x-k.x)<18&&Math.abs(a.p.y-12-k.y)<22&&(k.x-a.p.x)*a.p.vx>0;});
     if(shoo){staggerKrek(k,.5);k.fleeFromX=shoo.p.x;k.startle=4;continue;}
     if(!k.target||gardenPlots.indexOf(k.target)<0||k.target.dead){k.windup=0;k.attackTarget=null;k.target=pickKrekTarget(k);}
-    if(!k.target){if(k.eventId){moveEnemyTo(k,k.eventX,(Number.isFinite(k.eventY)?k.eventY:surfaceY(k.eventX))-18,dt,14);continue;}if(k.scout){var player=runPlayers().reduce(function(a,b){return Math.abs(a.p.x-k.x)<Math.abs(b.p.x-k.x)?a:b;});moveEnemyTo(k,player.p.x+(k.x<player.p.x?-54:54),player.p.y-34,dt,18);continue;}k.vx+=(k.face*7-k.vx)*dt;var wander=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wander;k.y+=Math.sin(tSec*1.8+k.ph)*4*dt*wander;if(!k.raid&&Math.abs(k.x-P.x)>IW*1.2)floatKrek.splice(i,1);continue;}
+    if(!k.target){if(k.eventId){moveEnemyTo(k,k.eventX,(Number.isFinite(k.eventY)?k.eventY:surfaceY(k.eventX))-18,dt,14);continue;}if(k.scout){var player=runPlayers().reduce(function(a,b){return Math.abs(a.p.x-k.x)<Math.abs(b.p.x-k.x)?a:b;});moveEnemyTo(k,player.p.x+(k.x<player.p.x?-54:54),player.p.y-34,dt,18);continue;}k.vx+=(k.face*7-k.vx)*dt;var wander=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wander;k.y+=Math.sin(tSec*1.8+k.ph)*4*dt*wander;if(!k.raid&&pestGone(k,true))floatKrek.splice(i,1);continue;}
     var p=k.target,tx=p.x,ty=surfaceY(p.x)-10-Math.min(8,p.growth*8),dx=tx-k.x,dy=ty-k.y,d=Math.hypot(dx,dy);
     k.face=dx>=0?1:-1;
     if(k.windup>0&&(d>11||k.attackTarget!==p)){k.windup=0;k.attackTarget=null;k.bite=.25;}
@@ -6670,7 +6675,7 @@ function frame(now) {
   if(!runIsPaused())updateCompanion(dt);
   if(!runIsPaused())updateGarden(dt);
   if(!runIsPaused())updateGardenFun(dt);
-  if(!runIsPaused())updateRunCompetition(clockDt);
+  if(!runIsPaused())updateRunCompetition(clockDt,dt);
   if(!runIsPaused())updateRunDirector(dt);
   if(!runIsPaused())updateKrek(dt);
   if(!isolatedRelicMode()&&!masterMapMode()){

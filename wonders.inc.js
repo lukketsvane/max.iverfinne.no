@@ -188,10 +188,11 @@ function updateMeeting(dt){
   var e=wonders.en,x=wonders.enx;if(!e||wonders.end||wonders.t<(e==='flock'?wonders.ena:0))return;
   if(e==='keeper'){
     if(!wonders.ens){
-      wonderHold.en=wonderStill(x,wonders.eny,14)?(wonderHold.en||0)+dt:0;
+      // Nobody calls pests while the garden waits for a new plant.
+      wonderHold.en=wonderStill(x,wonders.eny,14)&&lastChance()<=0?(wonderHold.en||0)+dt:0;
       if(wonderHold.en>=1.5&&!liveBoss()){wonders.ens=1;wonders.keeperRemaining=2;wonders.ent=wonders.t;}
     }
-    if(wonders.ens!==1)return;
+    if(wonders.ens!==1||lastChance()>0)return;
     if(wonders.t-wonders.ent>45){
       wonders.ens=3;wonders.end=Math.max(.01,wonders.t);wonders.keeperTell=0;wonders.keeperRemaining=0;
       floatKrek.forEach(function(k){if(k.keeperWorld===worldLevel()){if(k.rootHazard)runHazards=runHazards.filter(function(h){return h.id!==k.rootHazard||h.tell<=0;});staggerKrek(k,5);}});return;
@@ -232,7 +233,7 @@ function updateMeeting(dt){
     }
   }else if(e==='beetle'){
     var fast=(WALK_V+RUN_V)/2,loud=runPlayers().some(function(a){return Math.abs(a.p.x-x)<50&&Math.abs(a.p.vx||0)>fast;});
-    if(loud)wakeBeetle();
+    if(loud){if(lastChance()<=0)wakeBeetle();}
     else{var cx=x+(wonders.enf>x?18:-18);wonderHold.en=wonderOn(cx,surfaceY(cx),6)?(wonderHold.en||0)+dt:0;if(wonderHold.en>=1)meetDone(4,0);}
   }else if(e==='statue'){
     if(wonders.enq==='plant'&&gardenPlots.some(function(p){return !p.dead&&Math.abs(p.x-x)<20&&p.age<wonders.t;}))meetDone(2,1);

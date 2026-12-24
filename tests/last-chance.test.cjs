@@ -72,6 +72,7 @@ test('a guardian stays where it is, and the word on screen counts the seconds do
 test('whoever still beats the guardian gets the full countdown to sow the plant that leads out', () => {
   const { game: g } = garden(); g.gardenPlots[0].x = g.bossEvent.courtX; g.gardenWave = 3; g.startGardenGuardian(); const boss = g.liveBoss(); fall(g); pass(g, g.CHANCE - 1);
   Object.assign(boss, { hp: .01, phase: 3, exposed: 1 }); g.damagePest(boss, 5, boss.x, {}); assert.equal(g.rogueRun.clearedWorld, 1);
+  assert.equal(g.levelGuideObjective().text, 'PLANT AGAIN 20', 'nothing fell just now');
   pass(g, g.CHANCE - .5); assert.equal(g.rogueRun.ended, false); assert.equal(g.levelGuideObjective().text, 'PLANT AGAIN 1');
   g.gardenPlots.push(plot({ id: 2, x: g.P.x })); pass(g, 1); assert.equal(g.rogueRun.ended, false); assert.ok(g.gardenPlots.at(-1).stalk); assert.equal(g.levelGuideObjective().id, 'exit');
 });
@@ -88,6 +89,13 @@ test('a run lost in the countdown is remembered with the wave that took the last
 function pair(options) { return ids.map((id, i) => { const h = garden(options, { room: { ...room, members: room.members.map(m => ({ ...m, ...options })) }, user: { id }, host: i === 0, action() { return true; }, tick() {} }); return Object.assign(h.game, { window: h.window }); }); }
 const share = (g, q) => q.coopState(JSON.parse(JSON.stringify(g.coopCapture())));
 function promote(q) { q.coopRoster({ ...room, host: ids[1], members: [room.members[1]] }); q.P.st = 'free'; }
+
+test('a run left in a later garden before its first wave is remembered, one left at the very start is not', () => {
+  const h = garden(), g = h.game, saved = []; h.window.MaxRunRecords = { uuid: () => 'run', save: run => { saved.push([run.world, run.wave]); return { record: { id: 'run' }, persisted: true }; } };
+  g.resetRogueRun('left', { difficulty: 'medium' }); saved.length = 0;
+  g.resetRogueRun('left', { difficulty: 'medium' }); assert.deepEqual(saved, []);
+  g.enterLevel(4, 'left'); g.resetRogueRun('left', { difficulty: 'medium' }); assert.deepEqual(saved, [[4, 0]]);
+});
 
 test('friends see the same countdown, and whoever becomes host counts on instead of starting over', () => {
   for (const at of [4, 12]) { // The withered plant itself is gone after eight seconds.
@@ -130,6 +138,76 @@ test('the countdown stays on screen over open boon cards and in the fight with t
   const crown = garden().game; crown.enterLevel(20, 'local', true); crown.P.st = 'free'; crown.P.y = crown.surfaceY(crown.P.x); crown.gardenSeeds = 0; crown.floatKrek = [];
   crown.gardenPlots = [plot({ id: 1, x: crown.bossEvent.courtX, growth: 1, moisture: .8 })]; crown.gardenWave = 3; crown.startGardenGuardian(); assert.equal(crown.liveBoss().bossId, 'hollow-crown');
   assert.deepEqual(words(crown), []); fall(crown); crown.rogueRun.worldElapsed += 3; assert.match(words(crown).join(), /^(PLANT AGAIN|FIND SOIL) 17$/);
+});
+
+test('the arrow keeps to the part of the picture that open boon cards leave free', () => {
+  const h = garden(), g = h.game; fall(g); pass(g, 3); g.camX = Math.round(g.P.x) - g.IW / 2; g.camY = Math.round(g.P.y) - 90; const far = { id: 'soil', text: 'FIND SOIL 17', urgent: true, target: { x: g.P.x, y: g.P.y + 400 } }, plain = g.guideArrow(far, 20);
+  const cards = h.window.document.getElementById('perkMenu'), at = (box, q = far) => { cards.getBoundingClientRect = () => box; g.rogueRun.choice = ['sap', 'blast', 'growth']; return g.guideArrow(q, 20); };
+  const low = at({ left: 200, top: 400, width: 500, height: 130 }); assert.equal(plain.y, g.IH - 28); assert.equal(low.dir, 'down'); assert.ok(low.y + 8 <= 400 / 4, 'above cards at the bottom: ' + JSON.stringify(low));
+  const high = { ...far, target: { x: g.P.x, y: g.P.y - 400 } }, aside = at({ left: 560, top: 8, width: 390, height: 130 }, high), under = at({ left: 200, top: 8, width: 500, height: 130 }, high);
+  assert.equal(aside.dir, 'up'); assert.equal(aside.y, 35, 'beside cards that leave the middle free'); assert.ok(under.y >= 138 / 4 + 17, 'below cards at the top and the label under them: ' + JSON.stringify(under));
+  const right = at({ left: 560, top: 8, width: 390, height: 130 }, { ...far, target: { x: g.P.x + 900, y: g.P.y - 400 } }); assert.equal(right.dir, 'right'); assert.ok(right.y >= 138 / 4 + 4, JSON.stringify(right));
+});
+
+test('altars that do not answer say nothing while the countdown runs', () => {
+  const { game: g } = garden(), e = Object.assign(g.runEncounters[0], { x: g.P.x, y: g.P.y, cost: 1, done: false, locked: false, active: false, floor: null }); g.gardenSeeds = 3;
+  Object.assign(g.bossEvent, { x: g.P.x + 30, y: g.P.y, status: 'ready' }); const words = () => { g.beginGuideLabels(); g.drawRunExploration(0); const text = [...g.guideLabelQueue].map(q => q.text); g.flushGuideLabels(); return text; };
+  assert.ok(words().includes('TRIAL'), words().join()); fall(g); assert.deepEqual(words().filter(w => w !== 'PLANT'), []); assert.ok(e);
+});
+
+test('on a phone too slow for the full pace the countdown waits for the gardener', () => {
+  const { game: g } = garden(); g.runActive = true; g.updateRunCompetition(.5, .05); assert.equal(g.rogueRun.worldElapsed, 60.5); fall(g); g.updateRunCompetition(.5, .05);
+  assert.equal(g.rogueRun.worldElapsed, .05); assert.equal(g.runElapsed, 61, 'the run itself is timed by the clock on the wall');
+});
+
+test('a host cut off from the server does not end the run, because friends may have saved the garden', () => {
+  const [g] = pair(); g.coop.network.adrift = true; fall(g); pass(g, g.CHANCE + 6); assert.equal(g.rogueRun.ended, false);
+  g.coop.network.adrift = false; pass(g, .1); assert.equal(g.rogueRun.ended, true, 'the server answers and nobody took over');
+});
+
+test('whoever saw the run end while cut off joins the friends who saved it at once', () => {
+  for (const behind of [1, 9]) {
+    const [g, q] = pair(), theirs = { ...room, host: ids[1] }; let shown = 0; g.window.MaxRunResults = { show() { shown++; }, hide() { shown = 0; } };
+    fall(g); share(g, q); pass(g, g.CHANCE + 1.5); assert.equal(g.rogueRun.ended, true); assert.equal(g.rogueRun.finalized, true); for (let i = 0; i < 200; i++) g.coopCapture();
+    q.coopRoster(theirs); q.P.st = 'free'; q.gardenPlots = [plot({ id: 2, x: q.P.x, growth: .4 })]; q.runElapsed = g.runElapsed - behind; shown = 1;
+    g.coopRoster(theirs); share(q, g); assert.equal(g.rogueRun.ended, false, behind + ' s behind'); assert.equal(g.gardenPlots.filter(p => !p.dead).length, 1);
+    assert.equal(shown, 0, 'the lost screen closes'); assert.equal(g.rogueRun.finalized, false, 'the real end will be recorded');
+  }
+});
+
+test('whoever becomes host as the countdown runs out still has time for one more Tend', () => {
+  const [g, q] = pair(); fall(g); pass(g, g.CHANCE - .5); share(g, q); promote(q); assert.equal(q.chanceSeconds(), 5);
+  const [h, r] = pair(); share(h, r); promote(r); assert.equal(r.rogueRun.worldElapsed, h.rogueRun.worldElapsed, 'any other clock runs on');
+});
+
+test('what was sent away stays away however far apart two gardeners stand, and nobody sees it blink out', () => {
+  for (const apart of [0, 120, 250, 450]) for (const wide of [146, 300]) {
+    const [g] = pair(), friend = g.coop.members[ids[1]]; g.rogueRun.world = 12; g.IW = wide; wave(g); const x = g.gardenPlots[0].x;
+    g.floatKrek = [0, 1, 3, 5, 10, 8, 8].map((kind, i) => Object.assign(g.makeKrek(1, false, kind), { x: x - 9 + i * 3, y: kind === 8 ? g.surfaceY(x) - 5 : g.P.y - 14 - i * 3, raid: true }));
+    friend.avatar = { ...g.coopAvatar(), x: g.P.x + apart }; fall(g);
+    for (let t = 0; t < 13; t += .1) {
+      const before = [...g.floatKrek]; pass(g, .1); friend.last = 1e9;
+      for (const k of before) if (!g.floatKrek.includes(k)) assert.ok(Math.min(Math.abs(k.x - g.P.x), Math.abs(k.x - friend.avatar.x)) > 330 || [...g.booms].some(b => b.poof && b.x === k.x), `kind ${k.kind}, friend ${apart} px away`);
+    }
+    assert.equal(g.floatKrek.length, 0, `friend ${apart} px away, picture ${wide} px`);
+  }
+});
+
+test('nobody calls new pests while the garden waits for a new plant', () => {
+  const calls = (en, waiting) => {
+    const { game: g } = garden(); g.runActive = true; g.updateWonders(0); if (waiting) fall(g); g.floatKrek = [];
+    Object.assign(g.wonders, { t: 1, en, enx: g.P.x, eny: g.surfaceY(g.P.x), enf: g.P.x + 60, ens: 0, end: 0, keeperRemaining: 0 }); g.P.vx = en === 'beetle' ? g.WALK_V * 2 : 0;
+    for (let i = 0; i < 40; i++) g.updateMeeting(.1); return g.wonders.ens;
+  };
+  for (const en of ['keeper', 'beetle']) { assert.equal(calls(en, true), 0, en); assert.ok(calls(en, false) > 0, en + ' otherwise'); }
+});
+
+test('a friend who presses at an altar just as the last plant falls keeps the seed in the pocket', () => {
+  for (const fallen of [true, false]) {
+    const [g] = pair(), e = Object.assign(g.runEncounters[0], { x: g.P.x, y: g.P.y, cost: 1, done: false, locked: false, active: false, floor: null });
+    if (fallen) fall(g); g.gardenSeeds = 1; g.coopInput(ids[1], { avatar: { ...g.coopAvatar() }, actions: [{ id: 1, type: 'encounter', world: 1 }] });
+    assert.equal(e.active, !fallen); assert.equal(g.gardenSeeds, fallen ? 1 : 0);
+  }
 });
 
 test('nothing takes the last seed out of the pocket while the countdown runs, and a Tend begun in time still counts', () => {

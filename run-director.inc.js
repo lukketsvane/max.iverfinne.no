@@ -660,7 +660,7 @@ function gardenFell(){
   gardenRaidT=openingRaidT();krekSpawnT=CHANCE+1;gardenSeeds=Math.min(99,gardenSeeds+1);
   floatKrek=floatKrek.filter(function(k){
     if(k.overstay)runHazards=runHazards.filter(function(h){return h.guardianOwner!==k.ph;});
-    else if(!k.boss&&!k.eventId&&!k.keeperWorld){k.raid=false;staggerKrek(k,QUIET);}
+    else if(!k.boss&&!k.eventId&&!k.keeperWorld){k.raid=false;k.leaving=1;staggerKrek(k,QUIET);}
     return !k.overstay;
   });
 }

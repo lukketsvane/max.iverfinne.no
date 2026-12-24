@@ -132,6 +132,8 @@ function coopPlace(m){
 function coopRoster(room){
   if(!coop)return;
   var wasHost=coop.host;coop.host=room.host===coop.me;coop.network.room=room;
+  // The next host counts snapshots of their own.
+  if(wasHost&&!coop.host)coop.snapshotRevision=Math.min(1,coop.snapshotRevision||0);
   if(wasHost&&!coop.host)coopMembers().forEach(function(m){if(['runner','bulwark','herbalist'].indexOf(m.classId)>=0)m[m.classId==='runner'?'runnerAckTags':m.classId==='bulwark'?'cairnAckTags':'mycelAckTags']={attackTag:m.attackTag||0,secondaryTag:m.secondaryTag||0,utilityTag:m.utilityTag||0,skillTag:m.skillTag||0};});
   if(!coop.host)return;
   Object.keys(coop.members).forEach(function(id){if(!room.members.some(function(p){return p.id===id;}))coopDepart(id);});
@@ -141,6 +143,8 @@ function coopRoster(room){
 function coopPromote(){
   var now=performance.now(),top=function(list,key){return list.reduce(function(n,o){return Math.max(n,+o[key]||0);},0);};
   P.rewardJump=false;
+  // Time for one more Tend: those pressed while the last host was silent never got through.
+  if(chanceSeconds()!=null)rogueRun.worldElapsed=Math.min(rogueRun.worldElapsed,CHANCE-5);
   runLoot.forEach(function(q){if(q.claiming&&q.choiceGroup)q.choiceArmed=false;delete q.claiming;});
   sligoMeatId=Math.max(sligoMeatId,top(sligoMeat,'id'))+1000;
   classShotId=Math.max(classShotId,top(classShots,'id'))+1000;classPestId=Math.max(classPestId,top(floatKrek,'combatId'))+1000;
@@ -471,7 +475,7 @@ function coopInput(id,packet){
       }
       // Every class is already bending down by the time its Tend gets here.
       else if(action.type==='grow'){if(P.grounded)P.st='free';crouchGardenAction();}
-      else if(action.type==='encounter')interactEncounter();
+      else if(action.type==='encounter'){if(chanceSeconds()==null)interactEncounter();}
       else if(action.type==='refill')refillCompanion();
       else if(action.type==='throw'&&Number.isFinite(action.x)&&Number.isFinite(action.y)&&Math.hypot(action.x-P.x,action.y-P.y)<300){
         if(Number.isSafeInteger(action.attackTag))m.attackTag=action.attackTag;
@@ -845,6 +849,8 @@ function coopState(s){
   var mine=coop.members[coop.me];rogueRun.classId=P.classId=mine.classId;rogueRun.skinId=P.skin=mine.skin;rogueRun.perks=mine.perks;rogueRun.traits=mine.traits;
   rogueRun.ended=!!s.ended;runWon=!!s.won;coopShowChoices();
   if(rogueRun.ended&&!wasEnded){finalizeRogueRun(runWon);clearRunInput();showRunResult();}
+  // Lost here while cut off from the others, saved by them.
+  else if(wasEnded&&!rogueRun.ended&&!other){rogueRun.finalized=false;if(window.MaxRunResults)window.MaxRunResults.hide();}
 }
 function coopFrame(){
   if(!coop)return;
