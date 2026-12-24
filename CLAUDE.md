@@ -805,6 +805,13 @@ None of it changes what the game computes, hits or sends, or the order of `Math.
   messages, but never lets it land early.
 - `small-art.inc.js`: seeds and gifts as small painted pictures with a dark edge (`drawSmallArt`), and the
   soft dithered glow around lights and gifts (`drawGlow`). No flat discs, blurred squares or grey bubbles.
+- `victory.inc.js`: the end of a garden. The guardian breaks apart in pieces of its own pixels and its heap
+  crumbles; what it took flows into the exit plant, which shoots up through the galleries while every floor
+  comes into bloom. All of it follows from `p.risen`, the moment on the shared clock, so friends see the same and
+  whoever joins later finds the garden in flower. The plant can be climbed at once: `stalkRise()` always reaches
+  above a climber. `openChoice()` holds the boon cards back for 2.4 s, or they hide it on a low screen; ask that,
+  not `rogueRun.choice`, wherever the cards matter. A body still vanishes exactly at the end of its own clip
+  (`native-art.mjs`); the heap comes from `remains()`. The king, roaming guardians and the relic modes stay out.
 
 Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
 asked for again every four seconds, and plain ledges, ladders and ground stand in

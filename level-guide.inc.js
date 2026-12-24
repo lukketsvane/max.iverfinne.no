@@ -295,7 +295,7 @@ function guideWay(x,y){
 }
 // The open boon cards in the picture's own pixels, or null. They hang at the bottom, or at the top of a low screen.
 function boonCards(){
-  if(!rogueRun.choice)return null;
+  if(!openChoice())return null;
   var q=perkMenu.getBoundingClientRect(),view=cv.getBoundingClientRect(),s=IW/view.width;
   return {left:Math.floor((q.left-view.left)*s),right:Math.ceil((q.left+q.width-view.left)*s),top:Math.floor((q.top-view.top)*s),bottom:Math.ceil((q.top+q.height-view.top)*s)};
 }
@@ -351,7 +351,7 @@ function drawLevelGuide(boonRows){
   growGuideMap();
   var top=guideTop(boonRows);
   drawGuideTarget(q,top);
-  if(!q.urgent&&(rogueRun.choice&&q.id!=='firefly'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
+  if(!q.urgent&&(openChoice()&&q.id!=='firefly'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
   if(q.id==='choice'){
     var sx=Math.round(q.target.x-camX),sy=Math.round(q.target.y-camY+Math.sin(tSec*2.5+(q.target.ph||0)));
     if(sx>=8&&sx<IW-8&&sy>=top+12&&sy<IH-18){
@@ -372,7 +372,7 @@ function drawLevelGuide(boonRows){
   // Beside or below the boon cards where those hang from the top.
   if(cards&&cards.top<y+12){if(cards.left>=text.length*6+8)cx=cards.left/2;else y=cards.bottom+4;}
   var bounds=guideLabel=drawGuideLabel(text,cx,y,q.ink);
-  if(worldBanner>0&&!rogueRun.choice&&secretWord())drawGuideLabel(secretWord(),IW/2,bounds.y+bounds.h+5);
+  if(worldBanner>0&&!openChoice()&&secretWord())drawGuideLabel(secretWord(),IW/2,bounds.y+bounds.h+5);
   if(q.id==='calling'||q.id==='firefly'){
     var fill=q.id==='calling'?bossEvent.hold:rogueRun.firefly.left/rogueRun.firefly.limit;
     ctx.fillStyle='#45504d';ctx.fillRect(bounds.x,bounds.y+bounds.h,bounds.w,2);

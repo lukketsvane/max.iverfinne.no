@@ -529,8 +529,8 @@ function requestDodge(direction) { if(mechPlanted()||rattusPolicy().blockDodge||
 window.addEventListener('keydown', function (e) {
   var k = e.key;
   rattusWake();
-  if(rogueRun.choice&&/^[123]$/.test(k)){if(!e.repeat&&rogueRun.choice[+k-1])chooseRoguePerk(rogueRun.choice[+k-1].id);e.preventDefault();return;}
-  if(rogueRun.choice&&k==='4'){if(!e.repeat)redrawRogueChoice();e.preventDefault();return;}
+  if(openChoice()&&/^[123]$/.test(k)){if(!e.repeat&&rogueRun.choice[+k-1])chooseRoguePerk(rogueRun.choice[+k-1].id);e.preventDefault();return;}
+  if(openChoice()&&k==='4'){if(!e.repeat)redrawRogueChoice();e.preventDefault();return;}
   if (runIsPaused()) return;
   if(k==='c'||k==='C')rattusHeldC=true;if(k==='v'||k==='V')rattusHeldV=true;
   if (k === 'ArrowLeft' || k === 'a' || k === 'A') heldL = true;
@@ -625,7 +625,7 @@ function rumble(strong,weak,ms,trigger){
 }
 function listenHaptics(){
   var b=felt,mine=bombs.filter(function(q){return !coop||q.owner===(coopActor?coopActor.id:coop.me);}).length;
-  var now={world:worldLevel(),hurt:P.hurt||0,shake:shake,grounded:!!P.grounded,vy:P.vy||0,dodge:P.dodgeId||0,bombs:mine,clear:rogueRun.clearedWorld===worldLevel(),choice:!!rogueRun.choice,boss:liveBoss()?1:0};
+  var now={world:worldLevel(),hurt:P.hurt||0,shake:shake,grounded:!!P.grounded,vy:P.vy||0,dodge:P.dodgeId||0,bombs:mine,clear:rogueRun.clearedWorld===worldLevel(),choice:!!openChoice(),boss:liveBoss()?1:0};
   felt=now;if(!b)return;
   if(now.world!==b.world){rumble(.5,.35,260);return;}
   if(now.hurt>b.hurt+.05)rumble(.9,.6,210);
@@ -651,7 +651,7 @@ function pollPads(){
   var input=readPad(gp),single=input.single,b=input.b,ax=input.ax,ay=input.ay,was=pad.b,now=performance.now();
   var L=!!b[14]||ax<-(pad.L?.22:.35),R=!!b[15]||ax>(pad.R?.22:.35),U=!!b[12]||ay<-(pad.U?.22:.35),D=!!b[13]||ay>(pad.D?.22:.35),hit=function(i){return b[i]&&!was[i];};
   var openMenu=window.MaxGameMenu&&window.MaxGameMenu.isOpen&&window.MaxGameMenu.isOpen();
-  var choice=rogueRun.choice&&perkMenu?[].slice.call(perkMenu.querySelectorAll('button')):null;
+  var choice=openChoice()&&perkMenu?[].slice.call(perkMenu.querySelectorAll('button')):null;
   var boon=single&&!openMenu&&choice&&choice.length&&(pad.choice||hit(3));
   var menu=runIsPaused()||!runActive||!!openMenu||!!boon;
   if(!menu&&pad.menu)pad.block=b.slice();
@@ -4122,7 +4122,7 @@ function drawGrowingFigmaPlant(p,sx,gy,t,maxHeight){
   if(form.sprite!=null&&!p.stalk&&!p.tideVine){drawSpritePlant(p,SPRITE_PLANTS[form.sprite],sx,gy,t,flip);drawRipePods(p,sx,gy,t,g);return;}
   var roots=fam.r||PA.roots,rr=roots[imod(p.kind*2+(p.seed|0),roots.length)];
   drawRootAsset(rr,sx,gy,flip);
-  var stalk=!!p.stalk||!!p.tideVine,H=Math.min(plantHeight(p),maxHeight||Infinity),topY=stalk&&!p.tideVine?Math.min(gy-H,-4):gy-H,cols=stemColours(PLANT_STEM[form.fi]);
+  var stalk=!!p.stalk||!!p.tideVine,rise=p.stalk&&!p.tideVine?stalkRise(p):Infinity,H=Math.min(plantHeight(p),maxHeight||Infinity),topY=stalk&&!p.tideVine?Math.max(Math.min(gy-H,-4),Math.round(gy-rise)):gy-H,cols=stemColours(PLANT_STEM[form.fi]);
   var head=(!stalk&&fam.f.length&&g>.5)?fam.f[imod(Math.floor(g*2)+form.off,fam.f.length)]:null,blooms=fam.b||fam.f;
 
   var runs=stemRuns(p,sx,gy,topY,t);
@@ -4142,18 +4142,21 @@ function drawGrowingFigmaPlant(p,sx,gy,t,maxHeight){
     paintRuns(runs,0,cols[1]);paintRuns(runs,1,cols[0]);
   }
 
-  var limit=stalk&&!p.tideVine?-16:topY+(head?Math.max(2,head[3]-5):1);
+  var limit=stalk&&!p.tideVine?Math.max(-16,gy-rise):topY+(head?Math.max(2,head[3]-5):1);
   var yb=gy+1,gap=form.fi===4?3:0,stemY=[],j=0;
   while(j<600){
     var r=fam.s[imod(j+form.off+(p.seed|0),fam.s.length)],top=yb-r[3];
     if(j>0&&top<limit)break;
     var mid=gy-(yb-r[3]*.5),lx=sx+plantLean(p,mid,t),fl=flip?!(j&1):!!(j&1);
     if(top<=IH+4&&yb>=-4){
+      // Close under the growing tip the leaves still unfold.
+      var open=(rise-gy+yb)/30;if(open<1){ctx.save();ctx.beginPath();ctx.rect(lx-Math.round(20*open),0,Math.round(40*open)+1,IH);ctx.clip();}
       figmaSeg(r,lx,yb,fl);
       if(stalk&&blooms.length&&j%5===3){
         var bl=blooms[imod(j+form.off,blooms.length)],bs=(j&2)?1:-1;
         figmaSeg(bl,lx+bs*6,yb-2,bs<0);
       }
+      if(open<1)ctx.restore();
     }
     stemY.push(yb-r[3]*.55);yb-=r[3]+gap;j++;
   }
@@ -4172,6 +4175,7 @@ function drawGrowingFigmaPlant(p,sx,gy,t,maxHeight){
 
   drawRipePods(p,sx,gy,t,g);
 
+  if(rise<Infinity&&topY>-4){var tx=sx+plantLean(p,rise,t);drawGlow(tx,topY,11,'214,232,150',.5);ctx.fillStyle='#dcecA0';ctx.fillRect(tx-1,topY,3,3);ctx.fillStyle='#f6fbd8';ctx.fillRect(tx,topY-2,1,4);}
   if(stalk){
     var climbing=climb&&climb.p===p,span2=Math.max(60,gy-Math.max(topY,-4));
     ctx.globalCompositeOperation='lighter';
@@ -4254,12 +4258,12 @@ function chime(freqs,gap,vol,tag,dist){
     for(var i=0;i<freqs.length;i++)effectTone(v,freqs[i],freqs[i],vol||.04,.28,'sine',i*gap);
   }catch(e){}
 }
-function makeStalk(p){
+function makeStalk(p,silent){
   if(!p||p.stalk)return;
-  p.stalk=true;p.pulse=2;p.health=clamp01(p.health+.25);
+  p.rose=plantHeight(p);p.risen=tSec;p.stalk=true;p.pulse=2;p.health=clamp01(p.health+.25);
   var gy=surfaceY(p.x),top=plantTopH();
   for(var i=0;i<30;i++)parts.push({x:p.x+(Math.random()-.5)*8,y:gy-Math.random()*top,vx:(Math.random()-.5)*14,vy:-10-Math.random()*22,l:.8+Math.random()*.9,m:1.2,c:i&1?'238,226,150':'178,214,150'});
-  chime([523,659,784,1047],.09,.05);
+  if(!silent)chime([523,659,784,1047],.09,.05);
   gardenAction(120,20,'BEANSTALK');saveGarden();
 }
 function levelCleared(){
@@ -4268,7 +4272,7 @@ function levelCleared(){
   if(w===RUN_STAGES){if(rogueRun.bossDefeated)winRogueRun();return;}
   var best=null,bs=-1;
   for(var i=0;i<gardenPlots.length;i++){var p=gardenPlots[i];if(p.dead||p.health<=0)continue;var local=guardianCourtPlant(p,bossEvent);var s=p.growth+p.health*2+(local?1000:0)+(bossEvent&&bossEvent.plantId===p.id?2000:0);if(s>bs){bs=s;best=p;}}
-  if(best){best.growth=Math.max(best.growth,G_TOP);makeStalk(best);}
+  if(best){if(best.stalk){best.risen=tSec;best.rose=1e4;}makeStalk(best,true);best.growth=Math.max(best.growth,G_TOP);}
   if(cleared)return;
   if(!best)rogueRun.worldElapsed=0;
   rogueRun.clearedWorld=w;gardenRaidActive=false;
@@ -4400,7 +4404,7 @@ function startWarp(){
   chime([392,523,659,784,1047,1319],.075,.05);
 }
 function updateWarp(dt){
-  if(worldBanner>0&&!rogueRun.choice)worldBanner=Math.max(0,worldBanner-dt); // Hidden behind a boon choice, so it waits.
+  if(worldBanner>0&&!openChoice())worldBanner=Math.max(0,worldBanner-dt); // Hidden behind a boon choice, so it waits.
   if(!warp)return;
   warp.t+=dt;
   if(!warp.switched&&warp.t>=.8){warp.switched=true;enterLevel(warp.from+1);}
@@ -4566,7 +4570,7 @@ function hudBoonRows(){
     counts[b.id]=b.count;
   });
   latestBoons.counts=counts;
-  var shown=rogueRun.choice?all:latestBoons.ids.filter(function(id){return counts[id];}).slice(0,fits).map(function(id){return {id:id,count:counts[id]};});
+  var shown=openChoice()?all:latestBoons.ids.filter(function(id){return counts[id];}).slice(0,fits).map(function(id){return {id:id,count:counts[id]};});
   while(shown.length)rows.push(shown.splice(0,fits));
   return rows;
 }
@@ -4761,6 +4765,7 @@ function scarePest(k,x){
 function burstKrek(k,context,ownerBuild){
   if(k.overstay)runHazards=runHazards.filter(function(h){return h.guardianOwner!==k.ph;});
   if(isRat(k))cancelRatAttack(k);
+  guardianFalls(k);
   if(window.MaxNativeArt)window.MaxNativeArt.enemyDefeated(k,tSec);
   dropPest(k);
   if(k.divePhase)cancelPestDive(k);
@@ -4772,7 +4777,7 @@ function burstKrek(k,context,ownerBuild){
   pestDefended(k,context,ownerBuild);
   if(k.boss)gardenBossDefeated(k);
   if(isRat(k)){puff(k.x,k.y+RAT_FOOT,5,.35);saveGarden();return;}
-  pestFeathers(k);booms.push({x:k.x,y:k.y,t:0,poof:true,big:false});
+  pestFeathers(k);booms.push(k.boss?{x:k.x,y:floorUnder(k.x,k.y),t:-.25,poof:true,wide:15}:{x:k.x,y:k.y,t:0,poof:true,big:false});
   saveGarden();
 }
 // Far enough from everybody to vanish unseen; a friend's screen may be wider than this one.
@@ -4867,7 +4872,7 @@ function drawBirdPest(k, sx, sy, t) {
   return true;
 }
 function drawKrek(t){
-  drawFallenPests();
+  drawFallenPests();drawHeap();
   if(window.MaxNativeArt)window.MaxNativeArt.drawDefeated(ctx,t,camX,camY);
   for(var i=0;i<floatKrek.length;i++){
     var k=floatKrek[i],sx=Math.round(k.x-camX),sy=Math.round(k.y-camY),wing=((t*(k.kind===2?17:12)+k.ph)|0)&1;
@@ -5746,7 +5751,7 @@ function drawFeathers() {
     if (sx < -3 || sx > IW + 3 || sy < -3 || sy > IH + 3) continue;
     ctx.globalAlpha = Math.min(1, f.life / 1.5);
     ctx.fillStyle = f.c;
-    if (f.heavy) ctx.fillRect(sx, sy, 1, 1);
+    if (f.heavy) ctx.fillRect(sx, sy, f.big ? 2 : 1, f.big ? 2 : 1);
     else if (f.down) ctx.fillRect(sx, sy - 1, f.big ? 3 : 2, 1);
     else if (((tSec * 7 + f.ph) | 0) & 1) ctx.fillRect(sx, sy, f.big ? 3 : 2, 1);
     else ctx.fillRect(sx, sy - (f.big ? 1 : 0), 1, f.big ? 3 : 2);
@@ -5915,7 +5920,7 @@ function waveWarning(){
 }
 function listenRun(){
   waveWarning();
-  var b=heard,now={run:rogueRun,seed:rogueRun.seed,world:worldLevel(),t:tSec,fall:0,lost:gardenStats.lost||0,raid:gardenWave,clear:rogueRun.clearedWorld===worldLevel(),trial:0,done:0,level:rogueRun.choice?rogueRun.choiceRound||1:0,hit:{},boss:{},fuses:[]},hurt=null,fuse=null,matched=[];
+  var b=heard,now={run:rogueRun,seed:rogueRun.seed,world:worldLevel(),t:tSec,fall:0,lost:gardenStats.lost||0,raid:gardenWave,clear:rogueRun.clearedWorld===worldLevel(),trial:0,done:0,level:openChoice()?rogueRun.choiceRound||1:0,hit:{},boss:{},fuses:[]},hurt=null,fuse=null,matched=[];
   gardenPlots.forEach(function(p){now.hit[p.id]=p.hit||0;if(p.dead)now.fall++;else if(b&&p.hit>(b.hit[p.id]||0)+.2&&(!hurt||Math.abs(p.x-P.x)<Math.abs(hurt.x-P.x)))hurt=p;});
   runEncounters.forEach(function(e){if(e.done&&!e.failed)now.done++;else if(e.active)now.trial++;});
   var district=runExpedition,region=!relicRunMode()&&stageLayout().expedition,court=region&&region.circuit;
@@ -6455,6 +6460,7 @@ function drawVignette() {
 "MAX_BLAST";
 "MAX_SMALL_ART";
 "MAX_STRIKES";
+"MAX_VICTORY";
 "MAX_PLANT_LIFE";
 "MAX_PLACE_SOUNDS";
 "MAX_FALLEN_PESTS";
@@ -6675,6 +6681,7 @@ function frame(now) {
   if(!runIsPaused())updateWarp(dt);
   if(!runIsPaused())updateParts(dt);
   if(!runIsPaused())updateFallenPests(dt);
+  if(!runIsPaused())updateRise();
   if(!coopGuest()){
   var ownBuild=rogueRun.perks;if(coop)rogueRun.perks=coopTeamPerks();
   if(!isolatedRelicMode()&&!masterMapMode()){
@@ -6813,6 +6820,7 @@ function frame(now) {
   if(!masterMapMode())drawCrownArenaFloor(tSec);
   if(!nightRelayMode()&&!highTideMode()&&!masterMapMode())drawCampaignAtmosphere(tSec);
   drawSligoTrail();
+  drawBlooms();
   if(!isolatedRelicMode()&&!masterMapMode())drawSmartWorld(tSec);
   drawSpots(tSec);drawSeedPickups(tSec);
   beginGuideLabels();
@@ -6848,6 +6856,7 @@ function frame(now) {
   if(!masterMapMode())drawClimbSky(tSec);
   drawBombs(tSec);
   drawFeathers();
+  drawReturn();
   if(!isolatedRelicMode()&&!masterMapMode()){
   drawPondDeco(true);
   drawGlows(tSec);

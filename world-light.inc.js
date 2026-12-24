@@ -65,6 +65,7 @@ function worldLights(t){
     add(l.x+(fire?Math.round(Math.sin(t*9+l.b)):0),surfaceY(l.x)-(fire?8:13),(fire?52:38)+wave*2,Math.min(1.25,(fire?1:.85)*(1+(lightBoost(l)-1)*.3)+wave*.06),fire?FIRE_LIGHT:LANTERN_LIGHT);
   });
   booms.forEach(function(b){if(!b.poof&&!b.strike&&!b.ring&&!b.sligo&&b.t<.32)add(b.x,b.y-4,(b.radius||BLAST_R)+30,1.3*Math.pow(1-b.t/.32,1.4),b.wet?WATER_LIGHT:BLAST_LIGHT);});
+  var tip=risingTip(),gone=fell?1-(tSec-fell.at)/.8:0;if(tip)add(tip.x,tip.y,48,1,CHASE_LIGHT);if(gone>0&&gone<=1)add(fell.x,fell.y-6,70,1.2*gone,BLAST_LIGHT);
   var f=rogueRun.firefly;if(f)(openLights(f).length?openLights(f):[f]).forEach(function(q){add(q.x,q.y,30,.7,CHASE_LIGHT);});
   return lights;
 }

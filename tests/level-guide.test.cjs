@@ -190,7 +190,7 @@ function turtleDrawing(seed = 1) {
     Image: class {}, loadImg: () => ({}), window: h.window,
     worldLevel: () => g.rogueRun.world, stageLayout: () => L, relicRunMode: () => false,
     drawArrow: (...args) => arrows.push(args),
-    rect: (...args) => rectangles.push(args), safeTopArt: () => 15, exitStalk: () => null
+    rect: (...args) => rectangles.push(args), safeTopArt: () => 15, exitStalk: () => null, openChoice: () => context.rogueRun.choice
   };
   // Exercise the real private draw body together with its real target guide;
   // only the drawing sinks are observed, without adding a production API.

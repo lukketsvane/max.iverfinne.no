@@ -242,7 +242,7 @@ export function createNativeArt() {
     clock.defeated = true; clock.last = time;
     const name = enemy.bossId === 'tiara-head' ? 'hurt' : enemy.crownGuard ? idFor(enemy) + '/death' : enemy.bossId === 'hollow-crown' && (enemy.crownStage === 4 || enemy.phase === 4) ? crownClip(atlas.manifest, 'wounded/death') : 'death';
     const clip = atlas.manifest.animations[name];
-    deaths.push({ atlas, name, fade: enemy.bossId === 'tiara-head', crown: enemy.bossId === 'hollow-crown', x: enemy.x, y: enemy.y + footOffset(enemy), face: enemy.face, at: time, renderedAt: renderTime(),
+    deaths.push({ atlas, name, fade: enemy.bossId === 'tiara-head', crown: enemy.bossId === 'hollow-crown', x: enemy.x, y: enemy.y + footOffset(enemy), floor: enemy.floor, face: enemy.face, at: time, renderedAt: renderTime(),
       duration: clip.frames.length / clip.fps });
     if (deaths.length > 32) deaths.shift();
   }
@@ -252,11 +252,33 @@ export function createNativeArt() {
     deaths = deaths.filter(death => time >= death.at && elapsed(death) < death.duration);
     for (const death of deaths) {
       if (death.crown !== foreground) continue;
+      // A body in the air drops to its floor, where that is known.
+      const y = Number.isFinite(death.floor) ? Math.max(death.y, Math.min(death.floor, death.y + 190 * elapsed(death) ** 2)) : death.y;
       ctx.save();
       if (death.fade) ctx.globalAlpha *= Math.max(0, 1 - elapsed(death) / death.duration);
-      drawAtlas(ctx, death.atlas, death.name, elapsed(death), death.x - cameraX, death.y - cameraY, { facing: death.face });
+      drawAtlas(ctx, death.atlas, death.name, elapsed(death), death.x - cameraX, y - cameraY, { facing: death.face });
       ctx.restore();
     }
+  }
+  // What a fallen guardian leaves: the heap at the end of its death clip, when that begins, and grains of its body with their
+  // places and colours. All of it is seen from its feet.
+  function remains(enemy, count) {
+    const atlas = atlases[idFor(enemy)], death = atlas?.manifest.animations.death, face = enemy.face < 0 ? -1 : 1;
+    if (!atlas) return { grains: [] };
+    const frames = (death || atlas.manifest.animations.hurt).frames.map(i => atlas.manifest.frames[i]).filter(frame => frame.opaqueBounds);
+    const picture = frame => {
+      const [x, y, w, h] = frame.rect, canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = canvas.getContext('2d', { willReadFrequently: true });
+      if (face < 0) { g.translate(w, 0); g.scale(-1, 1); }
+      g.drawImage(atlas.images[frame.sheet], x, y, w, h, 0, 0, w, h);
+      return { canvas, g, w, h, x: face < 0 ? frame.anchor[0] + 1 - w : -frame.anchor[0], y: -frame.anchor[1] };
+    };
+    const body = picture(frames[0]), px = body.g.getImageData(0, 0, body.w, body.h).data, solid = [];
+    for (let i = 0; i < body.w * body.h; i++) if (px[i * 4 + 3] > 200) solid.push(i);
+    return { foot: footOffset(enemy), heap: death && picture(frames[frames.length - 1]), after: death && frames.length / death.fps,
+      grains: Array.from({ length: Math.min(count, solid.length) }, (_, n) => {
+        const i = solid[Math.floor((n + .5) * solid.length / count)];
+        return { x: body.x + i % body.w, y: body.y + Math.floor(i / body.w), c: `rgb(${px[i * 4]},${px[i * 4 + 1]},${px[i * 4 + 2]})` };
+      }) };
   }
   function drawCrownEffect(ctx, name, seconds, x, y, progress, facing = 1) {
     const atlas = atlases['hollow-crown'];
@@ -288,7 +310,7 @@ export function createNativeArt() {
     updateCairnMotion(player, dt, speedScale, context);
     updateMycelMotion(player, dt, speedScale, context);
   }
-  return { skins: SKINS, load, warmup, ready, playerPath, playerRow, playerCell, playerImage, drawPlayerMotion, updatePlayerMotion, drawEnemy, drawCrownEffect, crownDeathRemaining, enemyDefeated, drawDefeated, reset };
+  return { skins: SKINS, load, warmup, ready, playerPath, playerRow, playerCell, playerImage, drawPlayerMotion, updatePlayerMotion, drawEnemy, drawCrownEffect, crownDeathRemaining, enemyDefeated, drawDefeated, remains, reset };
 }
 
 if (typeof window !== 'undefined') {
