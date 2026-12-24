@@ -1237,7 +1237,7 @@ function drawGuardianNodes(t){
       if(n.kind==='orchard'){rect(x,y-6,1,2,'#536448');rect(x+1,y-7,3,1,'#536448');}
       if(n.kind==='choir'){rect(x-1,y-2,3,5,'#493650');if(n.hp<=0)rect(x-4,y+6,Math.ceil(n.quiet/7*9),1,'#77bbb9');}
       if(n.kind==='engine'){rect(x-5,y-1,1,3,color);rect(x+5,y-1,1,3,color);}
-      if(n.kind==='ferry')drawRunItem('dew',x,y,false);
+      if(n.kind==='ferry')drawRunItem('dew',x,y);
     });
   });
 }
@@ -1460,15 +1460,8 @@ function updateTiaraBoss(k,dt){
   k.headMotionT=0;k.headFromX=k.x;k.settleT=0;k.vx=k.vy=0;
   for(var i=1;i<=4;i++)k['headContact'+i]='';
 }
-function drawRunItem(type,x,y,bright){
-  ctx.fillStyle=bright?'#fbf4cf':type==='embers'?'#dfa462':type==='dew'?'#8ccbd3':'#dcdcca';
-  if(type==='feathers'){
-    ctx.fillRect(x,y-5,2,7);ctx.fillRect(x-2,y-3,2,4);ctx.fillRect(x+2,y-4,1,3);ctx.fillRect(x-1,y+2,1,2);
-    ctx.fillStyle='#829f9c';ctx.fillRect(x,y-3,1,6);
-  }else if(type==='dew'){
-    ctx.fillRect(x,y-5,1,2);ctx.fillRect(x-1,y-3,3,5);ctx.fillRect(x-2,y-1,5,2);ctx.fillStyle='#e6efdc';ctx.fillRect(x,y-2,1,1);
-  }else {ctx.fillRect(x-2,y-2,5,4);ctx.fillRect(x-1,y-4,2,2);ctx.fillStyle='#f1d587';ctx.fillRect(x,y-1,1,2);}
-}
+// An ember flickers; a feather and a drop hang still.
+function drawRunItem(type,x,y){var name=SMALL_ART[type]?type:'embers';drawSmallArt(name,x,y-2,name==='embers'&&(performance.now()/160|0)%2);}
 function lightCarrier(f){
   if(!coop)return P;
   var m=coopMembers().find(function(q){return q.slot===f.by;});
@@ -1479,20 +1472,20 @@ function drawFireflies(t){
   if(f){
     // The light after this one waits dimly, so the next hop can be planned.
     var nx=Math.round(f.nx-camX),ny=Math.round(f.ny-camY),open=openLights(f),top=guideTop(hudBoonRows().length),x,y;
-    if(!open.length&&f.step<f.count-1){disc(nx,ny,4,'rgba(245,210,90,.14)');rect(nx-1,ny-1,2,2,'#a08a48');}
+    if(!open.length&&f.step<f.count-1){drawGlow(nx,ny,6,'245,210,90',.35);rect(nx-1,ny-1,2,2,'#a08a48');}
     (open.length?open:[f]).forEach(function(q,i){
       x=Math.round(q.x-camX);y=Math.round(q.y-camY+Math.sin(t*5+i)*1.5);var wing=Math.sin(t*18+i)>0?1:0;
-      disc(x,y,9,'rgba(245,210,90,.16)');disc(x,y,5,'rgba(245,210,90,.30)');
+      drawGlow(x,y,14,'245,210,90',.6);
       rect(x-2,y-2,5,5,'#4c3c22');rect(x-1,y-2,3,5,gold);rect(x-2,y-1,5,3,gold);
       rect(x-1,y-1,3,3,cream);rect(x-4,y-2-wing,3,1+wing,'#bbebd7');rect(x+2,y-2-wing,3,1+wing,'#bbebd7');
       // Of several, those beyond the screen or behind the label glint at the edge, below the label.
       var ex=Math.max(3,Math.min(IW-4,x)),ey=Math.max(top+17,Math.min(IH-8,y));
-      if(open.length&&(ex!==x||ey!==y&&(y<0||y>top-3))){disc(ex,ey,4,'rgba(245,210,90,.22)');rect(ex-1,ey-1,3,3,gold);rect(ex,ey,1,1,cream);}
+      if(open.length&&(ex!==x||ey!==y&&(y<0||y>top-3))){drawGlow(ex,ey,7,'245,210,90',.5);rect(ex-1,ey-1,3,3,gold);rect(ex,ey,1,1,cream);}
     });
     lightSparks(f).forEach(function(q){
       if(f.got&q.bit)return;
       var sx=Math.round(q.x-camX),sy=Math.round(q.y-camY+Math.sin(t*4+q.x)*1.5);
-      disc(sx,sy,6,'rgba(245,210,90,.20)');rect(sx-2,sy-2,5,5,'#4c3c22');rect(sx-1,sy-1,3,3,gold);rect(sx,sy,1,1,cream);
+      drawGlow(sx,sy,9,'245,210,90',.5);rect(sx-2,sy-2,5,5,'#4c3c22');rect(sx-1,sy-1,3,3,gold);rect(sx,sy,1,1,cream);
     });
     // What has been caught circles the light to catch, or whoever caught the last one of several, or brings it home.
     var who=(open.length?f.step:f.count>1&&f.step===f.count-1)&&lightCarrier(f),n=f.step+sparksCaught(f);
@@ -1529,7 +1522,7 @@ function drawRunExploration(t){
       ctx.fillStyle=e.locked?'#202827':'#252f30';ctx.fillRect(x-9,y-5,18,5);ctx.fillRect(x-6,y-15,12,10);
       ctx.fillStyle=e.locked?'#344039':e.done?'#465346':'#657668';ctx.fillRect(x-7,y-16,14,2);ctx.fillRect(x-6,y-13,2,7);ctx.fillRect(x+4,y-13,2,7);
     }
-    if(!e.done&&!e.locked)drawRunItem(encounterReward(e),x,y-9,false);
+    if(!e.done&&!e.locked)drawRunItem(encounterReward(e),x,y-9);
     if(e.active){
       ctx.fillStyle='#d1c67f';ctx.fillRect(x-9,y-20,Math.round(18*e.progress/e.duration),1);
       ctx.globalAlpha=.18;ctx.fillRect(x-78,y-1,156,1);ctx.globalAlpha=1;
@@ -1560,7 +1553,7 @@ function drawRunExploration(t){
   });
   runEncounters.forEach(function(e){if(!e.active||!objectiveEncounter(e))return;
     var x=Math.round(e.x-camX),y=Math.round(encounterFloor(e)-camY);
-    if(e.type==='relay'){var a=carrierPlayer(e.carrier),rx=Math.round((a?a.p.x:e.goalX)-camX),ry=Math.round((a?a.p.y-27:e.goalY-13)-camY);drawRunItem('dew',rx,ry,false);drawArrow(Math.max(7,Math.min(IW-7,rx)),Math.max(15,Math.min(IH-15,ry-12)),'down','#77bbb9');}
+    if(e.type==='relay'){var a=carrierPlayer(e.carrier),rx=Math.round((a?a.p.x:e.goalX)-camX),ry=Math.round((a?a.p.y-27:e.goalY-13)-camY);drawRunItem('dew',rx,ry);drawArrow(Math.max(7,Math.min(IW-7,rx)),Math.max(15,Math.min(IH-15,ry-12)),'down','#77bbb9');}
     if(e.type==='loom')for(var i=0;i<2;i++){rect(x+(i?8:-8)-3,y-4,7,4,'#536448');rect(x+(i?8:-8)-3,y-6,Math.round(7*(i?e.chargeB:e.chargeA)/2),2,'#77bbb9');}
     if(e.type==='echo')for(var i=0;i<3;i++){var nx=x+(i-1)*23;rect(nx-3,y-12,7,9,'#10171c');rect(nx-2,y-11,5,7,i===e.note?'#77bbb9':'#82725b');}
   });
@@ -1580,10 +1573,11 @@ function giftFall(q,t){
   }
   return fall;
 }
+var LOOT_GLOW={feathers:'220,220,202',embers:'240,150,70',dew:'120,200,220'};
 function drawGiftFall(q,t){
   giftFall(q,t).forEach(function(d){
     var x=d.x-camX,y=d.y-camY,s=d.side;if(x<-6||x>IW+6||y<-6||y>IH+6)return;
-    disc(x,y,5,{feathers:'rgba(220,220,202,.12)',embers:'rgba(223,164,98,.18)',dew:'rgba(140,203,211,.16)'}[q.type]);
+    drawGlow(x,y,6,LOOT_GLOW[q.type],.3);
     if(q.type==='feathers'){rect(x-2,y,5,1,'#dcdcca');rect(s>0?x+1:x-2,y-1,2,1,'#fbf4cf');rect(s>0?x-3:x+3,y+1,1,1,'#829f9c');}
     else if(q.type==='dew'){rect(x,y-2,1,1,'#8ccbd3');rect(x-1,y-1,3,3,'#8ccbd3');rect(x,y,1,1,'#e6efdc');}
     else{rect(x-1,y-1,3,2,'#dfa462');rect(x,y-2,1,1,'#dfa462');rect(x,y-1,1,1,'#f1d587');}
@@ -1595,7 +1589,7 @@ function drawRunLoot(t){
     if(q.choiceGroup&&q.claiming)return;
     var x=Math.round(q.x-camX),y=Math.round(q.y-camY+Math.sin(t*2.5+q.ph));if(x<-12||x>IW+12)return;
     drawGiftFall(q,t);
-    disc(x,y,8,'rgba(5,12,15,.5)');disc(x,y,7,'rgba(161,195,156,.10)');drawRunItem(q.type,x,y,false);
+    drawGlow(x,y-2,13,LOOT_GLOW[q.type],.45+.1*Math.sin(t*2.5+q.ph));drawRunItem(q.type,x,y);
   });
 }
 function drawRunHazards(t){
@@ -1604,16 +1598,7 @@ function drawRunHazards(t){
     if(/^crown-/.test(h.type)||floatKrek.some(function(k){return k.bossId==='hollow-crown'&&k.ph===h.guardianOwner;}))return;
     var x=Math.round(h.x-camX),y=Math.round(h.y-camY);if(x<-h.r||x>IW+h.r)return;
     if(drawRatHazard(h,x,y))return;
-    ctx.fillStyle=h.absorbed?'#8eb6b8':h.tell>0?'#d5ad63':'#d9c7a1';ctx.globalAlpha=h.tell>0?.55:Math.min(1,h.life*3);
-    ctx.fillRect(x-h.r,y-2,h.r*2,1);ctx.fillRect(x-h.r,y-5,1,3);ctx.fillRect(x+h.r-1,y-5,1,3);
-    if(h.tell>0){
-      var point=hazardPosition(h),sx=Math.round(point.x-camX),sy=Math.round(point.y-camY);
-      if(h.type==='spore'){ctx.fillRect(sx-2,sy-2,4,4);ctx.fillStyle='#a693bd';ctx.fillRect(sx,sy,2,2);}
-      else for(var n=-1;n<=1;n++)ctx.fillRect(x+n*6,y-4,1,2);
-    }else if(h.type==='gust'){
-      ctx.fillStyle='#a9ccd0';for(var n=0;n<3;n++){ctx.fillRect(x-h.r+2+n*3,y-6-n*5,h.r+3,1);ctx.fillRect(x+4+n*2,y-8-n*5,3,1);}
-    }else if(!h.absorbed)for(var n=-1;n<=1;n++){ctx.fillRect(x+n*5,y-16+(n?4:0),2,14-(n?4:0));}
-    ctx.globalAlpha=1;
+    drawStrike(h,t);
   });
 }
 function drawRoleEnemy(k,x,y,t){
@@ -1663,7 +1648,7 @@ function drawPickupNotice(dt){
     ctx.fillStyle='rgba(12,20,22,.85)';ctx.fillRect(left-3,y-8,tw+6,15);
     for(var i=0;i<text.length;i++){var n=text.charCodeAt(i)-32;ctx.drawImage(runPixelFont,n%16*6,Math.floor(n/16)*8,5,7,left+i*6,y-7,5,7);}
     for(var dot=0;dot<3;dot++){ctx.fillStyle=dot<pickupNotice.count?'#ddd79c':'#48554e';ctx.fillRect(x-5+dot*4,y+3,2,2);}
-  }else drawRunItem(pickupNotice.type,x,y-4,true);
+  }else drawRunItem(pickupNotice.type,x,y-4);
   ctx.restore();
 }
 
@@ -1832,7 +1817,7 @@ function drawExpedition(t){
   }
   ctx.fillStyle='#556d63';ctx.fillRect(entryX-2,entryY-23,2,23);ctx.fillRect(entryX-8,entryY-23,15,7);
   ctx.fillStyle='#ded59f';ctx.fillRect(entryX-1,entryY-21,1,4);ctx.fillRect(entryX-2,entryY-20,3,1);
-  drawRunItem(E.item,entryX+12,entryY-14,false);
+  drawRunItem(E.item,entryX+12,entryY-14);
   E.nodes.forEach(function(n,i){
     var x=Math.round(n.x-camX),y=Math.round(n.y-camY);if(x<-50||x>IW+50||y<-40||y>IH+40)return;
     var lit=e.mask&(1<<i),near=expeditionNear(P,n,26);
@@ -1849,7 +1834,7 @@ function drawExpedition(t){
     if(lit){ctx.fillStyle='#d9edaa';ctx.fillRect(x-3,y-11,6,1);ctx.fillRect(x-1,y-13,2,5);}
     if(e.watch===i&&!lit){ctx.fillStyle='#8ccbd3';ctx.fillRect(x-9,y-35,Math.round(e.charge*3),2);}
     if(near&&!lit&&chanceSeconds()==null)expeditionText(E.mode==='bells'?'STRIKE IN ORDER':E.mode==='salvage'?'STRIKE':E.mode==='watch'?'HOLD TEND':'TEND',x,y-43);
-    if(i===2)drawRunItem(E.item,x+12,y-12,false);
+    if(i===2)drawRunItem(E.item,x+12,y-12);
   });
   E.rooms.forEach(function(r,i){
     var x=Math.round(r.secret.x-camX),y=Math.round(r.secret.y-camY),near=Math.hypot(P.x-r.secret.x,P.y-r.secret.y)<38;
@@ -1875,7 +1860,7 @@ function drawCircuit(E,e,t){
     var fx=Math.round(fork.x+fork.w/2-camX),fy=Math.round(fork.y-camY),dir=C.focus.x>fork.x?1:-1;
     ctx.fillStyle='#7faaa0';ctx.fillRect(fx,fy-10,1,10);ctx.fillRect(fx,fy-10,dir*7,2);ctx.fillRect(fx+dir*7,fy-12,1,6);
     if(Math.abs(P.x-(fork.x+fork.w/2))<48&&Math.abs(P.y-fork.y)<22&&!e.circuitDone&&!e.circuitFailed){
-      C.choices.forEach(function(q,i){drawRunItem(q.item,fx-8+i*16,fy-20,false);});
+      C.choices.forEach(function(q,i){drawRunItem(q.item,fx-8+i*16,fy-20);});
     }
   }
   var x=Math.round(C.focus.x-camX),y=Math.round(a.y-camY);
@@ -1893,7 +1878,7 @@ function drawCircuit(E,e,t){
   C.choices.forEach(function(q,i){
     var qx=Math.round(q.x-camX),qy=Math.round(q.y-camY),chosen=e.circuitChoice===i,lit=chosen&&(e.circuitActive||e.circuitDone);
     if(!drawDistrictProp('altar',lit,qx,qy)){ctx.fillStyle=lit?'#d7dca4':'#425954';ctx.fillRect(qx-7,qy-8,14,8);ctx.fillRect(qx-5,qy-10,10,2);}
-    if(!e.circuitFailed&&(!e.circuitActive&&!e.circuitDone||chosen))drawRunItem(q.item,qx,qy-25,false);
+    if(!e.circuitFailed&&(!e.circuitActive&&!e.circuitDone||chosen))drawRunItem(q.item,qx,qy-25);
     if(i===nearestChoice&&!e.circuitActive&&!e.circuitDone&&!e.circuitFailed){
       expeditionText('TEND',qx,qy-39);
     }

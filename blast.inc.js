@@ -27,7 +27,7 @@ function blastRoom(b){
 }
 function drawBlast(b,sx,sy){
   if(typeof ImageData!=='function')return;
-  var V=blastView||(blastView=makeBlastView()),px=V.px,deep=V.deep,rough=V.rough,t=b.t,room=blastRoom(b),seed=b.seed||b.x*.37,reach=b.poof?(b.big?8:5):(b.radius||BLAST_R)*.6,i,j;
+  var V=blastView||(blastView=makeBlastView()),px=V.px,deep=V.deep,rough=V.rough,t=b.t,room=blastRoom(b),seed=b.seed||b.x*.37,reach=b.wide||(b.poof?(b.big?8:5):(b.radius||BLAST_R)*.6),i,j;
   px.fill(0);deep.fill(-1e6);
   function ball(j,x,y,r,near,ragged,shade){
     if(y+r*.7>room.floor){y=room.floor-r*.7;x*=1.2;}
@@ -57,13 +57,13 @@ function drawBlast(b,sx,sy){
     ball(j,Math.cos(a)*far*1.15,Math.sin(a)*far*.9-Math.max(0,t-.08)*(26+20*h),r,h*4-f*2,.25,function(u,v,z,k,dot){return FIRE_INK[Math.max(0,Math.min(6,(1.3-heat-z*.55+(k-.5)*.5+v*.12)*5.4+dot*.8|0))];});
   }
   // Every puff swells, rises at its own pace and thins out from its edge inwards.
-  var ink=b.poof?groundInk().map(blastInk):SMOKE_INK;
-  for(j=0;j<(b.wet?0:b.poof?4:7);j++){
+  var ink=b.poof?(b.cloud||groundInk()).map(blastInk):SMOKE_INK;
+  for(j=0;j<(b.wet?0:b.wide?9:b.poof?4:7);j++){
     var s=t-(b.poof?-.04:.1+j*.02),e=h1(seed+j*5.3),w=seed+j*2.39996,life=b.poof?.34+.1*e:.65+.5*e,age=s/life;if(s<=0||age>=1)continue;
-    ball(j+40,Math.cos(w)*reach*(.25+.7*h1(seed+j*9.1))*(1-Math.exp(-6*s))+worldWeather.wind*s*s*14,-Math.abs(Math.sin(w))*reach*.35-(b.poof?15:30+26*e)*(1-Math.exp(-1.5*s)),((b.poof?2:3.4)+(b.poof?3:2.4)*e)*(1-Math.exp(-12*s))*(1+age*.7),-30+e*4,.3,function(u,v,z,k,dot){
+    ball(j+40,Math.cos(w)*reach*(.25+.7*h1(seed+j*9.1))*(1-Math.exp((b.wide?-16:-6)*s))+worldWeather.wind*s*s*14,-Math.abs(Math.sin(w))*reach*.35-(b.poof?15:30+26*e)*(1-Math.exp(-1.5*s)),(b.wide?3+b.wide*.2*e:(b.poof?2:3.4)+(b.poof?3:2.4)*e)*(1-Math.exp(-12*s))*(1+age*.7),-30+e*4,.3,function(u,v,z,k,dot){
       if(z*1.5*(1-age*age)+(k-.5)*.7<dot*.85+age*.45)return 0;
       var lit=z*.4-v*.6-u*.25+(.5-k)*.8;
-      return !b.poof&&t<.34&&v>-.1&&lit<.5?FIRE_INK[5]:ink[lit>.8?0:lit>.3||b.poof?1:2];
+      return !b.poof&&t<.34&&v>-.1&&lit<.5?FIRE_INK[5]:ink[lit>.8?0:lit>.3||b.poof&&!b.wide?1:2];
     });
   }
   V.g.putImageData(V.image,0,0);ctx.drawImage(V.canvas,sx-BLAST_X,sy-BLAST_Y);

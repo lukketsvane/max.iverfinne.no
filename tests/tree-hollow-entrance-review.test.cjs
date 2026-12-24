@@ -53,7 +53,7 @@ test('tree entrance artifacts reproduce an explicitly offline editable source an
   assert.match(input.source.limits, /review-only ground\/water fixtures/);
   assert.equal(input.source.runtimeBaseline, '8c9dadb7425c8432f8b24147a77994c814e31c66');
   assert.deepEqual(authored.source.sourceFiles, [...snapshot.sourceFiles, 'pixel-render.inc.js',
-    'floors.inc.js', 'world-light.inc.js', 'blast.inc.js', 'plant-life.inc.js', 'place-sounds.inc.js', 'fallen-pests.inc.js'].sort(),
+    'floors.inc.js', 'world-light.inc.js', 'blast.inc.js', 'plant-life.inc.js', 'place-sounds.inc.js', 'fallen-pests.inc.js', 'small-art.inc.js', 'strikes.inc.js'].sort(),
     'current runtime adds only these named files to the historical source file list');
   const historicalCampaign = { title: 'Seed Vault', focus: 'Find your footing' },
     currentCampaign = { title: 'Hollow Tree', focus: 'Find your footing inside the hollow tree' };

@@ -18,7 +18,7 @@ function fixture(loaded = true) {
     P: { x: 80, y: 40 }, rogueRun: { seed: 7 }, gardenPlots: [], gardenSeeds: 3,
     camX: 10.4, camY: -2.6, IW: 130, IH: 282,
     rect: (...args) => rectangles.push(args), drawBossWord: (...args) => labels.push(args), drawArrow: (...args) => arrows.push(args),
-    drawGuideLabel: (...args) => labels.push(args.slice(0, 3)), disc() {}, coopSize: () => 1, liveBoss: () => null, rewardGuideObjective: () => null, chanceSeconds: () => null,
+    drawGuideLabel: (...args) => labels.push(args.slice(0, 3)), disc() {}, drawGlow() {}, drawSmallArt() {}, SMALL_ART: {}, coopSize: () => 1, liveBoss: () => null, rewardGuideObjective: () => null, chanceSeconds: () => null,
   };
   vm.runInNewContext(readFileSync(path.join(__dirname, '../run-director.inc.js'), 'utf8'), g);
   Object.assign(g, { runLoot: [], runEncounters: [], floatKrek: [], stageWeather: null,
@@ -66,7 +66,7 @@ test('trial native idle/lit bodies retain real rewards, seed costs, guards and p
   const e = { id: 'trial', type: 'rain', x: 80.2, y: 40.2, active: false, done: false, locked: false, cost: 2, progress: 3, duration: 6, guardsRemaining: 2 };
   g.runEncounters = [e]; const x = Math.round(e.x - g.camX), y = Math.round(e.y - g.camY);
   let before = gameplay(g); g.drawRunExploration(0); nativeAltar(f, false, x, y);
-  assert.deepEqual(f.rewards, [['dew', x, y - 9, false]]); assert.deepEqual(f.labels, [['TRIAL', x, y - 39]], 'not to be taken for the shrine, which says TEND');
+  assert.deepEqual(f.rewards, [['dew', x, y - 9]]); assert.deepEqual(f.labels, [['TRIAL', x, y - 39]], 'not to be taken for the shrine, which says TEND');
   assert.equal(f.rectangles.filter(args => args[1] === y - 22 && args[2] === 2 && args[3] === 2).length, 2, 'actual seed cost remains visible');
   assert.equal(f.rectangles.filter(args => args[1] === y - 31 && args[2] === 2 && args[3] === 2).length, 4, 'actual guard count remains visible');
   assert.equal(f.rectangles.some(args => args[2] === 18 && args[3] === 5), false, 'ready PNG replaces the old flat trial body');

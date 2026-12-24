@@ -794,6 +794,12 @@ None of it changes what the game computes, hits or sends, or the order of `Math.
 - `fallen-pests.inc.js`: a beaten pest tumbles to the floor below it and crumbles there. Every device lets
   its own fall; a friend's device takes a pest that is missing from the next snapshot for beaten, unless it
   flew off or got away with its seeds.
+- `strikes.inc.js`: `drawStrike()` draws every strike but the king's own and a rat's bite. Amber dashes on the
+  floor cover the whole reach and close up until it lands. Then thorny roots shoot up, spores burst into a
+  cloud or dust flies, as wide as the strike hits. A friend's device moves the ball on by itself between two
+  messages, but never lets it land early.
+- `small-art.inc.js`: seeds and gifts as small painted pictures with a dark edge (`drawSmallArt`), and the
+  soft dithered glow around lights and gifts (`drawGlow`). No flat discs, blurred squares or grey bubbles.
 
 Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
 asked for again every four seconds, and plain ledges, ladders and ground stand in

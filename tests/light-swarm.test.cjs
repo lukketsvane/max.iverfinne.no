@@ -258,14 +258,14 @@ test('the arrow keeps to its light until another is far nearer, also for someone
 
 test('what has been caught circles whoever caught it', () => {
   const room = enter(5), { g } = room, f = scatter(room, 5, room.L.guardianSites[0].courtX), drawn = [];
-  Object.assign(g, { IW: 130, IH: 173, camX: f.home - 65, camY: g.surfaceY(f.home) - 120, ctx: { fillRect(x, y, w, h) { drawn.push([x, y, w, h, this.fillStyle]); }, beginPath() {}, arc() {}, fill() {}, save() {}, restore() {} } });
+  Object.assign(g, { IW: 130, IH: 173, camX: f.home - 65, camY: g.surfaceY(f.home) - 120, ctx: { fillRect(x, y, w, h) { drawn.push([x, y, w, h, this.fillStyle]); }, beginPath() {}, arc() {}, fill() {}, save() {}, restore() {}, drawImage() {} } });
   const near = () => { drawn.length = 0; g.drawFireflies(0); return drawn.filter(q => q[2] === 2 && q[3] === 2 && q[4] === '#fbf4cf' && Math.abs(q[0] + 1 - g.P.x + g.camX) <= 15 && Math.abs(q[1] + 13 - g.P.y + g.camY) <= 11).length; };
   for (let i = 1; i <= 2; i++) { under(g, g.openLights(f)[0]); g.updateFirefly(DT); assert.equal(near(), i, `${i} caught`); }
 });
 
 test('each light out of sight glints at the edge of the picture, below the label, however many boons push that down', () => {
   const room = enter(5), { g, h } = room, f = scatter(room, 5, room.L.guardianSites[0].courtX), drawn = [], home = g.surfaceY(f.home);
-  Object.assign(g, { IW: 130, IH: 173, camX: f.home - 65, ctx: { fillRect(x, y, w, h) { drawn.push([x, y, w, h, this.fillStyle]); }, beginPath() {}, arc() {}, fill() {}, save() {}, restore() {} } });
+  Object.assign(g, { IW: 130, IH: 173, camX: f.home - 65, ctx: { fillRect(x, y, w, h) { drawn.push([x, y, w, h, this.fillStyle]); }, beginPath() {}, arc() {}, fill() {}, save() {}, restore() {}, drawImage() {} } });
   h.window.document.getElementById('perkMenu').getBoundingClientRect = () => ({ left: 200, top: 400, width: 500, height: 130 });
   let behind = 0, plain = 0; f.left = f.limit - 3;
   for (const boons of [0, 9, 17]) {
