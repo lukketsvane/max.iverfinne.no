@@ -882,12 +882,16 @@ function moveEnemyTo(k,x,y,dt,speed){
   var sp=speed*(1+raidPressure()*.035)*Math.pow(.86,(coop?coopTeamPerks():rogueRun.perks).slow||0)*(k.glue>0?.2:1);
   k.vx+=(dx/d*sp-k.vx)*Math.min(1,dt*3);k.vy+=(dy/d*sp-k.vy)*Math.min(1,dt*3);var wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wet;k.y+=k.vy*dt*wet;return d;
 }
-// Where a pest keeps its distance from a plant: on its own side, but only as far out as the rock leaves a clear line.
+// Where a pest keeps its distance from a plant: on its own side, but only as far out as the rock leaves a clear line
+// and a floor lies close enough below for a bomb planted there to reach it.
 function standoff(k,x,dx,dy){
   var L=stageLayout(),side=k.x<x?-1:1,s=k.stand;
   if(!s||s.layout!==L||s.plant!==x||s.side!==side){
     var rock=window.MaxStageLayout.inRock,top=surfaceY(x)-12,d=0,at=function(d){return {x:x+side*d,y:top-(dy-12)*d/dx};};
-    for(;d<dx;d+=2){var q=at(d+8);if(rock(L,q.x,q.y-3)||rock(L,q.x,q.y+3))break;}
+    for(;d<dx;d+=2){
+      var q=at(d+8),soil=bodyFloorY(q.x,q.y),ledge=window.MaxStageLayout.landing(L,q.x,q.y-1,q.x,soil);
+      if(rock(L,q.x,q.y-3)||rock(L,q.x,q.y+3)||(ledge?ledge.y:soil)-q.y>28)break;
+    }
     s=k.stand=at(Math.min(d,dx));s.layout=L;s.plant=x;s.side=side;
   }
   return s;
@@ -991,7 +995,7 @@ function updateEnemyRole(k,dt){
       k.bite=2.8;
       return true;
     }
-    var post=standoff(k,rootAnchor,58,30);moveEnemyTo(k,post.x,post.y,dt,13);
+    var post=standoff(k,rootAnchor,58,26);moveEnemyTo(k,post.x,post.y,dt,13);
     return true;
   }
   if(k.kind===10){

@@ -74,6 +74,27 @@ test('a pest that keeps its distance from a plant never settles inside the rock 
   }
 });
 
+test('a bomb planted on the floor below reaches every pest that keeps its distance from a plant', () => {
+  for (const [stage, at] of [[1, 0], [1, -140], [4, -220], [5, 312], [9, -306], [10, -696], [13, -713], [16, -220], [19, -93]]) {
+    const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: 42 }), g = h.game, S = h.window.MaxStageLayout, P = g.P;
+    g.resetRogueRun('REACH', { classId: 'mech' }); Object.assign(g.rogueRun, { seed: 1, world: stage }); g.activeStageLayout = null; g.runActive = true; g.menuPaused = false;
+    const L = g.stageLayout(), x = g.levelOriginX(stage) + at, p = plot({ id: 1, x, growth: .9, moisture: .9 });
+    for (const kind of [4, 9, 10]) for (const side of [1, -1]) {
+      const k = g.makeKrek(side, false, kind); Object.assign(k, { x: x + side * 90, y: g.surfaceY(x) - 34, raid: true, hp: 50, maxHp: 50 });
+      g.floatKrek = [k]; g.gardenPlots = [p]; g.runHazards = []; g.bombs.length = 0; g.bombCool = 0;
+      const wait = seconds => { for (let t = 0; t < seconds; t += .05) { k.bite = 9; p.health = 1; p.moisture = .9; g.updateKrek(.05); g.updateBombs(.05); } };
+      const [left, below, right] = [-10, 0, 10].map(step => {
+        wait(20);
+        const bx = k.x + step, soil = g.bodyFloorY(bx, k.y), ledge = S.landing(L, bx, k.y - 1, bx, soil), y = ledge ? ledge.y : soil, hp = k.hp;
+        Object.assign(P, { x: bx, y, vx: 0, vy: 0, grounded: true, wet: false, st: 'free', platform: ledge ? ledge.id : null }); g.bombCool = 0;
+        assert.ok(g.throwBomb({ x: bx, y }, 0), 'the bomb is planted'); wait(2.2);
+        return k.hp < hp;
+      });
+      assert.ok(below && (left || right), `garden ${stage} at ${at}, kind ${kind}, side ${side}: hit from the left ${left}, below ${below}, right ${right}`);
+    }
+  }
+});
+
 test('new roles arrive on the next selection, live crowds stay mixed and successive selections differ', () => {
   const { game: g } = fresh();
   const first = Array.from({ length: 4 }, () => g.nextRunEnemyKind());
