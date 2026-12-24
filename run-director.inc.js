@@ -332,34 +332,42 @@ function openLights(f){
   for(var i=0;i<SWARM;i++)if(Number.isFinite(f['x'+i])&&Number.isFinite(f['y'+i]))open.push({x:f['x'+i],y:f['y'+i],i:i});
   return open;
 }
-function lightSwarm(f){
-  // The guide's map knows every floor that can be reached from the plant, and how far it is.
-  growGuideMap();var y=surfaceY(f.home),here=addGuideFloor(f.home,y),gift=addGuideFloor(f.x,f.y+38),spots=[],swarm=[{x:f.home,y:y}],tour=0;
+// Every dry spot within 160 px of x,y with room for a jump, how far it is from there and how far home. The guide's map knows
+// each floor that can be reached; the way back is the same map with every step turned round.
+function roundTrips(x,y){
+  growGuideMap();var here=addGuideFloor(x,y),spots=[];
   while(guideMap.done<guideMap.floors.length)growGuideMap();
-  if(here>=0){
-    // The way back is the same map with every step turned round.
-    var back=guideMap.floors.map(function(q){return {path:q.path,ways:[]};}),holds=guideHolds(f.home,y);
-    guideMap.floors.forEach(function(q,i){
-      q.ways.forEach(function(w){back[w.to].ways.push({fx:w.x,x:w.fx,to:i,cost:w.cost});});
-      if(i!==here&&holds(q))back[here].ways.push({fx:f.home,x:f.home,to:i,cost:0});
-    });
-    var from=guideRoutes(here,f.home),home=guideRoutes(here,f.home,back);
-    guideMap.floors.forEach(function(floor,at){
-      for(var i=guideSpot(floor,f.home-160);i<=guideSpot(floor,f.home+160);i+=4){
-        var q={x:floor.path[i].x,y:floor.path[i].y,at:at};
-        // Any of them may be the last one, so the slowest gardener has to be able to walk home from each in time.
-        if(Math.abs(q.x-f.home)<=160&&guideCost(from,at,q.x)<=400&&guideCost(home,at,q.x)<=40*lightTime({x:q.x,y:q.y-36},{x:f.home,y:y-14})&&
-          !playerWetAt(q.x,q.y)&&jumpRoom(q.x,q.y,26)&&!window.MaxStageLayout.landing(stageLayout(),q.x,q.y-50,q.x,q.y-5)&&
-          !(stageLayout().ladders||[]).some(function(l){return Math.abs(l.x-q.x)<=12&&l.top<q.y&&l.bottom>q.y-38;}))spots.push(q); // Up is a jump there.
-      }
-    });
-  }
-  // One place by the seed, then each as far as possible from the plant and the others. Height counts double.
-  for(var i=0;i<SWARM;i++){
-    var gaps=spots.map(function(q){return Math.min.apply(null,swarm.map(function(p){return Math.hypot(q.x-p.x,(q.y-p.y)*2);}));}),fit=spots.filter(function(q,j){return gaps[j]>=44;});
+  if(here<0)return spots;
+  var back=guideMap.floors.map(function(q){return {path:q.path,ways:[]};}),holds=guideHolds(x,y);
+  guideMap.floors.forEach(function(q,i){
+    q.ways.forEach(function(w){back[w.to].ways.push({fx:w.x,x:w.fx,to:i,cost:w.cost});});
+    if(i!==here&&holds(q))back[here].ways.push({fx:x,x:x,to:i,cost:0});
+  });
+  var from=guideRoutes(here,x),home=guideRoutes(here,x,back);
+  guideMap.floors.forEach(function(floor,at){
+    for(var i=guideSpot(floor,x-160);i<=guideSpot(floor,x+160);i+=4){
+      var q={x:floor.path[i].x,y:floor.path[i].y,at:at,i:i};q.way=guideCost(from,at,q.x);q.home=guideCost(home,at,q.x);
+      if(Math.abs(q.x-x)<=160&&q.way<=400&&q.home<Infinity&&!playerWetAt(q.x,q.y)&&jumpRoom(q.x,q.y,26))spots.push(q);
+    }
+  });
+  return spots;
+}
+// One spot by the seed, then each as far as possible from home and the others. Height counts double.
+function spreadSpots(spots,count,room,turn,home){
+  for(var chosen=[home],i=0;i<count;i++){
+    var gaps=spots.map(function(q){return Math.min.apply(null,chosen.map(function(p){return Math.hypot(q.x-p.x,(q.y-p.y)*2);}));}),fit=spots.filter(function(q,j){return gaps[j]>=room;});
     if(!fit.length)break;
-    swarm.push(i?spots[gaps.indexOf(Math.max.apply(null,gaps))]:fit[(rogueRun.seed+f.world*7)%fit.length]);
+    chosen.push(i?spots[gaps.indexOf(Math.max.apply(null,gaps))]:fit[turn%fit.length]);
   }
+  return chosen;
+}
+function lightSwarm(f){
+  growGuideMap();var y=surfaceY(f.home),L=stageLayout(),tour=0;addGuideFloor(f.home,y);var gift=addGuideFloor(f.x,f.y+38);
+  // Any of them may be the last one, so the slowest gardener has to be able to walk home from each in time. Up is a jump there.
+  var swarm=spreadSpots(roundTrips(f.home,y).filter(function(q){
+    return q.home<=40*lightTime({x:q.x,y:q.y-36},{x:f.home,y:y-14})&&!window.MaxStageLayout.landing(L,q.x,q.y-50,q.x,q.y-5)&&
+      !(L.ladders||[]).some(function(l){return Math.abs(l.x-q.x)<=12&&l.top<q.y&&l.bottom>q.y-38;});
+  }),SWARM,44,rogueRun.seed+f.world*7,{x:f.home,y:y});
   if(swarm.length<4)return;
   // Time for the slowest gardener from where the gift hung, on foot and always to the nearest light, a third as much again
   // and six seconds to look around.
