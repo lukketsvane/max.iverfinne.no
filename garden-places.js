@@ -371,6 +371,65 @@
     }
     return { data: out, w: W, h: H, x: p.x - ox, y: p.y - oy };
   }
+  // The ground of a generated garden: a grown edge, soil with stones in it, and under that the wall of an older floor, down into the dark.
+  // Its masonry is the garden's own: how high a course is, how wide the narrowest stone, how much wider they get.
+  var STRIP = 64, DEEP = 84, WALLS = { 6: [6, 8, 9], 11: [10, 18, 1], 14: [8, 11, 5], 16: [17, 26, 14] }, SKULL = ['.555.', '54545', '50505', '45554', '.424.'];
+  var SOIL = ['#181514', '#231e1b', '#302822'], DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], strips = typeof WeakMap === 'function' ? new WeakMap() : null;
+  // One pixel of that wall: 0 a joint, up to 5 the brightest edge, -1 soil where a stone is missing.
+  function masonry(stage, wx, wy) {
+    var q = WALLS[stage], tall = q[0], row = Math.floor(wy / tall), ry = wy - row * tall, w = q[1] + hash(row, 5) % q[2], off = hash(row * 3 + 1, 7) % w, col = Math.floor((wx + off) / w), rx = wx + off - col * w, h = hash(col * 131 + row, 11);
+    if (h % 7 === 0) return -1;
+    if (stage === 14 && h % 5 === 1 && row % 3 === 0) return +((SKULL[ry - 2] || '')[rx - (w >> 1) + 2]) || 0; // The catacomb's dead look out of their niches.
+    if (!ry || !rx) return 0;
+    if (ry === tall - 1 || rx === w - 1) return 2;
+    if (ry === 1) return h & 1 ? 4 : 5;
+    if (rx === 1) return ry < tall / 2 ? 4 : 2;
+    if (h % 4 === 0 && rx > 2 && rx < w - 3 && ry === 3 + (h >> 3) % Math.max(1, tall - 5) + (rx >> 2) % 2) return 0;
+    return h % 3 === 0 && hash(wx >> 1, wy) % 7 === 0 ? 2 : 3;
+  }
+  function groundPixels(layout, n, ground, wet) {
+    var stage = layout.stage, dressed = dress(STYLES[layout.place.style] || STYLES.stone, stage), st = dressed.st, x0 = n * STRIP, tops = [];
+    for (var x = 0; x < STRIP; x++) tops.push(Math.round(ground(x0 + x)));
+    var top = Math.min.apply(null, tops) - 3, H = Math.max.apply(null, tops) - top + DEEP, out = new Uint8ClampedArray(STRIP * H * 4);
+    var ramp = [st.line].concat(st.shade).map(rgb), moss = st.moss.map(rgb), flower = dressed.flower.map(rgb), soil = SOIL.map(rgb);
+    function put(x, y, c) { if (x < 0 || x >= STRIP) return; var o = (y * STRIP + x) * 4; out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255; }
+    for (x = 0; x < STRIP; x++) {
+      var wx = x0 + x, damp = wet(wx), h = hash(wx, 23), drip = h % 5 === 0 ? 2 + hash(wx, 29) % 4 : h % 2, y0 = tops[x] - top;
+      var bed = 14 + Math.round(5 * Math.sin(wx / 37 + stage) + 3 * Math.sin(wx / 11.3)) + hash(wx >> 1, 47) % 3;
+      for (var d = 0; y0 + d < H; d++) {
+        var wy = tops[x] + d, dim = Math.floor((d - bed) / 15 + DITHER[(wy & 3) * 4 + (wx & 3)] / 16), c;
+        if (d < 2 + drip) c = damp ? soil[d ? 1 : 2] : moss[Math.max(0, (hash(wx >> 1, 7) % 3 ? 2 : 1) - d)];
+        else if (d < bed) {
+          var bx = Math.floor(wx / 9), by = Math.floor((wy + (bx & 1) * 4) / 8), q = hash(bx, by), px = wx - bx * 9 - 2 - q % 3, py = wy + (bx & 1) * 4 - by * 8 - 2, w = 3 + (q >> 4) % 3;
+          c = q % 5 < 2 && d > 5 && px >= 0 && px < w && py >= 0 && py < 2 + (q >> 7) % 2 ? ramp[py ? px === w - 1 ? 2 : 3 : 4] : soil[d < 5 + drip ? 0 : hash(wx >> 1, wy) % 11 ? 1 : 2];
+        } else {
+          var t = d < bed + 2 ? 0 : masonry(stage, wx, wy);
+          c = t < 0 && dim < 3 ? soil[dim < 1 && hash(wx >> 1, wy) % 6 === 0 ? 1 : 0] : ramp[Math.max(0, t - Math.max(0, dim))];
+        }
+        put(x, y0 + d, c);
+      }
+      var r = hash(wx, 37); if (damp) continue;
+      if (r % 3 === 0) put(x, y0 - 1, moss[r % 2 ? 1 : 2]);
+      if (r % 29 === 0) { put(x, y0 - 1, moss[0]); put(x, y0 - 2, flower[1]); put(x - 1, y0 - 2, flower[0]); put(x + 1, y0 - 2, flower[0]); put(x, y0 - 3, flower[2]); }
+    }
+    return { data: out, w: STRIP, h: H, x: x0, y: top };
+  }
+  function drawGround(ctx, layout, camX, camY, W, H, ground, wet) {
+    if (!strips || !layout || !layout.place || !WALLS[layout.stage] || typeof root.ImageData !== 'function') return false;
+    var kept = strips.get(layout), a = Math.floor(camX / STRIP), b = Math.floor((camX + W) / STRIP), made = 0; if (!kept) strips.set(layout, kept = {});
+    for (var n = a - 1; n <= b + 1; n++) {
+      var seen = n >= a && n <= b, s = kept[n];
+      // One strip a frame beyond the picture, so that none is missing when it scrolls in.
+      if (!s && (seen || !made)) {
+        var px = groundPixels(layout, n, ground, wet), cv = root.document.createElement('canvas'); cv.width = px.w; cv.height = px.h;
+        cv.getContext('2d').putImageData(new root.ImageData(px.data, px.w, px.h), 0, 0); s = kept[n] = { canvas: cv, x: px.x, y: px.y }; made++;
+      }
+      if (!seen) continue;
+      var x = s.x - camX, y = s.y - camY + s.canvas.height; ctx.drawImage(s.canvas, x, s.y - camY);
+      if (y < H) { ctx.fillStyle = STYLES[layout.place.style].line; ctx.fillRect(x, y, STRIP, H - y); }
+    }
+    return true;
+  }
   var ledgeCache = typeof WeakMap === 'function' ? new WeakMap() : null;
   function ledgeArt(p, stage) {
     if (!ledgeCache || p.solid || p.place) return null;
@@ -912,7 +971,7 @@
     '..._____|____|_##########_|____|_____...'
   ] });
 
-  var api = { cell: CELL, places: PLACES, styles: STYLES, furnish: furnish, draw: draw, drawFront: drawFront, inside: inside, veilAt: veilAt, rects: rects, bloom: BLOOM, bloomAt: bloomAt, drawBlooms: drawBlooms, ledgePixels: ledgePixels, ledgeArt: ledgeArt, biome: biome };
+  var api = { cell: CELL, places: PLACES, styles: STYLES, furnish: furnish, draw: draw, drawFront: drawFront, inside: inside, veilAt: veilAt, rects: rects, bloom: BLOOM, bloomAt: bloomAt, drawBlooms: drawBlooms, ledgePixels: ledgePixels, ledgeArt: ledgeArt, drawGround: drawGround, biome: biome };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.MaxPlaces = api;
 })(typeof window === 'object' ? window : globalThis);

@@ -132,3 +132,34 @@ test('reference-room material work leaves the approved Crown pixels unchanged', 
 });
 
 module.exports = { loadPlaces, room, drawRoom, digest };
+
+test('the generated gardens stand on ground of their own, true to every pixel of the floor', () => {
+  // Hills with a pond in the middle.
+  const ground = x => 300 + 14 * Math.sin(x / 41), wet = x => x > 200 && x < 260, W = 300, H = 173, walls = new Set();
+  for (const stage of [6, 11, 14, 16]) {
+    const { places, canvases } = loadPlaces(), layout = room(stage, places), camX = 100, camY = 270;
+    const look = () => {
+      const picture = new Map(), put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) picture.set(x + ',' + y, c); }, made = canvases.length;
+      const drawn = places.drawGround({ fillStyle: '', fillRect(x, y, w, h) { for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) put(i, j, this.fillStyle); },
+        drawImage(image, x, y, ...scaled) {
+          assert.ok(Number.isInteger(x) && Number.isInteger(y) && !scaled.length, 'whole pixels at their own size');
+          for (let i = 0; i < image.width; i++) for (let j = 0; j < image.height; j++) { const o = (j * image.width + i) * 4; if (image.pixels[o + 3]) put(x + i, y + j, [...image.pixels.slice(o, o + 3)].join()); }
+        } }, layout, camX, camY, W, H, ground, wet);
+      return { picture, drawn, made: canvases.length - made };
+    };
+    const first = look(), seen = Math.floor((camX + W) / 64) - Math.floor(camX / 64) + 1; assert.equal(first.drawn, true);
+    assert.ok(first.made <= seen + 1, 'at most one strip ahead of the picture in a frame'); look(); look();
+    const again = look(); assert.equal(again.made, 0, 'a strip is baked once'); assert.deepEqual(again.picture, first.picture);
+    for (let x = 0; x < W; x++) {
+      const top = Math.round(ground(camX + x)) - camY, damp = wet(camX + x);
+      for (let y = 0; y < H; y++) if (picture(first, x, y) === (y >= top)) continue; else if (y >= top || y < top - 3 || damp && !wet(camX + x - 1) === !wet(camX + x + 1)) assert.fail(`garden ${stage}: column ${x}, row ${y}, floor ${top}`);
+    }
+    assert.ok(new Set(first.picture.values()).size <= 30, 'the fade stays within the palette');
+    walls.add([...first.picture].filter(([k]) => +k.split(',')[1] > 60 && +k.split(',')[1] < 90).map(([, c]) => c).join('|'));
+  }
+  function picture(look, x, y) { return look.picture.has(x + ',' + y); }
+  assert.equal(walls.size, 4, 'every garden has masonry of its own');
+  const { places, canvases } = loadPlaces(), crown = room(20, places);
+  assert.equal(places.drawGround({}, crown, 0, 200, W, H, ground, wet), false, 'the final court keeps its own floor');
+  assert.equal(places.drawGround({}, { stage: 5, platforms: [] }, 0, 200, W, H, ground, wet), false); assert.equal(canvases.length, 0);
+});

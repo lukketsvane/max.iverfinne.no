@@ -47,6 +47,7 @@
       "tests/coop-handback.test.cjs, tests/coop-reliability.test.cjs and tests/database.test.cjs: a run stays when somebody new joins while the host is away, and when a locked phone lets the server close its room",
       "tests/guardian-acts.test.cjs: three acts, openings, strikes led off the plant and the limit per hit",
       "tests/garden-preload.test.cjs: pictures fetched one garden early and asked for again",
+      "tests/reference-room-skin.test.cjs: gardens 6, 11, 14 and 16 stand on ground with a grown edge, soil and masonry of their own, in the palette of their places",
       "tests/ground-drawing.test.cjs: the ground in one stroke per level stretch; 420 views of all twenty gardens compared pixel for pixel with the build before",
       "tests/run-variety.test.cjs: distant pests stay out of the rock and within reach of a bomb, a healing moth cannot hold a wave, and puzzles, meetings and the hidden glint stand on open soil",
       "tests/last-chance.test.cjs, tests/guide-route.test.cjs, tests/coop-reliability.test.cjs: the countdown, its words, its arrow and its end, alone and shared. A sweep from 3,921 places on every floor of twenty gardens: the slowest gardener comes down to soil by the arrow alone in at most 17.0 seconds running (19.2 before, with 49 places where the arrow led in circles) and 25.9 walking; at 43,032 places PLANT AGAIN appears only where a Tend sows",

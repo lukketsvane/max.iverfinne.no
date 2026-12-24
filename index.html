@@ -6783,11 +6783,13 @@ function frame(now) {
     if(roomAtmosphere.glimpse)drawCampaignBreach(tSec,roomAtmosphere);
   }
   drawLevelScene('before-ground');
+  if(!window.MaxPlaces.drawGround(ctx,stageLayout(),camX,camY,IW,IH,surfaceY,waterAt)){
   drawGround();
   drawTrailAccents();
   drawSoil();
   drawBiomeSoil(tSec);
   drawSurfaceTrim(tSec);
+  }
   drawRocks();
   drawScorches();
   drawLevelScene('after-soil');
