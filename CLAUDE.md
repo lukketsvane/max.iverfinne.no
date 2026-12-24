@@ -117,7 +117,7 @@ Easy must actually feel easy. Do not tune every mode upward because late Hard/In
 
 Easy currently reduces damage, enemy durability, density, wave budget and time-pressure growth and gives a longer opening grace period.
 
-Friendly fire scales with the difficulty's damage factor but not with the clock: a dry blast costs a plant three quarters of an opening bite on every difficulty. A blast that catches a pest spends itself on it and spares the plants (`caught` in `explode`).
+Friendly fire scales with the difficulty's damage factor but not with the clock: a dry blast costs a plant three quarters of an opening bite on every difficulty. A blast that catches a pest spends itself on it and spares the plants (`caught` in `explode`). This and the .2 rule in `enemyHpAfter` hold in the relic modes too.
 
 Rats were intentionally moved later and softened. Current entry gates are documented in `README.md`. Rat variants stage in after common rats; do not put plague/armoured rats back into the opening gardens.
 
@@ -143,7 +143,7 @@ The enemy clock stays superlinear and unbounded; the team answers it the way Ris
 
 - `pressureClock()` is the only clock the enemies' strength reads: every second in this garden in full, a second on the way there a third. Three waves make a garden take two to three minutes, so the campaign has to grow harder by the garden, not by how long the first ones took. Enemy roles still open by garden or `runElapsed`.
 - Every level adds a fifth of base damage to every hit the team lands (`runPlayerPower`), bombs, skills and burns alike.
-- An ordinary pest with less than .2 health left falls (`enemyHpAfter`), and basic health grows a little in every garden instead of doubling at gardens 4, 9 and 14.
+- An ordinary pest with less than .2 health left falls (`enemyHpAfter`), and basic health grows evenly up to garden 16 instead of in jumps at gardens 4, 9 and 14.
 - Kill, raid and shrine XP scale with `runRewardScale()`, the square root of the clock's toughness factor, so levels keep coming while kills slow down. Harvest and seed-shed XP stay flat so the Cultivator snowball does not grow.
 - Every cleared garden and every milestone boss grants one guaranteed boon (`grantRogueLevel`), which waits behind any open choice. Milestone bosses also drop seven seeds.
 - Boon offers are seeded (`MaxBuilds.choices`). One slot continues an invested build: an unlocked capstone, a missing prerequisite toward one, or another owned rank. The other two slots use other paths when available. Max's free starter rover does not count as chosen investment. Class boons still weigh 1.6x in weighted draws, and offers span at least two paths whenever possible.
@@ -690,15 +690,20 @@ Waves, gifts and lights:
 - `drawRunLoot()` draws gifts after the plants so none hangs behind a stalk. Your own
   gift more than 60 px up sheds small pieces down to the ground (`giftFall`); the three
   gifts of a wave and those of teammates do not.
-- Once in a garden the fall of the last plant is not the end (`gardenFell`): it leaves a
-  seed, the pests flee, roaming guardians leave, the broken-off wave starts over and the
-  garden's clock starts afresh, so `lastChance()` counts `QUIET` seconds down to sow
-  again. `rogueRun.fell` holds the garden it happened in, `fellWave` the wave for the
-  record; both travel in the snapshot. Beating the guardian without a living plant
-  starts the countdown afresh.
-  An awake guardian and shrine guards stay. The relic modes keep their own endings.
-- Nobody comes in the first `QUIET` seconds of a new garden, no patrol for `QUIET`
-  seconds after a cleared wave, and a patrol is hurried only after them.
+- Once in a garden the fall of the last plant is not the end (`gardenFell`): its seed goes
+  back into the pocket, its pests run off for good, roaming guardians leave, the
+  broken-off wave starts over and the garden's clock starts afresh, so `lastChance()`
+  counts `CHANCE` seconds down. The slowest gardener needs almost that long from the
+  highest gallery down to soil (`tests/guide-route.test.cjs`). An awake guardian, shrine
+  guards and cache keepers stay. Beating the guardian without a living plant starts the
+  countdown afresh. The relic modes keep their own endings.
+- `chanceSeconds()` is the number on screen. Its label shows over boon cards and in the
+  Crown fight, says what is missing (soil or a seed) and its arrow follows floors a
+  gardener can reach. Altars, the offering and the trader leave the seeds alone meanwhile.
+- `rogueRun.fell` holds the garden it happened in, `fellWave` the wave for the record. Both
+  travel in the snapshot, and so does `krekSpawnT`, so a new host keeps the quiet.
+- Nobody comes in the first `QUIET` seconds after a climb into a new garden, no patrol for
+  `QUIET` seconds after a cleared wave, and a patrol is hurried only after them.
 
 Guardians: a garden's own guardian fights three acts (`guardianActs`). Its health
 holds at each notch until a hit lands in a cyan opening; the bar dims meanwhile.
@@ -716,8 +721,9 @@ ends. A hit on a shield beetle's front glances off instead of flashing.
 
 Guide: `growGuideMap()` maps the floors a gardener can really reach, ladder
 landings included, a little per frame; `guideWay()` picks the route and
-`guideArrow()` draws the only arrow. The exit plant can be taken from a ledge as
-well as from the ground.
+`guideArrow()` draws the only arrow. `guideFall()` leaves out drops through slots no
+wider than the feet, and `nearestSoil()` finds the closest spot where a Tend can sow.
+The exit plant can be taken from a ledge as well as from the ground.
 
 Loading: `fetchGarden()` fetches pictures one garden early. A picture that fails is
 asked for again every four seconds, and plain ledges, ladders and ground stand in

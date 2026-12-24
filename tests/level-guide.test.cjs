@@ -202,7 +202,7 @@ function turtleDrawing(seed = 1) {
     lastPad: null, kitTouch: null, climb: null, bossSeen: { t: 0 }, seedDown: () => false, seedReviveNearby: () => false, worldBanner: 0, secretWord: () => 'FIREFLIES',
     nearestGardenPlot: x => context.gardenPlots.reduce((best, p) => !best || Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best, null),
     drawGuideLabel: (text, cx, y) => { if (atShrine) labels.push([text, cx, y]); else { guide.push(text); rows.push(y); } return { x: 0, y: y - 2, w: 0, h: 11 }; },
-    liveBoss: () => null, bodyFloorY: g.bodyFloorY, surfaceY: g.surfaceY, dryX: x => x, performance: h.window.performance,
+    liveBoss: () => null, bodyFloorY: g.bodyFloorY, surfaceY: g.surfaceY, dryX: x => x, waterAt: g.waterAt, performance: h.window.performance,
     playerWetAt: (x, y) => { const pool = g.waterAt(x); return !!(pool && y > pool.level + 1); }, pickupShown: q => !q.hidden, combatLineClear: g.combatLineClear,
     camX: L.origin - 65, camY: L.authoredSoilY - 190 });
   function draw() { context.tSec += 1; labels.length = arrows.length = rectangles.length = guide.length = rows.length = 0; atShrine = true; context.drawBossEvent(0); atShrine = false; context.drawLevelGuide(0); }

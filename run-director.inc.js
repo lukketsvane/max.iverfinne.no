@@ -646,21 +646,20 @@ function pressureClock(){
   var all=Math.max(0,runElapsed),here=worldLevel()<2&&!rogueRun.fell?all:Math.min(all,+rogueRun.worldElapsed||0);
   return here+(all-here)/3;
 }
-// Once in a garden the fall of the last plant is not the end. It leaves a seed, whatever came for it goes and a wave
-// starts over. The garden's clock does too: as many quiet seconds to sow again as on arriving, and milder enemies.
-var QUIET=12;
-function lastChance(){return rogueRun.fell===worldLevel()?QUIET-rogueRun.worldElapsed:0;}
+// Once in a garden the fall of the last plant is not the end. Its seed goes back into the pocket, whatever came for it
+// leaves and a wave starts over. The garden's clock does too: time to get down from the highest gallery and plant again.
+var QUIET=12,CHANCE=20;
+// The count ends at zero, and the seed of a Tend begun in time has one more second to reach the soil.
+function lastChance(){return rogueRun.fell===worldLevel()?CHANCE+1-rogueRun.worldElapsed:0;}
 function gardenFell(){
-  var p=gardenPlots[gardenPlots.length-1]||P;
   rogueRun.fell=worldLevel();rogueRun.fellWave=gardenWave;rogueRun.worldElapsed=0;rogueRun.overstay=null;
   if(gardenRaidActive&&!(bossEvent&&bossEvent.status==='active')){gardenRaidActive=false;gardenWave--;}
-  gardenRaidT=openingRaidT();krekSpawnT=QUIET;
+  gardenRaidT=openingRaidT();krekSpawnT=CHANCE+1;gardenSeeds=Math.min(99,gardenSeeds+1);
   floatKrek=floatKrek.filter(function(k){
     if(k.overstay)runHazards=runHazards.filter(function(h){return h.guardianOwner!==k.ph;});
-    else if(!k.boss&&!k.eventId){k.raid=false;staggerKrek(k,QUIET);}
+    else if(!k.boss&&!k.eventId&&!k.keeperWorld){k.raid=false;staggerKrek(k,QUIET);}
     return !k.overstay;
   });
-  spawnLooseSeeds(p.x,surfaceY(p.x),1,true);
 }
 function runTimeThreat(){return Math.pow(1+pressureClock()*difficultyProfile().pressure/180,1.7);}
 function runDurabilityScale(k){var d=difficultyProfile(),clock=1+.65*(runTimeThreat()-1);return d.durability*(k&&k.guardianStage?Math.sqrt(clock):clock);}

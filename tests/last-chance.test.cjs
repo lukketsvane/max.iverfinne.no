@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadGame, plot } = require('./game-harness.cjs');
+const { loadGame, plot, fakeAudio } = require('./game-harness.cjs');
 const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
 const room = { id: 'chance', host: ids[0], mode: 'garden', members: ids.map((id, i) => ({ id, slot: i + 1, ready: true })) };
 
@@ -22,24 +22,23 @@ function wave(g, number = 2) {
 function fall(g) { const p = g.gardenPlots[0]; p.health = 0; assert.equal(g.plantFalls(p), true); g.updateGardenFun(.01); return p; }
 function pass(g, seconds) { for (let t = 0; t < seconds - 1e-9; t += .1) { g.updateSeedPickups(.1); g.updateGarden(.1); g.updateGardenFun(.1); g.updateRunCompetition(.1); g.updateRunDirector(.1); g.updateKrek(.1); } }
 
-test('the fall of the last plant breaks the wave off, leaves a seed and gives twelve seconds to sow again', () => {
-  const { game: g } = garden(); wave(g); const threat = g.runTimeThreat(), p = fall(g);
-  assert.equal(g.rogueRun.ended, false); assert.equal(g.gardenRaidActive, false); assert.equal(g.gardenWave, 1, 'the wave starts over');
-  assert.ok(g.lastChance() > 11.9 && g.lastChance() <= 12);
-  assert.equal(leftSeeds(g).length, 1); assert.ok(Math.abs(leftSeeds(g)[0].x - p.x) < 8);
-  assert.ok(g.floatKrek.every(k => !k.raid)); assert.ok(g.runTimeThreat() < threat, 'the garden\'s clock starts afresh'); pass(g, 11.5);
+test('the fall of the last plant breaks the wave off, puts its seed back into the pocket and leaves time to plant again', () => {
+  const { game: g } = garden(); wave(g); g.gardenRaidT = .5; const threat = g.runTimeThreat(); fall(g);
+  assert.equal(g.rogueRun.ended, false); assert.equal(g.gardenRaidActive, false); assert.equal(g.gardenWave, 1, 'the wave starts over'); assert.ok(g.gardenRaidT >= 9);
+  assert.equal(g.chanceSeconds(), g.CHANCE); assert.equal(g.gardenSeeds, 1); assert.equal(leftSeeds(g).length, 0, 'nobody has to fetch it');
+  assert.ok(g.floatKrek.every(k => !k.raid)); assert.ok(g.runTimeThreat() < threat, 'the garden\'s clock starts afresh'); pass(g, g.CHANCE - .5);
   assert.equal(g.floatKrek.length, 0, 'its pests are gone and no others came'); assert.equal(g.rogueRun.ended, false);
   const sown = plot({ id: 2, x: g.P.x, growth: .05, moisture: .8 }); g.gardenPlots.push(sown);
   for (let t = 0; t < 40 && !g.gardenRaidActive; t++) { sown.health = 1; pass(g, 1); }
   assert.equal(g.rogueRun.ended, false); assert.equal(g.gardenWave, 2); assert.equal(g.gardenRaidActive, true);
 });
 
-test('nobody who lets the twelve seconds pass, or loses the garden once more later on, gets another chance there', () => {
-  const late = garden().game; fall(late); pass(late, 11.9); assert.equal(late.rogueRun.ended, false); pass(late, .3); assert.equal(late.rogueRun.ended, true);
+test('nobody who lets the countdown pass, or loses the garden once more later on, gets another chance there', () => {
+  const late = garden().game; fall(late); pass(late, late.CHANCE + .5); assert.equal(late.chanceSeconds(), 0); assert.equal(late.rogueRun.ended, false); pass(late, .7); assert.equal(late.rogueRun.ended, true);
   const { game: g } = garden(); fall(g); pass(g, 3); g.gardenPlots = [plot({ id: 2, x: g.P.x, growth: .5, moisture: .8 })]; pass(g, 5);
-  fall(g); assert.equal(g.rogueRun.ended, false, 'still within the same twelve seconds'); assert.equal(leftSeeds(g).length, 1, 'one seed, not one for each');
-  g.gardenPlots = [plot({ id: 3, x: g.P.x, growth: .5, moisture: .8 })]; pass(g, 5); fall(g); assert.equal(g.rogueRun.ended, true);
-  const next = garden().game; fall(next); next.gardenPlots = [plot({ id: 2, x: next.P.x, growth: 1 })]; next.enterLevel(2, 'local', true); next.P.st = 'free'; pass(next, 20);
+  fall(g); assert.equal(g.rogueRun.ended, false, 'still within the same countdown'); assert.equal(g.gardenSeeds, 1, 'one seed, not one for each');
+  g.gardenPlots = [plot({ id: 3, x: g.P.x, growth: .5, moisture: .8 })]; pass(g, 13.5); fall(g); assert.equal(g.rogueRun.ended, true);
+  const next = garden().game; fall(next); next.gardenPlots = [plot({ id: 2, x: next.P.x, growth: 1 })]; next.enterLevel(2, 'local', true); next.P.st = 'free'; pass(next, 28);
   next.gardenPlots = [plot({ id: 3, x: next.P.x, growth: .5 })]; next.floatKrek = []; fall(next); assert.equal(next.rogueRun.ended, false, 'every garden has its own');
 });
 
@@ -50,39 +49,127 @@ test('a roaming guardian leaves with the rest and only comes back after a full s
   g.updateOverstay(.1); assert.equal(g.rogueRun.overstay.at, 110); assert.equal(g.rogueRun.overstay.pending, false);
 });
 
+test('the sparks and the tune of a beaten guardian are for a beaten one, not for one that leaves or is left behind', () => {
+  const gold = after => {
+    const { game: g } = garden(); g.runActive = true; g.floatKrek = [Object.assign(g.makeStageBoss(5, true), { guardianStage: -1, overstay: true })];
+    g.drawBossBar(.1); g.parts.length = 0; after(g); g.drawBossBar(.1); return g.parts.filter(q => q.c === '245,210,90').length;
+  };
+  assert.equal(gold(g => { g.floatKrek = []; }), 20); assert.equal(gold(fall), 0); assert.equal(gold(g => { g.enterLevel(2, 'local', true); }), 0);
+});
+
 test('a guardian stays where it is, and the word on screen counts the seconds down to the seed and the soil', () => {
   const { game: g } = garden(); const e = g.bossEvent; g.gardenPlots[0].x = e.courtX; g.gardenWave = 3;
   g.startGardenGuardian(); const boss = g.liveBoss(); fall(g);
   assert.equal(g.liveBoss(), boss); assert.equal(g.gardenRaidActive, true); assert.equal(g.gardenWave, 3); assert.equal(e.status, 'active');
-  let word = g.levelGuideObjective(); assert.equal(word.id, 'chance'); assert.match(word.text, /^PICK UP A SEED +12$/); assert.equal(word.target, g.seedPickups[0]);
-  g.gardenSeeds = 1; g.rogueRun.worldElapsed += 4.5; word = g.levelGuideObjective(); assert.match(word.text, /^SOW AGAIN +8$/); assert.notEqual(word.target, boss);
+  let word = g.levelGuideObjective(); assert.equal(word.text, 'LAST PLANT FELL'); g.rogueRun.worldElapsed += 4.5;
+  word = g.levelGuideObjective(); assert.equal(word.text, 'PLANT AGAIN 16'); assert.equal(word.target, undefined);
+  const ledge = g.stageLayout().platforms.find(p => !p.solid && p.w > 20 && g.surfaceY(p.x + p.w / 2) - p.y > 20); Object.assign(g.P, { x: ledge.x + ledge.w / 2, y: ledge.y });
+  word = g.levelGuideObjective(); assert.equal(word.text, 'FIND SOIL 16'); assert.equal(word.target.y, g.surfaceY(word.target.x));
+  g.gardenSeeds = 0; g.spawnLooseSeeds(g.P.x, g.P.y, 1, true); word = g.levelGuideObjective(); assert.equal(word.text, 'PICK UP A SEED 16'); assert.equal(word.target, g.seedPickups[0]);
   g.gardenPlots = [plot({ id: 2, x: g.P.x })]; assert.equal(g.levelGuideObjective().id, 'fight');
 });
 
-test('whoever still beats the guardian gets the full twelve seconds to sow the plant that leads out', () => {
-  const { game: g } = garden(); g.gardenPlots[0].x = g.bossEvent.courtX; g.gardenWave = 3; g.startGardenGuardian(); const boss = g.liveBoss(); fall(g); pass(g, 11);
+test('whoever still beats the guardian gets the full countdown to sow the plant that leads out', () => {
+  const { game: g } = garden(); g.gardenPlots[0].x = g.bossEvent.courtX; g.gardenWave = 3; g.startGardenGuardian(); const boss = g.liveBoss(); fall(g); pass(g, g.CHANCE - 1);
   Object.assign(boss, { hp: .01, phase: 3, exposed: 1 }); g.damagePest(boss, 5, boss.x, {}); assert.equal(g.rogueRun.clearedWorld, 1);
-  pass(g, 11.5); assert.equal(g.rogueRun.ended, false); assert.equal(g.levelGuideObjective().id, 'chance');
+  pass(g, g.CHANCE - .5); assert.equal(g.rogueRun.ended, false); assert.equal(g.levelGuideObjective().text, 'PLANT AGAIN 1');
   g.gardenPlots.push(plot({ id: 2, x: g.P.x })); pass(g, 1); assert.equal(g.rogueRun.ended, false); assert.ok(g.gardenPlots.at(-1).stalk); assert.equal(g.levelGuideObjective().id, 'exit');
 });
 
 test('a run lost in the countdown is remembered with the wave that took the last plant', () => {
   const h = garden(), g = h.game, saved = []; h.window.MaxRunRecords = { uuid: () => 'run', save: run => { saved.push(run.wave); return { record: { id: 'run' }, persisted: true }; } };
-  wave(g, 1); fall(g); pass(g, 12.2); assert.equal(g.rogueRun.ended, true); assert.deepEqual(saved, [1]);
+  wave(g, 1); fall(g); pass(g, g.CHANCE + 1.2); assert.equal(g.rogueRun.ended, true); assert.deepEqual(saved, [1]);
   const [host, friend] = ids.map((id, i) => garden({}, { room, user: { id }, host: i === 0, action() { return true; }, tick() {} }).game);
   wave(host, 3); fall(host); friend.coopState(JSON.parse(JSON.stringify(host.coopCapture()))); friend.coopRoster({ ...room, host: ids[1], members: [room.members[1]] }); friend.P.st = 'free';
-  pass(friend, 12.2); assert.equal(friend.rogueRun.ended, true); assert.equal(friend.gardenWave, 3);
+  pass(friend, friend.CHANCE + 1.2); assert.equal(friend.rogueRun.ended, true); assert.equal(friend.gardenWave, 3);
 });
 
+// The same garden on the host's screen and on a friend's.
+function pair(options) { return ids.map((id, i) => { const h = garden(options, { room: { ...room, members: room.members.map(m => ({ ...m, ...options })) }, user: { id }, host: i === 0, action() { return true; }, tick() {} }); return Object.assign(h.game, { window: h.window }); }); }
+const share = (g, q) => q.coopState(JSON.parse(JSON.stringify(g.coopCapture())));
+function promote(q) { q.coopRoster({ ...room, host: ids[1], members: [room.members[1]] }); q.P.st = 'free'; }
+
 test('friends see the same countdown, and whoever becomes host counts on instead of starting over', () => {
-  const [g, q] = ids.map((id, i) => garden({}, { room, user: { id }, host: i === 0, action() { return true; }, tick() {} }).game);
-  wave(g); fall(g); pass(g, 4); q.coopState(JSON.parse(JSON.stringify(g.coopCapture())));
-  assert.ok(Math.abs(q.lastChance() - g.lastChance()) < .01); assert.equal(q.levelGuideObjective().id, 'chance');
-  q.coopRoster({ ...room, host: ids[1], members: [room.members[1]] }); q.P.st = 'free';
-  pass(q, 7); assert.equal(q.rogueRun.ended, false); pass(q, 1.5); assert.equal(q.rogueRun.ended, true);
+  for (const at of [4, 12]) { // The withered plant itself is gone after eight seconds.
+    const [g, q] = pair(); wave(g); fall(g); pass(g, at + .05); share(g, q);
+    assert.ok(Math.abs(q.lastChance() - g.lastChance()) < .01); assert.equal(q.levelGuideObjective().text, 'PLANT AGAIN ' + (20 - at)); assert.equal(q.gardenSeeds, 1);
+    promote(q); pass(q, 20 - at); assert.equal(q.rogueRun.ended, false); assert.equal(q.floatKrek.length, 0, 'nobody came'); pass(q, 1.5); assert.equal(q.rogueRun.ended, true, 'host changed after ' + at + ' s');
+  }
+});
+
+test('a new host keeps the quiet after a wave and on arriving', () => {
+  const [g, q] = pair(); g.gardenPlots[0].growth = .5; g.gardenRaidActive = true; g.gardenWave = 1; g.gardenRaidT = 0; g.gardenRaidSpawn = 0; g.gardenRaidGrace = 0; g.rogueRun.raidRemaining = 0; g.rogueRun.raidTotal = 5; g.floatKrek = [];
+  pass(g, 2.1); assert.equal(g.gardenRaidActive, false); assert.ok(g.krekSpawnT > 9); const left = g.krekSpawnT; share(g, q); promote(q); assert.ok(Math.abs(q.krekSpawnT - left) < .01, String(q.krekSpawnT));
+});
+
+test('friends see a roaming guardian leave with the rest, not fall', () => {
+  const [g, q] = pair(), fallen = []; g.rogueRun.overstay = null; g.rogueRun.world = q.rogueRun.world = 6; g.activeStageLayout = q.activeStageLayout = null;
+  const roamer = Object.assign(g.makeStageBoss(g.P.x + 60, g.P.y - 40, 'mossback', 6), { overstay: true }); g.floatKrek = [roamer]; share(g, q); assert.equal(q.floatKrek.length, 1);
+  q.window.MaxNativeArt = { enemyDefeated: k => fallen.push(k.bossId) }; fall(g); assert.equal(g.floatKrek.length, 0); share(g, q); assert.equal(q.floatKrek.length, 0); assert.deepEqual(fallen, []);
+});
+
+test('a pest that flees is only gone once nobody can see it any more', () => {
+  const [g] = pair(), friend = g.coop.members[ids[1]], k = Object.assign(g.makeKrek(1, false, 0), { x: g.P.x + 400, flee: 5 }); g.floatKrek = [k];
+  friend.avatar = { ...g.coopAvatar(), x: g.P.x + 400 }; g.updateKrek(.1); assert.equal(g.floatKrek.length, 1); friend.avatar.x = g.P.x; g.updateKrek(.1); assert.equal(g.floatKrek.length, 0);
+});
+
+test('on Hard the countdown also shows beside a friend who is down', () => {
+  const [g] = pair({ difficulty: 'hard' }); fall(g); pass(g, 3); const friend = g.coop.members[ids[1]]; friend.avatar = { ...g.coopAvatar(), x: g.P.x + 6 }; g.seedVital(friend).hp = 0;
+  g.beginGuideLabels(); g.drawRunHud(); const text = [...g.guideLabelQueue].map(q => q.text); g.flushGuideLabels(); assert.ok(g.seedReviveNearby()); assert.ok(text.includes('PLANT AGAIN 17'), text.join());
+});
+
+test('the countdown stays on screen over open boon cards and in the fight with the Crown', () => {
+  const words = g => { g.beginGuideLabels(); g.drawRunHud(); const text = [...g.guideLabelQueue].map(q => q.text); g.flushGuideLabels(); return text; };
+  const h = garden(), g = h.game; wave(g); fall(g); pass(g, 3); g.rogueRun.choice = ['sap', 'blast', 'growth']; assert.deepEqual(words(g), ['PLANT AGAIN 17']);
+  // Beside the cards where they hang from the top right, as on a phone on its side, and below them where they fill the top.
+  const cards = h.window.document.getElementById('perkMenu'), box = () => { g.beginGuideLabels(); g.drawRunHud(); const { x, y, w } = g.guideLabelQueue[0].box; g.flushGuideLabels(); return { x, y, w }; };
+  cards.getBoundingClientRect = () => ({ left: 560, top: 8, width: 390, height: 200 }); assert.ok(box().x > 0 && box().x + box().w <= 560 / 4, JSON.stringify(box()));
+  cards.getBoundingClientRect = () => ({ left: 200, top: 8, width: 500, height: 200 }); assert.ok(box().y >= 208 / 4, JSON.stringify(box()));
+  cards.getBoundingClientRect = () => ({ left: 200, top: 400, width: 500, height: 130 }); assert.ok(box().y < 30, JSON.stringify(box()));
+  g.gardenPlots.push(plot({ id: 2, x: g.P.x })); assert.deepEqual(words(g), [], 'other words still wait until a boon is chosen');
+  const crown = garden().game; crown.enterLevel(20, 'local', true); crown.P.st = 'free'; crown.P.y = crown.surfaceY(crown.P.x); crown.gardenSeeds = 0; crown.floatKrek = [];
+  crown.gardenPlots = [plot({ id: 1, x: crown.bossEvent.courtX, growth: 1, moisture: .8 })]; crown.gardenWave = 3; crown.startGardenGuardian(); assert.equal(crown.liveBoss().bossId, 'hollow-crown');
+  assert.deepEqual(words(crown), []); fall(crown); crown.rogueRun.worldElapsed += 3; assert.match(words(crown).join(), /^(PLANT AGAIN|FIND SOIL) 17$/);
+});
+
+test('nothing takes the last seed out of the pocket while the countdown runs, and a Tend begun in time still counts', () => {
+  const h = garden(), g = h.game; fall(g); g.sheet2Ready = false;
+  const e = Object.assign(g.runEncounters[0], { x: g.P.x, y: g.P.y, cost: 1, done: false, locked: false, active: false, floor: null }); g.crouchGardenAction();
+  assert.equal(e.active, false, 'the altar waits'); assert.equal(g.gardenPlots.filter(p => !p.dead).length, 1, 'the same Tend plants the seed'); assert.equal(g.gardenSeeds, 0);
+  const w = garden().game; fall(w); w.gardenSeeds = 5; w.updateWonders(.1);
+  Object.assign(w.wonders, { pz: 'offering', pzx: w.P.x, pzy: w.P.y, pzd: 0 }); for (let i = 0; i < 30; i++) w.updatePuzzle(.1);
+  Object.assign(w.wonders, { t: 1, en: 'trader', enx: w.P.x, eny: w.P.y, end: 0 }); for (let i = 0; i < 30; i++) w.updateMeeting(.1); assert.equal(w.gardenSeeds, 5);
+  const late = garden(), q = late.game; fall(q); q.sheet2Ready = true; q.runActive = true; q.menuPaused = false; for (let i = 0; i < 30; i++) late.tick(16);
+  q.rogueRun.worldElapsed = q.CHANCE + .7; late.key('keydown', ' '); for (let i = 0; i < 70; i++) late.tick(16); assert.equal(q.rogueRun.ended, false); assert.equal(q.gardenPlots.filter(p => !p.dead).length, 1);
+});
+
+test('what came for the plant runs off facing the way it goes, on the widest screen too, and does not come back', () => {
+  for (const wide of [240, 480]) for (const side of [-20, 20]) {
+    const { game: g } = garden(); g.rogueRun.world = 12; g.IW = wide; wave(g); const p = g.gardenPlots[0];
+    g.floatKrek = [0, 1, 3, 5, 10, 8, 8].map((kind, i) => { const k = g.makeKrek(1, false, kind); return Object.assign(k, { x: p.x + side, y: kind === 8 ? g.surfaceY(p.x + side) - 5 : g.P.y - 14 - i * 3, raid: true }); });
+    fall(g); g.updateKrek(.1); g.floatKrek.forEach(k => { g.updateRat(k, .1); assert.equal(k.face, Math.sign(k.x - g.P.x), `kind ${k.kind}`); if (k.kind === 8) assert.equal(k.ratState, 'run'); });
+    pass(g, 12); assert.equal(g.floatKrek.length, 0, `${wide} px`);
+  }
+});
+
+test('whoever guards something stays: a shrine guard, and the keepers of a cache, whose gift can still be won', () => {
+  const { game: g } = garden(); wave(g); const guard = Object.assign(g.makeKrek(1, false, 0), { eventId: 4 });
+  Object.assign(g.wonders, { t: 1, en: 'keeper', enx: g.P.x, eny: g.P.y, ens: 1, ent: 1, end: 0, keeperRemaining: 0, keeperKills: 0 });
+  const keepers = [0, 1].map(kind => Object.assign(g.makeKrek(1, false, kind), { keeperWorld: 1 })); g.floatKrek.push(guard, ...keepers); fall(g);
+  assert.equal(guard.flee, 0); for (const k of keepers) { assert.equal(k.flee, 0); k.hp = .1; g.damagePest(k, 1, k.x); } assert.equal(g.wonders.keeperKills, 2);
+});
+
+test('one chime for the fall, a tick for every second and one last chime where the run ends', () => {
+  const h = garden(), g = h.game, tones = [], FALL = 466, farewell = list => list.filter((q, i) => q === 311 && list[i + 1] === 262).length; h.window.AudioContext = fakeAudio(tones); Object.assign(g, { runActive: true, menuPaused: false }); h.key('keydown', 'ArrowLeft'); h.key('keyup', 'ArrowLeft');
+  const listen = seconds => { tones.length = 0; for (let t = 0; t < seconds; t += .05) h.tick(50); return [...tones]; };
+  listen(1); const p = g.gardenPlots[0]; p.health = 0; g.plantFalls(p); g.krekSpawnT = 99; let heard = listen(1); assert.ok(heard.includes(FALL)); assert.equal(farewell(heard), 0);
+  heard = listen(10); assert.equal(farewell(heard), 0, 'the plant is counted as lost without a second one'); assert.ok(Math.abs(heard.filter(q => q === 196).length - 10) <= 1, String(heard));
+  heard = listen(11); assert.equal(g.rogueRun.ended, true); assert.equal(farewell(heard), 1, 'the run closes with a sound'); g.showRunResult(); assert.equal(farewell(listen(2)), 0);
 });
 
 test('the relic modes keep their own end', () => {
-  const { game: g } = garden({ mode: 'last-seed' }); assert.equal(g.lastChance(), 0);
-  g.updateGardenFun(.1); assert.equal(g.rogueRun.fell | 0, 0);
+  for (const mode of ['last-seed', 'high-tide']) {
+    const { game: g } = garden({ mode }), p = g.gardenPlots[0]; p.health = 0; assert.equal(g.plantFalls(p), true); g.updateGardenFun(.1);
+    assert.equal(g.lastChance(), 0, mode); assert.equal(g.chanceSeconds(), null); assert.equal(g.rogueRun.fell | 0, 0); assert.equal(g.gardenSeeds, 0);
+  }
 });

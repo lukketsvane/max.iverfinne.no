@@ -58,12 +58,12 @@ function seedObjective(){
 }
 // Seeds and water need the soil itself: not a ledge above it, a floor below it or a pool on it.
 function overSoil(){
-  var y=surfaceY(P.x);
-  return P.y<=y+4&&!playerWetAt(P.x,y)&&!window.MaxStageLayout.landing(stageLayout(),P.x,P.y-1,P.x,y-5);
+  var y=surfaceY(P.x),ledge=window.MaxStageLayout.landing(stageLayout(),P.x,P.y-1,P.x,y);
+  return P.y<=y+4&&!playerWetAt(P.x,y)&&!(ledge&&ledge.y<y-4);
 }
 function plantObjective(control){
   if(overSoil())return {id:'plant',text:control+' TO PLANT',ink:'#a7c68c'};
-  var x=dryX(P.x);return {id:'plant',text:'FIND SOIL TO PLANT',ink:'#a7c68c',target:{x:x,y:surfaceY(x)}};
+  var x=dryX(P.x);return {id:'soil',text:'FIND SOIL TO PLANT',ink:'#a7c68c',target:nearestSoil()||{x:x,y:surfaceY(x)}};
 }
 function waterObjective(plant,control){
   return {id:'water',text:Math.abs(plant.x-P.x)<18&&overSoil()?control+' TO WATER':'WATER YOUR PLANT',ink:'#91c9dc',target:plant};
@@ -101,12 +101,16 @@ function gardenObjective(){
   if(plant.moisture<.5||plant.growth<=.12)return waterObjective(plant,control);
   return {id:'prepare',text:'WAVE '+(gardenWave+1)+' IN '+time,ink:'#a7c68c',target:plant};
 }
-// The last plant fell: the seconds left to sow another, or none.
-function chanceSeconds(){return gardenPlots.some(function(p){return !p.dead;})?0:Math.max(0,Math.ceil(lastChance()));}
+// The last plant fell: the count down to zero for planting another, or null.
+function chanceSeconds(){var left=lastChance();return left>0&&!gardenPlots.some(function(p){return !p.dead;})?Math.max(0,Math.ceil(left-1)):null;}
 function levelGuideObjective(){
   if(!runActive||rogueRun.ended||relicRunMode())return null;
   var world=worldLevel(),exit=exitStalk(),chance=chanceSeconds();
-  if(chance){var sow=gardenSeeds?plantObjective(''):seedObjective();return {id:'chance',text:(gardenSeeds?'SOW AGAIN':sow.text)+'  '+chance,ink:'#ffae71',target:sow.target};}
+  if(chance!=null){
+    var next=gardenSeeds?plantObjective(''):seedObjective();
+    next.text=chance>CHANCE-2?'LAST PLANT FELL':({plant:'PLANT AGAIN',soil:'FIND SOIL'}[next.id]||next.text)+' '+chance;
+    next.ink='#ffae71';next.urgent=true;return next;
+  }
   if(rogueRun.clearedWorld===world)return {id:'exit',text:'CLIMB',ink:'#ddd7a0',target:exit?{x:exit.x,y:surfaceY(exit.x)}:null,label:'EXIT'};
   var e=bossEvent;if(!e||e.stage!==world||e.status!=='active')return gardenObjective();
   var boss=floatKrek.find(function(k){return k.bossId==='hollow-crown'&&k.guardianStage===world&&k.hp>0;}),text='GUARDIAN',target={x:e.courtX,y:e.courtY},label='GUARDIAN';
@@ -133,7 +137,7 @@ function addGuideFloor(x,y){
   var i=guideFloor(x,y),cost=0;if(i>=0)return i;
   var path=walkFloor(Math.round(x),y,GUIDE_RANGE,true).sort(function(a,b){return a.x-b.x;});
   // Wading is half as fast as walking.
-  path.forEach(function(q){q.cost=cost+=playerWetAt(q.x,q.y)?4:2;});
+  path.forEach(function(q){q.cost=cost+=playerWetAt(q.x,q.y)?4:2;q.soil=Math.abs(q.y-surfaceY(q.x))<=4&&!waterAt(q.x)&&!window.MaxStageLayout.landing(guideMap.layout,q.x,q.y-18,q.x,q.y-5);});
   return path.length?guideMap.floors.push({path:path,ways:[]})-1:-1;
 }
 function addGuideWay(q,x,y,ladder){
@@ -157,6 +161,11 @@ function mapGuideLedge(f,p){
   }
   if(best)addGuideWay(best.q,best.x,p.y);
 }
+// Where a fall lands, or null through a slot no wider than the feet.
+function guideFall(x,y){
+  var S=window.MaxStageLayout,L=guideMap.layout,falls=[-2,0,2].map(function(d){var soil=bodyFloorY(x+d,y),ledge=S.landing(L,x+d,y-6,x+d,soil);return ledge?ledge.y:soil;});
+  return Math.max.apply(null,falls)-Math.min.apply(null,falls)>12?null:falls[1];
+}
 function mapGuideEnds(f){
   // A ladder is got on and off at both ends and at every landing it passes.
   (guideMap.layout.ladders||[]).forEach(function(q){
@@ -168,7 +177,7 @@ function mapGuideEnds(f){
     // Right beside the edge comes last: it only adds a gap too narrow for the wider steps.
     [8,12,16,20,24,28,4].forEach(function(d){
       var x=q.x+side*d,y=bodyFloorY(x,q.y-GUIDE_RISE),ledge=null;
-      if(y>q.y-6){y=bodyFloorY(x,q.y);ledge=window.MaxStageLayout.landing(guideMap.layout,x,q.y+1,x,y);if(ledge&&(x<ledge.x+2||x>ledge.x+ledge.w-2))return;if(ledge)y=ledge.y;}
+      if(y>q.y-6){y=bodyFloorY(x,q.y);ledge=window.MaxStageLayout.landing(guideMap.layout,x,q.y+1,x,y);if(ledge&&(x<ledge.x+2||x>ledge.x+ledge.w-2)||guideFall(x,q.y)==null)return;if(ledge)y=ledge.y;}
       if(seen.indexOf(y)>=0||!guideHop(q,x,y))return;
       seen.push(y);addGuideWay(q,x,y);
     });
@@ -195,12 +204,27 @@ function guideRoutes(){
   }
   return routes;
 }
+function currentRoutes(){
+  if(!guideMap.routes||tSec-guideMap.at>.2||tSec<guideMap.at){guideMap.routes=guideRoutes();guideMap.at=tSec;}
+  return guideMap.routes;
+}
+// The nearest soil by the ways there are: straight below there may be none, or no way down.
+function nearestSoil(){
+  var best=null,least=Infinity;
+  if(guideMap.layout===stageLayout())currentRoutes().forEach(function(n){
+    var f=guideMap.floors[n.at],from=guideSpot(f,n.x);
+    [-1,1].forEach(function(side){
+      // With soil on both sides: right at an edge a Tend finds rock or water.
+      for(var i=from,q;(q=f.path[i])&&n.cost+Math.abs(q.cost-f.path[from].cost)<least;i+=side)
+        if([i-2,i,i+2].every(function(j){return f.path[j]&&f.path[j].soil;})){best=q;least=n.cost+Math.abs(q.cost-f.path[from].cost);return;}
+    });
+  });
+  return best;
+}
 // How far a spot is and the first step towards it, or null where no way is known.
 function guideWay(x,y){
   var L=stageLayout();if(guideMap.layout!==L)return null;
-  var soil=bodyFloorY(x,y),ledge=window.MaxStageLayout.landing(L,x,y-1,x,soil),at=guideFloor(x,ledge?ledge.y:soil);
-  if(!guideMap.routes||tSec-guideMap.at>.2||tSec<guideMap.at){guideMap.routes=guideRoutes();guideMap.at=tSec;}
-  var n=at>=0&&guideMap.routes[at];
+  var soil=bodyFloorY(x,y),ledge=window.MaxStageLayout.landing(L,x,y-1,x,soil),at=guideFloor(x,ledge?ledge.y:soil),n=at>=0&&currentRoutes()[at];
   return n?{cost:n.cost+guideWalk(guideMap.floors[at],n.x,x),first:n.first}:null;
 }
 // One arrow: on the next step of the way, or at the edge of the screen it lies beyond. Anything alive is pointed at directly.
@@ -208,9 +232,9 @@ function guideArrow(q,top){
   if(!q.target)return null;
   var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'||q.id==='firefly'&&lightsCarry()?null:guideWay(x,y),step=way&&way.first,dir='down',sx,sy;
   function seen(){sx=Math.round(x-camX);sy=Math.round(y-camY);return sx>=7&&sx<=IW-7&&sy>=top&&sy<=IH-20;}
-  if(seen()&&(!step||q.id!=='plant'&&q.id!=='summon')){
-    // The shrine marks itself only up close; seen from further away it could be any altar.
-    return q.id==='summon'&&(Math.abs(P.x-x)>=44||Math.abs(P.y-y)>=32)?{x:sx-2,y:Math.max(top+15,sy-29),dir:'down'}:null;
+  if(seen()&&(!step||q.id!=='plant'&&q.id!=='soil'&&q.id!=='summon')){
+    // Soil looks much like stone. The shrine marks itself only up close; seen from further away it could be any altar.
+    return q.id==='soil'||q.id==='summon'&&(Math.abs(P.x-x)>=44||Math.abs(P.y-y)>=32)?{x:sx-2,y:Math.max(top+15,sy-(q.id==='soil'?14:29)),dir:'down'}:null;
   }
   if(step){
     x=step.x;y=step.y;
@@ -245,7 +269,7 @@ function drawLevelGuide(boonCount){
   growGuideMap();
   var rows=Math.ceil(boonCount/8),top=safeTopArt()+15+Math.max(0,rows-1)*11;
   drawGuideTarget(q,top);
-  if(rogueRun.choice||kitTouch&&kitTouch.kit||climb&&climb.exit||P.st==='float'||seedDown()||seedReviveNearby())return;
+  if(!q.urgent&&(rogueRun.choice||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
   if(q.id==='choice'){
     var sx=Math.round(q.target.x-camX),sy=Math.round(q.target.y-camY+Math.sin(tSec*2.5+(q.target.ph||0)));
     if(sx>=8&&sx<IW-8&&sy>=top+12&&sy<IH-18){
@@ -262,8 +286,14 @@ function drawLevelGuide(boonCount){
   if(q.id==='exit')text=exitStalk()&&stalkInReach(exitStalk())?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text='NEXT WAVE IN '+Math.ceil(gardenRaidT);
   if((q.id==='seed'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
-  var bounds=drawGuideLabel(text,IW/2,top+2,q.ink);
-  if(worldBanner>0&&secretWord())drawGuideLabel(secretWord(),IW/2,bounds.y+bounds.h+5);
+  var cx=IW/2,y=top+2;
+  if(rogueRun.choice){
+    // Beside or below the boon cards where those hang from the top.
+    var cards=perkMenu.getBoundingClientRect(),view=cv.getBoundingClientRect(),s=IW/view.width,left=(cards.left-view.left)*s;
+    if((cards.top-view.top)*s<y+12){if(left>=text.length*6+8)cx=left/2;else y=(cards.top+cards.height-view.top)*s+4;}
+  }
+  var bounds=drawGuideLabel(text,cx,y,q.ink);
+  if(worldBanner>0&&!rogueRun.choice&&secretWord())drawGuideLabel(secretWord(),IW/2,bounds.y+bounds.h+5);
   if(q.id==='calling'||q.id==='firefly'){
     var fill=q.id==='calling'?bossEvent.hold:rogueRun.firefly.left/rogueRun.firefly.limit;
     ctx.fillStyle='#45504d';ctx.fillRect(bounds.x,bounds.y+bounds.h,bounds.w,2);

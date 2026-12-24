@@ -134,7 +134,7 @@ function updatePuzzle(dt){
   }else if(z==='rune'){
     if(gardenPlots.some(function(p){return !p.dead&&Math.abs(p.x-x)<10&&p.growth>=.5;}))wonderDone(3,1);
   }else if(z==='offering'||z==='lantern'){
-    var valid=z==='offering'?gardenSeeds>=2:runPlayers().some(function(a){return a.p.lampLit>.45&&Math.abs(a.p.x-x)<12&&Math.abs(a.p.y-y)<8;});
+    var valid=z==='offering'?gardenSeeds>=2&&chanceSeconds()==null:runPlayers().some(function(a){return a.p.lampLit>.45&&Math.abs(a.p.x-x)<12&&Math.abs(a.p.y-y)<8;});
     wonderHold.pz=valid&&wonderStill(x,y,10)?(wonderHold.pz||0)+dt:0;
     if(wonderHold.pz>=2.5){
       if(z==='offering')gardenSeeds-=2;
@@ -211,7 +211,7 @@ function updateMeeting(dt){
     wonderHold.en=wonderStill(x,wonders.eny,12)?(wonderHold.en||0)+dt:0;
     if(wonderHold.en>=2){gardenPlots.forEach(function(p){if(!p.dead&&Math.abs(p.x-x)<100){p.moisture=1;p.health=clamp01(p.health+.15);p.pulse=1;}});wonderGift();meetDone(1,0);}
   }else if(e==='trader'){
-    wonderHold.en=wonderStill(x,wonders.eny,12)&&gardenSeeds>=3?(wonderHold.en||0)+dt:0;
+    wonderHold.en=wonderStill(x,wonders.eny,12)&&gardenSeeds>=3&&chanceSeconds()==null?(wonderHold.en||0)+dt:0;
     if(wonderHold.en>=1.5){gardenSeeds-=3;meetDone(0,1);}
   }else if(e==='fledgling'){
     var near=null,nd=14;runPlayers().forEach(function(a){var d=Math.abs(a.p.x-x);if(d<nd&&Math.abs(a.p.y-wonders.eny)<30){near=a;nd=d;}});

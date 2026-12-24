@@ -3378,16 +3378,17 @@ function bossBarY(){
   return r.height>0?Math.min(IH-14,Math.floor((limit-r.top)*IH/r.height)-8):IH-14;
 }
 function drawBossBar(dt){
-  var k=runActive&&!rogueRun.ended?liveBoss():null;
+  var k=runActive&&!rogueRun.ended?liveBoss():null,here=worldLevel()+':'+(rogueRun.fell|0);
   if(!k){
-    if(bossSeen.id&&runActive&&!rogueRun.ended){
+    // One that went with the last plant, or was left behind on the way up, was not beaten.
+    if(bossSeen.id&&bossSeen.here===here&&runActive&&!rogueRun.ended){
       shake=Math.min(3,shake+3);chime([196,262,330,392,523,659],.07,.06);
       for(var i=0;i<40;i++)parts.push({x:bossSeen.x+(Math.random()-.5)*20,y:bossSeen.y-Math.random()*20,vx:(Math.random()-.5)*40,vy:-12-Math.random()*30,l:1+Math.random()*1.4,m:1.2,c:i&1?'245,210,90':'236,232,220'});
     }
     bossSeen.id='';return;
   }
   if(bossSeen.id!==k.bossId){bossSeen={id:k.bossId,t:2.6,ghost:1,x:k.x,y:k.y};shake=Math.min(3,shake+2.5);chime([98,131,98,147,196],.18,.07);}
-  bossSeen.x=k.x;bossSeen.y=k.y;
+  bossSeen.x=k.x;bossSeen.y=k.y;bossSeen.here=here;
   var f=Math.max(0,Math.min(1,k.hp/k.maxHp));
   bossSeen.t=Math.max(0,bossSeen.t-dt);bossSeen.ghost=Math.max(f,bossSeen.ghost-dt*.4);
   if(k.bossId==='hollow-crown'&&!k.tideBoss)return;
@@ -3545,6 +3546,8 @@ function updateRunCompetition(dt){
   rogueRun.worldElapsed=(+rogueRun.worldElapsed||0)+dt;
 }
 function showRunResult(){
+  // A lost run closes with a chime of its own, once.
+  if(!runWon&&heard){heard=null;runCue('lost');}
   if(perkMenu)perkMenu.style.display='none';
   if(!window.MaxRunResults)return;
   if(crownResultPresentation&&crownResultPresentation.run===rogueRun)return;
@@ -4411,7 +4414,7 @@ function enterLevel(n,ascenderId,physicalAscent){
   seedPickups.length=0;
   gardenSeeds=Math.min(99,gardenSeeds+seedCount(2+Math.min(2,carried)));
   gardenWave=0;gardenRaidT=openingRaidT();gardenRaidActive=false;gardenRaidSpawn=0;gardenRaidGrace=0;roundLastSecond=-1;
-  krekSpawnT=12;gardenBossSpawned=false;raidLostStart=gardenStats.lost||0;
+  krekSpawnT=QUIET;gardenBossSpawned=false;raidLostStart=gardenStats.lost||0;
   rogueRun.plantedThisWorld=false;rogueRun.raidTotal=0;rogueRun.raidRemaining=0;rogueRun.raidThreat=0;
   rogueRun.worldElapsed=0;rogueRun.world=n;rogueMeta.bestWorld=Math.max(rogueMeta.bestWorld|0,n);
   gardenScore+=500*n;
@@ -4573,7 +4576,7 @@ function drawRunHud(){
   if(!runActive||rogueRun.ended)return;
   if(lastSeedMode()){drawLastSeedHud();drawRoster();return;}
   if(campaignDamageMode())drawGardenerVitals();
-  var crown=crownPresentationBoss();if(crown){drawCrownHud(crown);return;}
+  var crown=crownPresentationBoss();if(crown){drawCrownHud(crown);if(chanceSeconds()!=null)drawLevelGuide(0);return;}
   drawLevelTallies(worldLevel());
   var boons=runHudBoons();
   for(var i=0;i<boons.length;i++){var pos=runHudIconPosition(i);drawTinyBoon(boons[i].id,pos.x,pos.y,boons[i].count);}
@@ -4602,9 +4605,9 @@ function updateGardenFun(dt){
   var active=0,alive=0;
   for(var i=0;i<gardenPlots.length;i++)if(!gardenPlots[i].dead){alive++;if(gardenPlots[i].growth>.12)active++;}
 
-  if((gardenPlots.length>0||rogueRun.plantedThisWorld)&&alive===0){
+  if((gardenPlots.length>0||rogueRun.plantedThisWorld||rogueRun.fell===worldLevel())&&alive===0){
     if(rogueRun.fell!==worldLevel())gardenFell();
-    if(lastChance()<=0)endRogueRun();
+    if(lastChance()<=0&&!(task&&task.kind==='sow'))endRogueRun();
     return;
   }
   if(rogueRun.clearedWorld===worldLevel())return;
@@ -4750,14 +4753,15 @@ function updateKrek(dt){
     patrol.patrol=true;patrol.scout=!active;floatKrek.push(patrol);rogueRun.patrolIndex=patrolIndex+1;krekSpawnT=runPatrolInterval();
   }
   // Nobody comes before there has been time to look around and sow.
-  if(!active&&floatKrek.length===0&&rogueRun.worldElapsed>QUIET)krekSpawnT=Math.min(krekSpawnT,4);
+  if(!active&&floatKrek.length===0&&rogueRun.worldElapsed>QUIET&&lastChance()<=0)krekSpawnT=Math.min(krekSpawnT,4);
   for(var i=floatKrek.length-1;i>=0;i--){
     // A pest that is parried can take others with it.
     if(i>=floatKrek.length)continue;
     var k=floatKrek[i],pressure=raidPressure();k.flash=Math.max(0,k.flash-dt*5);k.guard=Math.max(0,(k.guard||0)-dt);k.think-=dt;k.bite=Math.max(0,k.bite-dt);k.lampCooldown=Math.max(0,(k.lampCooldown||0)-dt);k.hitStaggerCooldown=Math.max(0,(k.hitStaggerCooldown||0)-dt);k.startle=Math.max(0,(k.startle||0)-dt);
     if(k.glue>0)k.glue-=dt;
     if(k.burn>0){var burnContext=mycelBurnContext(k),burnStep=Math.min(dt,k.burn);k.burn-=burnStep;var burnDamage=burnStep*k.burnRate*runPlayerPower()/runDurabilityScale(k);k.hp=enemyHpAfter(k,burnDamage);if(k.hp<=0){floatKrek.splice(i,1);burstKrek(k,burnContext);continue;}if(k.burn<=0)mycelSetBurnCause(k,null);}
-    if(k.flee>0&&!k.boss&&!isRat(k)){if(k.divePhase)cancelPestDive(k);k.windup=0;k.attackTarget=null;k.flee-=dt;var dir=k.x<(Number.isFinite(k.fleeFromX)?k.fleeFromX:P.x)?-1:1;k.vx+=(dir*38-k.vx)*dt*2;k.vy+=(-18-k.vy)*dt*1.5;var wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wet;k.y+=k.vy*dt*wet;if(!k.raid&&!k.eventId&&Math.abs(k.x-P.x)>IW*1.2){floatKrek.splice(i,1);continue;}continue;}
+    if(k.flee>0&&!k.boss&&!k.raid&&!k.eventId&&runPlayers().every(function(a){return Math.abs(k.x-a.p.x)>Math.min(IW,330)*1.2;})){floatKrek.splice(i,1);continue;}
+    if(k.flee>0&&!k.boss&&!isRat(k)){if(k.divePhase)cancelPestDive(k);k.windup=0;k.attackTarget=null;k.flee-=dt;var dir=k.x<(Number.isFinite(k.fleeFromX)?k.fleeFromX:P.x)?-1:1;if(k.flee>1)k.face=dir;k.vx+=(dir*38-k.vx)*dt*2;k.vy+=(-18-k.vy)*dt*1.5;var wet=mechWetFactor(k)*mycelSlowFactor(k);k.x+=k.vx*dt*wet;k.y+=k.vy*dt*wet;continue;}
     var lamp=!k.boss&&k.lampCooldown<=0&&runPlayers().find(function(a){return a.p.lampLit>.45&&Math.hypot(k.x-a.p.x,k.y-(a.p.y-12))<42;});
     if(lamp){k.lampCooldown=7;staggerKrek(k,.85);k.fleeFromX=lamp.p.x;continue;}
     if(lastSeedEnemy(k,dt))continue;
@@ -5052,7 +5056,7 @@ function crouchGardenAction() {
   if(P.tun>0)return false;
   if(coopGuest()){
     if(!P.grounded||P.wet||task||P.st!=='free')return false;
-    if(interactEncounter())return true;
+    if(chanceSeconds()==null&&interactEncounter())return true;
     var nearStalk=stalkAt(P.x,P.y-4,9);if(nearStalk&&requestClimb(nearStalk,true))return true;
     if(Math.abs(P.y-surfaceY(P.x))>4)return false;
     if(!coopAction('grow'))return false;
@@ -5060,7 +5064,7 @@ function crouchGardenAction() {
     if(sheet2Ready)embody(nearby?'water':'sow',P.x,function(){});return true;
   }
   if (!P.grounded || P.wet || task || P.st !== 'free') return false;
-  if(interactEncounter())return true;
+  if(chanceSeconds()==null&&interactEncounter())return true;
 
   var stalk=stalkAt(P.x,P.y-4,9);if(stalk&&!coopActor&&requestClimb(stalk,true))return true;
   if(Math.abs(P.y-surfaceY(P.x))>4)return false;
@@ -5929,10 +5933,11 @@ function listenRun(){
   }
   if(now.ward&&!b.ward)pickupNotice={text:'Garden shield',count:3,life:1.7};
   if(b.ward&&!now.ward)pickupNotice={text:'Blocked',count:0,life:1};
-  if(now.chance&&now.chance<b.chance)chime([now.chance>3?196:262],0,.026,'run:chance');
+  if(now.chance!=null&&now.chance<b.chance)chime([now.chance>3?196:262],0,.026,'run:chance');
   if(shrine)chime([440,659],.1,.036,'shrine:found');
   if(hurt)runCue('hurt',Math.abs(hurt.x-P.x));
-  ['fall','lost','raid','clear','trial','done'].forEach(function(k){if(now[k]>b[k])runCue(k);});
+  // The plant that started the countdown has had its farewell.
+  ['fall','lost','raid','clear','trial','done'].forEach(function(k){if(now[k]>b[k]&&(k!=='lost'||lastChance()<=0))runCue(k);});
   if(now.level!==b.level){if(b.level)runCue('boon');if(now.level)runCue('level');}
   if(fuse)sfx('fuse',Math.hypot(fuse.x-P.x,fuse.y-P.y));
   if(now.circuit&&b.circuit){

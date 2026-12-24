@@ -22,13 +22,13 @@ const stateNames = [
   'activeStageLayout', 'charge', 'coop', 'heldUp', 'heldR', 'dodgeBuf', 'bombs', 'feathers', 'bombCool', 'krekSpawnT',
   'runLoot', 'runEncounters', 'runHazards', 'booms',
   'ctx',
-  'bossEvent', 'guardianView', 'worldBanner', 'guideMap',
+  'bossEvent', 'guardianView', 'worldBanner', 'guideMap', 'guideLabelQueue', 'CHANCE',
   'WALK_V',
   'COMBAT_PROFILES', 'GARDEN_BOSSES', 'PEST_BIRDS',
 ];
 const functionNames = [
   'listenHaptics', 'setRumble', 'rumble',
-  'actorSkills', 'alternateSkill', 'classSkillFeedback', 'drawSkillPip', 'loadoutSkillSpec', 'loadoutSkillState', 'loadoutSkillAllowed', 'loadoutSkillWorld', 'useLoadoutSkill', 'updateOverstay', 'runTimeThreat', 'runRaidLimit', 'runDamageScale',
+  'actorSkills', 'alternateSkill', 'classSkillFeedback', 'drawSkillPip', 'loadoutSkillSpec', 'loadoutSkillState', 'loadoutSkillAllowed', 'loadoutSkillWorld', 'useLoadoutSkill', 'updateOverstay', 'runTimeThreat', 'runRaidLimit', 'raidPressure', 'runRaidInterval', 'runPatrolInterval', 'raidBudget', 'pressureClock', 'makeRat', 'runDamageScale',
   'enemyUnlocked', 'waveEnemyKind', 'nextRunEnemyKind', 'updateGardenFun', 'updateRunDirector', 'makeStageWeather', 'updateStageWeather', 'runPatrolLimit', 'openingRaidT',
   'secretEventFor', 'rollSecrets', 'updateSecrets', 'rollWonders', 'rollMeeting', 'updateWonders', 'updatePuzzle', 'updateMeeting', 'secretStarLive', 'grantWish', 'wonderLog',
   'baseSurfaceY', 'naturalPondNear', 'pondNear', 'pondInBucket', 'pondsInView', 'terrainY', 'nextPond', 'pondDeco', 'populatePond', 'updateSwans', 'spawnFlyers', 'updateFlyers',
@@ -78,13 +78,26 @@ const functionNames = [
   'beginClimb',
   'useClassSkill', 'mossSlam', 'braceShove',
   'SLIGO_KINDS', 'plantGardenSeed',
-  'drawGardenScene', 'buildSurfCache', 'drawGround', 'drawBiomeSoil', 'plantFalls', 'liveBoss', 'plantCollection', 'lastChance', 'updateGarden', 'startGardenGuardian', 'giftFall',
+  'drawGardenScene', 'buildSurfCache', 'drawGround', 'drawBiomeSoil', 'plantFalls', 'liveBoss', 'plantCollection', 'lastChance', 'chanceSeconds', 'seedReviveNearby', 'drawRunHud', 'showRunResult', 'playerSupportY', 'updateGarden', 'startGardenGuardian', 'giftFall',
 ];
 const exposure = `\nglobalThis.game = {${functionNames.join(',')}};\n` +
   stateNames.map(name => `Object.defineProperty(game, '${name}', {
     get() { return ${name}; }, set(value) { ${name} = value; }
   });`).join('\n');
 const instrumented = source.replace(/\}\)\(\);\s*$/, `${exposure}\n})();`);
+
+// An AudioContext that only notes the pitch every tone starts at.
+function fakeAudio(tones) {
+  const param = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, node = () => ({ gain: param, Q: param, frequency: param, threshold: param, knee: param, ratio: param, attack: param, release: param, connect() {}, disconnect() {}, start() {}, stop() {} });
+  let now = 0;
+  return class {
+    state = 'running'; sampleRate = 8000; resume() {}
+    get currentTime() { return now += 1; }
+    createOscillator() { return { ...node(), frequency: { ...param, setValueAtTime(pitch) { tones.push(pitch); } } }; }
+    createBuffer(channels, length) { return { getChannelData: () => new Float32Array(length) }; }
+    createGain() { return node(); } createBiquadFilter() { return node(); } createDynamicsCompressor() { return node(); } createBufferSource() { return node(); }
+  };
+}
 
 function loadGame(saved = {}) {
   const storage = new Map(Object.entries(saved));
@@ -210,4 +223,4 @@ function fell(g, k) {
   for (; k.hp > 0; k.phase++) { k.exposed = 1; g.damagePest(k, 1e6, k.x); if (k.phase > 3) throw new Error('the guardian outlived its last act'); }
 }
 
-module.exports = { loadGame, plot, fell };
+module.exports = { loadGame, plot, fell, fakeAudio };

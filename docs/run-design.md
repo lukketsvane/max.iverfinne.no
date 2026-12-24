@@ -25,7 +25,7 @@ The first player starting an empty garden chooses Easy, Medium, Hard or Insane. 
 
 An attempt begins in Garden 1 and ends at the Hollow Crown in Garden 20.
 
-Each normal garden has three optional preparation raids and a mandatory guardian at one of three seeded shrine destinations. Grow a plant in its court and tend the shrine to awaken it. Defeating the guardian opens the physical exit. Time pressure continues to rise throughout the attempt and is not reset by moving to a new garden; patrols continue after a clear.
+Each normal garden has three optional preparation raids and a mandatory guardian at one of three seeded shrine destinations. Grow a plant in its court and tend the shrine to awaken it. Defeating the guardian opens the physical exit. Time pressure keeps rising: every second in a garden counts in full, a second on the way there a third. Patrols come between waves and stop after the last one and once the guardian has fallen.
 
 The campaign climbs from deep vaults through buried works and underworld faults. Gardens 1–17 have no outdoor sky. The first small dawn breaches appear high above the routes in gardens 18–19; garden 20 emerges into a radioactive hellscape at sunrise for the Hollow Crown. Exit climbs stay underground before the final emergence.
 
@@ -115,10 +115,10 @@ Rats are a later-game threat and should not dominate the opening.
 
 Current intended first access:
 
-- Easy: Garden 10 or roughly 9 minutes.
-- Medium: Garden 8 or roughly 7 minutes.
-- Hard: Garden 7 or roughly 6 minutes.
-- Insane: Garden 6 or roughly 5 minutes.
+- Easy: Garden 12.
+- Medium: Garden 10.
+- Hard: Garden 9.
+- Insane: Garden 8.
 
 Common rats appear first. Black, albino and plague variants stage in later. Rats were deliberately slowed and softened after playtesting; do not restore the original early high-damage tuning without explicit direction.
 

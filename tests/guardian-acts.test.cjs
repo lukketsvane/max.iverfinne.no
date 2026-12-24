@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadGame, plot } = require('./game-harness.cjs');
+const { loadGame, plot, fakeAudio } = require('./game-harness.cjs');
 
 function fight(stage, difficulty = 'medium') {
   const h = loadGame({ __randomSeed: 42 }), g = h.game;
@@ -78,19 +78,6 @@ test('no single hit takes more than a third of a plant, or of a gardener on Hard
   for (let i = 0; i < 3; i++) { hard.seedVital().shield = 0; hard.damageGardener(null, 24 * hard.runDamageScale()); left.push(Math.round(hard.seedVital().hp)); }
   assert.deepEqual(left, [67, 33, 0], 'a gardener on Hard falls at the third hit too');
 });
-
-// An AudioContext that only notes the pitch every tone starts at.
-function fakeAudio(tones) {
-  const param = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, node = () => ({ gain: param, Q: param, frequency: param, threshold: param, knee: param, ratio: param, attack: param, release: param, connect() {}, disconnect() {}, start() {}, stop() {} });
-  let now = 0;
-  return class {
-    state = 'running'; sampleRate = 8000; resume() {}
-    get currentTime() { return now += 1; }
-    createOscillator() { return { ...node(), frequency: { ...param, setValueAtTime(pitch) { tones.push(pitch); } } }; }
-    createBuffer(channels, length) { return { getChannelData: () => new Float32Array(length) }; }
-    createGain() { return node(); } createBiquadFilter() { return node(); } createDynamicsCompressor() { return node(); } createBufferSource() { return node(); }
-  };
-}
 
 test('the end of an act rings out and a blow on the held guard only thuds, while the bar dims', () => {
   const { h, g, k } = fight(3), tones = [], fills = [], BREAK = 784;

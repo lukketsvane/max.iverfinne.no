@@ -650,7 +650,7 @@ function coopCapture(){
     secrets:coopPlain(secrets),yeet:coopPlain(yeet),wonders:coopPlain(wonders),sligoMeat:sligoMeat.map(coopPlain),fighters:classFighters.map(coopPlain),shots:classShots.slice(-48).map(function(s){return s.kind==='spore'?coopMycelShot(s,worldLevel(),members):Object.assign(coopPlain(s),{perks:coopPlain(s.perks||{})});}).filter(function(s){return !!s;}),
     difficulty:rogueRun.difficulty,seed:rogueRun.seed,worldElapsed:rogueRun.worldElapsed,fell:rogueRun.fell|0,fellWave:rogueRun.fellWave|0,patrolIndex:rogueRun.patrolIndex||0,enemyDirector:coopPlain(rogueRun.enemyDirector||{seen:0,last:-1,serial:0}),ascender:rogueRun.ascenderId||'',ended:rogueRun.ended,won:runWon,cleared:rogueRun.clearedWorld||0,bossDefeated:!!rogueRun.bossDefeated,
     expedition:runExpedition?coopPlain(runExpedition):null,bossEvent:bossEvent?coopPlain(bossEvent):null,overstay:rogueRun.overstay?coopPlain(rogueRun.overstay):null,
-    raid:{active:gardenRaidActive,timer:gardenRaidT,remaining:rogueRun.raidRemaining||0,total:rogueRun.raidTotal||0,threat:rogueRun.raidThreat||0,grace:gardenRaidGrace,spawn:gardenRaidSpawn,bossSpawned:gardenBossSpawned},
+    raid:{active:gardenRaidActive,timer:gardenRaidT,remaining:rogueRun.raidRemaining||0,total:rogueRun.raidTotal||0,threat:rogueRun.raidThreat||0,grace:gardenRaidGrace,spawn:gardenRaidSpawn,patrol:krekSpawnT,bossSpawned:gardenBossSpawned},
     firefly:rogueRun.firefly?coopPlain(rogueRun.firefly):null,fireflyWard:rogueRun.fireflyWard,fireflyClaims:(rogueRun.fireflyClaims||0)&7,
     loot:runLoot.map(function(q){var out=coopPlain(q);delete out.claiming;return out;}),encounters:runEncounters.map(coopPlain),hazards:capturedHazards,stageWeather:stageWeather?coopPlain(stageWeather):null,
     plants:gardenPlots.map(coopPlain),garden:rogueRun.garden.map(coopPlain),seedsOnGround:seedPickups.slice(0,180).map(coopPlain),collected:Object.keys(seedCollected),dust:seedDust,
@@ -686,7 +686,7 @@ function coopState(s){
   var previousSeed=rogueRun.seed,previousCleared=rogueRun.clearedWorld;
   if(Number.isInteger(s.seed))rogueRun.seed=s.seed>>>0;
   if(Number.isFinite(s.worldElapsed))rogueRun.worldElapsed=Math.max(0,s.worldElapsed);
-  rogueRun.fell=s.fell|0;rogueRun.fellWave=s.fellWave|0;
+  var justFell=rogueRun.fell!==(s.fell|0);rogueRun.fell=s.fell|0;rogueRun.fellWave=s.fellWave|0;
   if(Number.isSafeInteger(s.patrolIndex))rogueRun.patrolIndex=Math.max(0,Math.min(1e9,s.patrolIndex));
   if(s.enemyDirector){var ed=s.enemyDirector;rogueRun.enemyDirector={seen:(ed.seen|0)&4095,last:Number.isInteger(ed.last)&&ed.last>=0&&ed.last<=11?ed.last:-1,serial:Number.isSafeInteger(ed.serial)?Math.max(0,Math.min(1e9,ed.serial)):0};}
   var previousWorld=worldLevel(),wasEnded=rogueRun.ended;
@@ -715,7 +715,7 @@ function coopState(s){
   rogueRun.overstay=s.overstay&&s.overstay.stage===s.world?coopPlain(s.overstay):null;
   if(!relicRunMode()){
     gardenRaidActive=!!(bossEvent&&bossEvent.status==='active');
-    if(s.raid){gardenRaidActive=!!s.raid.active;gardenRaidT=s.raid.timer;gardenRaidGrace=s.raid.grace;gardenRaidSpawn=s.raid.spawn;gardenBossSpawned=!!s.raid.bossSpawned;rogueRun.raidRemaining=s.raid.remaining;rogueRun.raidTotal=s.raid.total;rogueRun.raidThreat=s.raid.threat;}
+    if(s.raid){gardenRaidActive=!!s.raid.active;gardenRaidT=s.raid.timer;gardenRaidGrace=s.raid.grace;gardenRaidSpawn=s.raid.spawn;if(Number.isFinite(s.raid.patrol))krekSpawnT=s.raid.patrol;gardenBossSpawned=!!s.raid.bossSpawned;rogueRun.raidRemaining=s.raid.remaining;rogueRun.raidTotal=s.raid.total;rogueRun.raidThreat=s.raid.threat;}
   }
   runEncounters=Array.isArray(s.encounters)?s.encounters.slice(0,4).map(coopPlain):[];
   runHazards=Array.isArray(s.hazards)?s.hazards.slice(0,32).filter(function(h){return h&&typeof h==='object';}).map(coopPlain):[];
@@ -723,7 +723,8 @@ function coopState(s){
   if(s.secrets&&typeof s.secrets==='object')secretSync(s.secrets);if(s.yeet&&typeof s.yeet==='object')yeetSync(s.yeet);
   if(s.wonders&&typeof s.wonders==='object')wonderSync(s.wonders);
   if(previousWorld===s.world&&(!s.ended||s.won)&&window.MaxNativeArt){
-    floatKrek.forEach(function(k){if((k.boss||isRat(k))&&!s.pests.some(function(q){return q.kind===k.kind&&q.bossId===k.bossId&&q.ph===k.ph;}))window.MaxNativeArt.enemyDefeated(k,s.time);});
+    // A roaming guardian leaves unbeaten when the last plant falls.
+    floatKrek.forEach(function(k){if((k.boss||isRat(k))&&!(k.overstay&&justFell)&&!s.pests.some(function(q){return q.kind===k.kind&&q.bossId===k.bossId&&q.ph===k.ph;}))window.MaxNativeArt.enemyDefeated(k,s.time);});
   }
   floatKrek=s.pests.map(function(k){var out=coopPlain(k);if(typeof mycelCapturePestEvents==='function')Object.assign(out,mycelCapturePestEvents(k));if(Array.isArray(k.nodes))out.nodes=k.nodes.slice(0,6).filter(function(n){return n&&Number.isFinite(n.x)&&Number.isFinite(n.y)&&Number.isFinite(n.hp);}).map(coopPlain);if(isRat(out))out.ratPrediction=0;out.target=gardenPlots.find(function(p){return p.id===k.targetId;});out.attackTarget=gardenPlots.find(function(p){return p.id===k.attackTargetId&&!p.dead;});out.mechWet=Number.isFinite(k.mechWet)?Math.max(0,Math.min(2,k.mechWet)):0;out.mechWetBonus=out.mechWet>0&&k.mechWetBonus===1?1:0;['rattusDriveEvent','rattusStompEvent','rattusFollowupEvent'].forEach(function(field){out[field]=Number.isSafeInteger(k[field])&&k[field]>=0&&k[field]<=1e9?k[field]:0;});out.mechFanWetEvent=Number.isSafeInteger(k.mechFanWetEvent)&&k.mechFanWetEvent>=0&&k.mechFanWetEvent<=1e9?k.mechFanWetEvent:0;return out;});
   coopCairnSourceFamilies(floatKrek,runHazards);

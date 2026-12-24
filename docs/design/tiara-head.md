@@ -29,7 +29,7 @@ on the ground, takes double damage and stays reachable by a two-second bomb.
 At one-third health newly committed attacks move 10% faster and jump higher.
 Jump height is frozen when its warning ends; threshold damage cannot teleport
 an airborne head. The
-ordinary run clock continues scaling durability and damage; after a minute
+enemies' ordinary clock continues scaling durability and damage; after a minute
 the wait following recovery is shorter, preserving the full damage window.
 
 The head's action, committed destination, movement clock, last landing clock

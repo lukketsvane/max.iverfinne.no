@@ -14,12 +14,14 @@ function garden(world, seed) {
 function phone(g) { g.IW = 130; g.IH = 173; g.camX = Math.round(g.P.x) - 65; g.camY = Math.round(g.P.y) - 110; }
 
 // The slowest gardener walks to the foot of each step the guide names, then hops, climbs or drops, and knows nothing else.
-function follow(g, spot) {
-  const P = g.P; let step = null;
+// A function names the spot anew in every frame and none once they are there.
+function follow(g, target, top = 48) {
+  const P = g.P; let step = null, spot = target;
   const toward = x => Math.abs(x - P.x) < 1.5 ? 0 : Math.sign(x - P.x);
   for (let t = 0; t < 90; t += DT) {
     g.tSec += DT; g.growGuideMap();
-    if (P.grounded && Math.abs(P.x - spot.x) <= 10 && Math.abs(P.y - spot.y) <= 6) return t;
+    if (typeof target === 'function') { if (P.grounded && !target()) return t; spot = target() || spot; }
+    else if (P.grounded && Math.abs(P.x - spot.x) <= 10 && Math.abs(P.y - spot.y) <= 6) return t;
     let axis = 0, climb = 0;
     if (P.st === 'ladder') { climb = step && step.y < step.fy ? -1 : 1; if (step && step.y < step.fy ? P.y < step.y - 1 : P.y > step.y - 5) axis = climb = 1; }
     else if (!P.grounded) axis = step ? toward(step.x) : 0;
@@ -38,7 +40,8 @@ function follow(g, spot) {
     }
     g.heldL = axis < 0; g.heldR = axis > 0; g.heldDown = climb > 0;
     if (climb) g.heldUp = climb < 0; else if (P.vy > 0 || P.grounded && !step) g.heldUp = false;
-    g.updatePlayer(DT, { axis, top: 48 });
+    // Whoever runs slows down in front of the edge they step or jump off.
+    g.updatePlayer(DT, { axis, top: P.grounded && Math.abs(P.x - (step ? step.fx : spot.x)) > 12 ? top : 48 });
   }
   return 'out of time';
 }
@@ -56,9 +59,26 @@ test('a gardener who follows nothing but the guide reaches every shrine of the t
 });
 
 function stand(g, x, y) {
-  Object.assign(g.P, { x, y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: null });
+  Object.assign(g.P, { x, y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: null, ladderRegrab: 0 });
   g.tSec += 1; g.growGuideMap(); phone(g);
 }
+
+test('from every gift, altar, shrine and cache the arrow leads the slowest gardener, running, to soil before the last plant\'s countdown ends', () => {
+  const late = [];
+  for (let world = 1; world <= 20; world++) {
+    const g = garden(world, 1), L = g.stageLayout(), P = g.P, soil = () => { const q = g.levelGuideObjective(); return q.id === 'soil' ? q.target : null; };
+    const spots = [...L.rewards, ...g.runEncounters, ...L.guardianSites, ...(L.place ? L.place.caches : [])];
+    Object.assign(g, { gardenPlots: [], gardenSeeds: 1, floatKrek: [] }); Object.assign(g.rogueRun, { fell: world, worldElapsed: 3 });
+    for (const [i, q] of spots.entries()) {
+      const y = g.playerSupportY(q.x, Number.isFinite(q.y) ? q.y : g.surfaceY(q.x)); stand(g, q.x, y); while (g.guideMap.done < g.guideMap.floors.length) g.growGuideMap();
+      const t = follow(g, soil, 88), name = `garden ${world}, spot ${i} at ${Math.round(q.x - L.origin)}, ${Math.round(y - g.surfaceY(L.origin))}`;
+      if (typeof t !== 'number') late.push(`${name}: ${t}`); else if (t + 1.5 > g.CHANCE) late.push(`${name}: ${t.toFixed(1)} s`);
+      g.updatePlayer(DT, { axis: 0, top: 48 }); g.crouchGardenAction(); if (g.gardenPlots.length !== 1) late.push(`${name}: no Tend plants at ${Math.round(P.x - L.origin)}`);
+      Object.assign(g, { gardenPlots: [], gardenSeeds: 1, task: null }); P.st = 'free';
+    }
+  }
+  assert.deepEqual(late, []);
+});
 
 test('the arrow leads to the ladder, not into the wall between the gardener and the shrine', () => {
   const g = garden(3, 1), site = g.stageLayout().guardianSites.find(s => s.id.includes('east-pier-watch'));
