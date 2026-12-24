@@ -287,13 +287,15 @@ test('divers sweep in high from the side of their group, one after the other, an
       Object.assign(P, { x, y: ground, vx: 0, vy: 0, st: 'free', grounded: true });
       for (const k of raid(g)) {
         if (!came.has(k)) { came.set(k, { now, side: Math.sign(k.x - x) }); assert.ok(Math.abs(k.x - x) > 90 && Math.abs(k.y - ground + 72) < 4, `garden ${stage}: ${Math.round(k.x - x)},${Math.round(k.y - ground)}`); }
-        const q = came.get(k); if (k.divePhase === 1 && !q.warned) { q.warned = now; const h = g.runHazards.find(h => h.id === k.diveHazard); assert.ok(h && h.x === x && h.type === 'gust' && Math.abs(h.tell - 1.21) < .05, 'the mark on the floor under the gardener'); }
+        const q = came.get(k); if (k.divePhase === 1 && !q.warned) { q.warned = now; const h = g.runHazards.find(h => h.id === k.diveHazard); assert.ok(h && h.x === x && h.type === 'gust' && Math.abs(h.tell - 1.21) < .05, 'the mark on the floor under the gardener'); assert.ok(Math.abs(k.x - x) <= 36, `it falls steeply, from ${Math.round(k.x - x)} px beside`); }
         if (k.divePhase === 2 && !q.fell) { q.fell = now; falls.push(now); assert.ok(now - q.warned > .8, `${(now - q.warned).toFixed(2)} s of warning`); }
       }
     });
     const first = [...came.values()].slice(0, 3); assert.ok(falls.length >= 3 && first.every(q => q.fell), `garden ${stage}: ${falls.length} fell`);
     assert.equal(new Set(first.map(q => q.side)).size, 1, 'a group keeps to its side'); for (let i = 1; i < 3; i++) assert.ok(first[i].now - first[i - 1].now > .6 && falls[i] - falls[i - 1] > .5, 'one after the other');
   }
+  const w = before('divers', { stage: 5 }), { g, x } = w; run(w, 2.5); g.floatKrek = []; const side = Math.sign(g.levelGuideObjective().target.x - x); assert.ok(g.rogueRun.raidRemaining > 0);
+  run(w, 5, () => raid(g).length > 0); assert.equal(Math.sign(raid(g)[0].x - x), side, 'the arrow told the truth');
 });
 
 test('a step aside and the diver crashes; a hit sends it on to the plant with a smaller bite; nobody dives twice', () => {
@@ -316,7 +318,10 @@ test('a step aside and the diver crashes; a hit sends it on to the plant with a 
 
 test('divers end their wave alone where the gardener stands far from the plant', () => {
   const w = before('divers', { stage: 5 }), { g, x } = w, P = g.P, away = x - 420, y = g.surfaceY(away); w.p.health = 1;
-  assert.ok(run(w, 60, () => { Object.assign(P, { x: away, y, vx: 0, vy: 0, st: 'free', grounded: true }); w.p.health = 1; raid(g).forEach(k => { if (k.diver && k.diveCool > 90 && !k.divePhase) g.damagePest(k, 50, k.x); }); return !g.gardenRaidActive; }) > 0);
+  assert.ok(run(w, 60, () => { Object.assign(P, { x: away, y, vx: 0, vy: 0, st: 'free', grounded: true }); w.p.health = 1; raid(g).forEach(k => {
+    if (k.diver && k.diveCool > 90 && !k.divePhase) g.damagePest(k, 50, k.x);
+    else if (k.diver && !k.divePhase && !k.diveCool && k.vx) { assert.equal(Math.sign(k.target ? k.target.x - k.x : k.vx), Math.sign(away - k.x), 'it looks where it flies'); k.target = w.p; }
+  }); return !g.gardenRaidActive; }) > 0);
 });
 
 test('the second group dives at the friend, whose dodge counts as well', () => {
@@ -328,4 +333,7 @@ test('the second group dives at the friend, whose dodge counts as well', () => {
   run(w, 20, () => { still(); return friends.length; }); assert.ok(own.length >= 3 && own.every(k => k.diveX === x), 'the first group dives at the host'); const [k] = friends; assert.ok(k);
   m.dodge = { world: 5, expires: 1e12 }; run(w, 3, () => { still(); return !k.divePhase; }); assert.ok(!host.floatKrek.includes(k), 'past the friend it crashes');
   m.dodge = null; run(w, 4, () => { still(); return friends.length > 1 && !friends[1].divePhase; }); assert.ok(host.floatKrek.includes(friends[1]), 'the next one hits');
+  // The third was on its way to the friend when the friend went down: it turns to the gardener who still stands.
+  host.floatKrek = []; let k3; run(w, 20, () => { still(); k3 = raid(host).find(k => k.diver && !k.divePhase && !k.diveCool); return k3; }); host.rogueRun.difficulty = 'hard'; m.vital = { hp: 0, max: 100 }; host.P.x = x; k3.x = fx + 40;
+  run(w, .2, () => { still(); }); assert.ok(k3.vx > 100, `toward the host, ${k3.vx}`);
 });
