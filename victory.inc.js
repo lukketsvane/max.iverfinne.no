@@ -18,8 +18,8 @@ var cardRound=0;
 function openChoice(){var t=fell&&!fell.roaming?tSec-fell.at:9;return t>=0&&t<2.4||rogueRun.choiceRound!==cardRound&&giftsFirst()?null:rogueRun.choice;}
 function giftsFirst(){
   if(rogueRun.firefly)return true;
-  if(gardenWave>=FINAL_WAVE||!gardenPlots.some(function(p){return !p.dead&&p.growth>.12;}))return false;
-  if(gardenRaidActive)return !gardenBossSpawned&&!rogueRun.raidRemaining&&!floatKrek.some(function(k){return k.raid&&k.hp>0;});
+  if(relicRunMode()||gardenWave>=FINAL_WAVE||!gardenPlots.some(function(p){return !p.dead&&p.growth>.12;}))return false;
+  if(gardenRaidActive)return !rogueRun.raidRemaining&&!floatKrek.some(function(k){return k.raid;});
   return gardenRaidT>=8&&runLoot.some(function(q){return (q.owner||'')===(coop?coop.me:'')&&offersFireflies(q);});
 }
 // Cards that have been shown stay. A new run counts from the start.

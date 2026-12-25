@@ -4722,10 +4722,10 @@ function pestDefended(k,context,ownerBuild){
   if(bonus){spawnLooseSeeds(k.x,k.y,bonus);}
   grantRogueXP(runReward(k&&(k.queen||k.boss)?7:(k&&k.elite?3:1)));if(k&&k.boss&&!k.overstay)grantRogueLevel();gardenAction(k&&k.queen?520:(k&&k.elite?180:55),k&&k.queen?65:(k&&k.elite?30:10),k&&k.queen?'DRONNING':(k&&k.elite?'STORKREK':'FORSVAR'),context);
 }
-// Scared for good, it drops what it carries and takes wing. A scout brings nothing else, scared or beaten.
+// Scared for good, it leaves the wave, drops what it carries and takes wing. A scout brings nothing else, scared or beaten.
 function scarePest(k,x){
-  if(!k.scout)pestDefended(k);else if(k.stolen)spawnLooseSeeds(k.x,k.y,k.stolen,true);
-  k.keeperWorld=0;pestFeathers(k,3);staggerKrek(k,2.5);k.stolen=0;k.fleeFromX=x;k.vy=-40-70*h1(k.ph);k.raid=false;k.leaving=1;
+  k.raid=false;if(!k.scout)pestDefended(k);else if(k.stolen)spawnLooseSeeds(k.x,k.y,k.stolen,true);
+  k.keeperWorld=0;pestFeathers(k,3);staggerKrek(k,2.5);k.stolen=0;k.fleeFromX=x;k.vy=-40-70*h1(k.ph);k.leaving=1;
 }
 function burstKrek(k,context,ownerBuild){
   if(k.overstay)runHazards=runHazards.filter(function(h){return h.guardianOwner!==k.ph;});

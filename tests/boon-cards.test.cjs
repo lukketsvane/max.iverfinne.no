@@ -79,15 +79,21 @@ test('after a wave the gifts go first: new cards wait for the chase, or until ei
 });
 
 test('a boon that comes with the last pest of a wave, or for the wave itself, lets the gifts go first, too', () => {
-  for (const last of [true, false]) {
+  for (const [last, scared] of [[true], [false], [true, true]]) {
     const t = open(0), { g, menu } = t, shown = () => { assert.equal(menu.style.visibility, g.openChoice() ? '' : 'hidden', 'not even for one picture'); return !!g.openChoice(); };
-    const pests = [1, 2].map(() => Object.assign(g.makeKrek(1, false, 0), { raid: true, hp: 1 })), falls = k => { g.rogueRun.next = last ? 1 : 1e9; g.damagePest(k, 9, k.x); g.floatKrek = g.floatKrek.filter(q => q.hp > 0); };
+    const pests = [1, 2].map(() => Object.assign(g.makeKrek(1, false, 0), { raid: true, hp: 1 })), falls = k => { g.rogueRun.next = last ? 1 : 1e9; if (scared) g.scarePest(k, 0); else g.damagePest(k, 9, k.x); g.floatKrek = g.floatKrek.filter(q => q.hp > 0); };
     Object.assign(g, { gardenWave: 1, gardenRaidActive: true, gardenRaidT: 0, gardenRaidSpawn: 9, floatKrek: pests.slice() }); Object.assign(g.rogueRun, { raidTotal: 5, raidRemaining: 0 });
     falls(pests[0]); assert.equal(shown(), last, 'one in the middle of a wave shows at once'); g.updateGardenFun(1 / 60); assert.ok(g.gardenRaidActive); while (t.waiting()) g.chooseRoguePerk(g.rogueRun.choice[0].id);
     falls(pests[1]); assert.equal(!!g.rogueRun.choice, last); assert.equal(shown(), false); if (!last) g.rogueRun.next = 1;
     g.updateRise(); g.updateGardenFun(1 / 60); assert.ok(!g.gardenRaidActive); assert.equal(g.runLoot.filter(q => q.choiceGroup).length, 3); assert.equal(shown(), false); g.updateRise(); assert.equal(shown(), false);
     g.chooseRoguePerk(g.rogueRun.choice[0].id); assert.ok(g.rogueRun.choice, 'one for the wave and one for experience');
   }
+});
+
+test('a boon shows at once while more pests are still to come, and always in Last Seed, which has no gifts', () => {
+  const { g } = open(0), { game: seed } = loadGame({ __randomSeed: 7 }); seed.resetRogueRun('SEED', { classId: 'mech', mode: 'last-seed' }); seed.plantGardenSeed(seed.P.x); seed.gardenPlots[0].growth = 1;
+  Object.assign(g, { gardenWave: 1, gardenRaidActive: true, floatKrek: [Object.assign(g.makeKrek(1, false, 0), { raid: true })] }); Object.assign(g.rogueRun, { raidTotal: 5, raidRemaining: 1 }); while (!seed.floatKrek.length) seed.updateLastSeed(.2);
+  for (const q of [g, seed]) { q.rogueRun.next = 1; q.damagePest(q.floatKrek[0], 1e6, q.floatKrek[0].x); assert.equal(q.floatKrek.length, 0); assert.ok(q.rogueRun.choice); assert.ok(q.openChoice()); }
 });
 
 test('each friend waits only for their own gifts', () => {
