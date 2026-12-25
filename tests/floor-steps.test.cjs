@@ -44,6 +44,21 @@ test('a painted floor that rises a few pixels carries every walking gardener onw
   for (const [stage, count] of Object.entries(steps)) assert.ok(count > 0, `garden ${stage} still has a floor that rises in small steps`);
 });
 
+test('a low bank or block is walked up without a jump, by every class', () => {
+  let count = 0; const high = new Set();
+  for (const classId of ['mech', 'bulwark', 'herbalist', 'runner', 'polge']) for (const stage of [2, 3, 4, 5, 10, 12, 13, 17, 18, 19]) {
+    const { h, g, L, S } = enter(stage, classId), free = (x, y) => !S.solid(L, x, y, x, y);
+    for (const p of L.platforms.filter(p => p.solid)) for (const dir of [1, -1]) {
+      const edge = dir > 0 ? p.x : p.x + p.w, x = edge - dir * 10, soil = g.bodyFloorY(x, p.y), ledge = S.landing(L, x, p.y, x, soil), y = ledge ? ledge.y : soil, rise = y - p.y;
+      if (rise <= 6 || rise > 10 || !free(x, y) || !free(edge + dir * 3, p.y) || !free(edge - dir * 5, y)) continue;
+      Object.assign(g.P, { x, y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, coyote: .1, ladderId: null, platform: ledge ? ledge.id : null });
+      for (let t = 0; t < 1 && dir * (g.P.x - edge) < 2; t += dt) { h.advance(dt * 1000); g.updatePlayer(dt, { axis: dir, top: 48 }); }
+      assert.ok(dir * (g.P.x - edge) >= 2 && g.P.y <= p.y + 1e-6, `garden ${stage}, ${classId}: the ${rise.toFixed(0)} px high ${p.id} stops a walker`); count++; high.add(Math.round(rise));
+    }
+  }
+  assert.ok(count >= 100 && high.has(9), `${count} banks`);
+});
+
 // Painted stairs: two ledges whose ends meet, one 7–14 px higher than the other. Painted treads often overlap a little, narrow ones a lot.
 function stairs({ L, S, g }) {
   const found = [], ps = L.platforms.filter(p => !p.solid);

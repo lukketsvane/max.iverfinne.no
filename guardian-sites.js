@@ -67,9 +67,18 @@
     var path=routePath(L,side),at=Math.max(2,Math.round((path.length-1)*fraction));
     return path.map(function(p,i){return {p:p,i:i};}).filter(function(v){return v.i>=2;}).sort(function(a,b){return Math.abs(a.i-at)-Math.abs(b.i-at)||b.i-a.i;});
   }
+  // Late in a run a full jump rises some 70 px, and on a phone every jump is a full one: where another ledge hangs over
+  // the whole shrine, each of them ends up there. Only a drop off its end and back underneath would help, and no arrow says so.
+  function openAbove(L,p){
+    for(var x=p.x,free=0;x<=p.x+p.w;x++){
+      free=L.platforms.some(function(q){return q!==p&&q.y<p.y&&q.y>p.y-75&&q.x<x+5&&q.x+q.w>x-5;})?0:free+1;
+      if(free>11)return true;
+    }
+    return false;
+  }
   function clearShrine(L,p,x){
     if(L.designed&&(L.trials||[]).some(function(t){return Math.abs(t.x-x)<22&&Math.abs(t.y-p.y)<7;}))return false;
-    return p.w>=32&&x-p.x>=12&&p.x+p.w-x>=12&&!L.platforms.some(function(q){return q!==p&&q.x<x+11&&q.x+q.w>x-11&&q.y<p.y&&q.y+(q.solid?q.h||6:4)>p.y-27;});
+    return p.w>=32&&openAbove(L,p)&&x-p.x>=12&&p.x+p.w-x>=12&&!L.platforms.some(function(q){return q!==p&&q.x<x+11&&q.x+q.w>x-11&&q.y<p.y&&q.y+(q.solid?q.h||6:4)>p.y-27;});
   }
   function routeSite(L,ground,wet,side,fraction,raised){
     var order=routeOrder(L,side,fraction);

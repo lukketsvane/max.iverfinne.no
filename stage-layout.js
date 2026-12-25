@@ -135,8 +135,9 @@
         if (Math.abs(beside - x1) <= 3 && !solid(layout, beside, y1, beside, y1)) r.x = beside;
         else { r.y = p.y + p.h + 18; r.ceil = true; }
       }
-      // A 6 px step, and the last pixel under a top that carries nobody. A joint in a wall is no step.
-      else if (y0 >= p.y - 1e-6 && y0 - p.y <= 7 && y1 - p.y <= 8 && !walled(p)) {
+      // A step of up to 10 px (late in a run no jump is that small), and the last pixel under a top that carries nobody.
+      // A joint in a wall is no step.
+      else if (y0 >= p.y - 1e-6 && y0 - p.y <= 10 && y1 - p.y <= 11 && !walled(p)) {
         // Feet hold only within FOOT of an edge: walking in steps fully onto it, anything else slides off.
         var held = Math.max(p.x - FOOT, Math.min(p.x + p.w + FOOT, x1));
         if (held === x1 || (held - x1) * (x1 - x0) > 0) { r.x = held; r.y = p.y; r.top = p.id; r.step = true; }

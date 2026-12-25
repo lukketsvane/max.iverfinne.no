@@ -135,6 +135,8 @@ Their attacks need readable counterplay and must not become unavoidable backgrou
 
 The site contract is three distinct exploration destinations with dry courts at least 100 px wide and 32 px of solid-rock headroom. Elevated approaches are preferred where a nearby court fits. The 100-seed-per-map audit checked all 6,000 sites: 1,999 of 2,000 layouts kept a raised option, 25 using an early expedition landing. Garden 7 seed `260931841` instead uses three clear banks at offsets −276, +201 and +469 px. Eight sites used a district-bank alternative, all within 40 px of an existing expedition or landmark approach; the furthest ordinary site was 1,155 px from entry. No audited layout used unverified metadata or failed entry. [historical guardian-sites-geometry.test.cjs](https://github.com/lukketsvane/max.iverfinne.no/blob/050bc6ce0e31f0d37139297973822224d58a0be8/tests/guardian-sites-geometry.test.cjs) preserves this safety contract without demanding an elevated shrine when its court cannot fit.
 
+On a phone every jump is a full one, and late in a run it rises 60 to 110 px. Under another ledge it always ends on that one, and the arrow leads in circles; only a drop off its end and back underneath gets there. So `openAbove` asks for 12 px of a raised shrine's ledge with no other ledge within 75 px above. About a third of the seeded gardens 6, 11, 14 and 16 took another ledge for it, 8 of 400 an early expedition landing. The optional trials stay on the middle ledge of their route, mostly under another one: no arrow points there. Try new places with Spring Step 5 and 16 feathers, too (`tests/guide-route.test.cjs`).
+
 The mandatory guardians' cyan recovery windows fit a two-second planted bomb plus reaction time: Easy 3.2 s, Medium 2.75 s, Hard 2.5 s, Insane 2.35 s. `guardianHazard` records the last strike's remaining time plus contact lifetime in the scalar `settleT`; movement ends, the volley finishes, then `guardianRecovery` opens the target. `settleT` travels in the ordinary co-op snapshot and must survive a host handoff. Objective interrupts use `openGuardian` to cancel their owner's strikes and grant 3.4 s. Moon Moth and Hollow Crown descend to ground-bomb reach during cyan. Enrage shortens only the following gap, not the fuse window. [historical garden-guardian-pacing.test.cjs](https://github.com/lukketsvane/max.iverfinne.no/blob/050bc6ce0e31f0d37139297973822224d58a0be8/tests/garden-guardian-pacing.test.cjs) exercises all twenty fights at 30/60/120 Hz, including planted damage and hazard clearance.
 
 All six optional trial types expire after 75 s, set `failed`, award nothing and release their guards to flee. Successful Nest/Rain/Cache defence charges four times faster after its guards have fallen, but still requires a gardener at the shrine. Failed trials must not play the success cue. Neither trial expiry nor boss recovery changes the global pressure clock.
@@ -675,9 +677,10 @@ Floors (`stage-layout.js`):
   anywhere, and in painted rooms (`layout.ground.steps`) up to 14 px both ways
   where two ledges meet or a tread is at most 24 px wide. A wider rule closes the
   way down in garden 8. Place ledges are left out because they hang over
-  doorways. Ledges more than 6 px apart never join. `solid()` steps feet over low
-  blocks, but the joint between two blocks of a wall is no step, or whoever presses
-  against it in the air hangs there. While a gardener rises, a block never catches the
+  doorways. Ledges more than 6 px apart never join. `solid()` steps feet over blocks
+  up to 10 px high: garden 18's pool has a 9 px bank under a ledge, and late in a run
+  nobody jumps that low. The joint between two blocks of a wall is no step, or whoever
+  presses against it in the air hangs there. While a gardener rises, a block never catches the
   feet, and a gardener in the air belongs to no ledge. A head that clips a block's
   corner by up to 3 px slides round it, so no jump is swallowed.
 - Up and Down take the ladder that leads that way (`ladderAt` with a direction), also

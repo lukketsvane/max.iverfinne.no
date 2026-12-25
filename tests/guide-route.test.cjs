@@ -25,6 +25,16 @@ test('a gardener who follows nothing but the guide reaches every shrine of the t
   assert.deepEqual(lost, []);
 });
 
+test('late in a run, where every jump of a phone is high, the arrow still leads up to the shrines of the seeded gardens', () => {
+  const lost = [];
+  for (const [world, seed] of [[14, 3], [14, 11], [14, 17], [14, 18], [16, 8], [16, 14], [16, 19], [16, 23]]) {
+    const g = garden(world, seed); g.rogueRun.perks.spring = 3; g.rogueRun.traits = { feathers: 12, dew: 0, embers: 0 };
+    const t = follow(g, g.stageLayout().guardianSites[1]);
+    if (typeof t !== 'number') lost.push(`garden ${world}/${seed}: ${t}`);
+  }
+  assert.deepEqual(lost, []);
+});
+
 function stand(g, x, y) {
   Object.assign(g.P, { x, y, vx: 0, vy: 0, grounded: true, st: 'free', wet: false, platform: null, ladderRegrab: 0 });
   g.tSec += 1; g.growGuideMap(); phone(g);
@@ -67,6 +77,16 @@ function waiting(world, seed) {
   Object.assign(g, { gardenPlots: [], gardenSeeds: 1, floatKrek: [], gardenWave: 1 }); Object.assign(g.rogueRun, { fell: world, worldElapsed: 3 }); return g;
 }
 const at = (g, q) => `garden ${g.rogueRun.world}/${g.rogueRun.seed} at ${Math.round(q.x - g.stageLayout().origin)}, ${Math.round(q.y - g.surfaceY(g.stageLayout().origin))}`;
+
+test('late in a run the pool of garden 18 lets nobody jump round in circles: its bank is walked up', () => {
+  // The bank is 9 px high, and a full jump of 71 px ends on the ledge over it, whose only way down leads back into the pool.
+  for (const classId of ['bulwark', 'mech', 'herbalist', 'runner', 'polge']) for (const x of [104, 130]) {
+    const g = waiting(18, 1), P = g.P, o = g.stageLayout().origin, y = x > 114 ? -67 : g.surfaceY(o + x); g.rogueRun.classId = classId;
+    g.rogueRun.perks.spring = 5; g.rogueRun.traits = { feathers: 16, dew: 0, embers: 0 }; stand(g, o + x, y);
+    const t = follow(g, () => { const q = g.levelGuideObjective(); return q.id === 'soil' ? q.target : null; }, 88);
+    assert.ok(t < 8, `${classId} from ${x}: ${typeof t === 'number' ? t.toFixed(1) + ' s' : t}, stands at ${Math.round(P.x - o)}, ${Math.round(P.y)}`);
+  }
+});
 
 test('on every floor PLANT AGAIN stands exactly where a Tend sows, and the arrow elsewhere leads to soil and never stands at the gardener\'s own feet', () => {
   const wrong = []; let places = 0;
