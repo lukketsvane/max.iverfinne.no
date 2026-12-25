@@ -140,10 +140,10 @@ test('a bird of a swarm pecks a quarter as hard as another and never dives at a 
   const w = before('swarm', { stage: 3 }), { g, p } = w; run(w, 3, () => raid(g).length >= 3); const k = raid(g).find(q => !q.elite), other = g.makeKrek(1, false, 2), bite = q => { p.health = 1; g.biteGarden(q, p, 0); return 1 - p.health; };
   assert.ok(Math.abs(bite(k) / bite(other) - .25) < .01, `${bite(k)} of ${bite(other)}`); p.health = 1;
   g.gardenPlots[0].health = 1; run(w, 12, () => { p.health = 1; assert.ok(!g.floatKrek.some(q => q.divePhase), 'no dive'); });
-  // Late in a run one bite of another reaches the limit of a third. The small ones stay as small.
+  // Late in a run one bite of another reaches the limit, 17/60 of a plant in garden 17. The small ones stay as small.
   for (const [kind, share] of [['swarm', .25], ['divers', .4]]) {
     const late = before(kind, { stage: 17, difficulty: 'hard' }), G = late.g, q = late.p; G.runElapsed = 5000; run(late, 4, () => raid(G).length); const small = raid(G)[0], big = G.makeKrek(1, false, 2);
-    const eat = k => { q.health = 1; G.biteGarden(k, q, 0); return 1 - q.health; }; assert.ok(eat(big) > .3, `${eat(big)} at the limit`); assert.ok(Math.abs(eat(small) / eat(big) - share) < .01, `${kind}: ${eat(small)} of ${eat(big)}`);
+    const eat = k => { q.health = 1; G.biteGarden(k, q, 0); return 1 - q.health; }; assert.ok(Math.abs(eat(big) - 17 / 60) < .001, `${eat(big)} at the limit`); assert.ok(Math.abs(eat(small) / eat(big) - share) < .01, `${kind}: ${eat(small)} of ${eat(big)}`);
   }
 });
 
