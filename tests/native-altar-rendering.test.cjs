@@ -15,7 +15,7 @@ function fixture(loaded = true) {
   const g = {
     window: {}, Image: class {}, ctx, loadImg(src) { const image = { src, complete: loaded, naturalWidth: loaded ? 192 : 0 }; images.push(image); return image; },
     worldLevel: () => 1, relicRunMode: () => false, stageLayout: () => ({}), surfaceY: () => 40,
-    P: { x: 80, y: 40 }, rogueRun: { seed: 7 }, gardenPlots: [], gardenSeeds: 3,
+    P: { x: 80, y: 40 }, rogueRun: { seed: 7 }, gardenPlots: [], gardenSeeds: 3, gardenRaidActive: false,
     camX: 10.4, camY: -2.6, IW: 130, IH: 282,
     rect: (...args) => rectangles.push(args), drawBossWord: (...args) => labels.push(args), drawArrow: (...args) => arrows.push(args),
     drawGuideLabel: (...args) => labels.push(args.slice(0, 3)), disc() {}, drawGlow() {}, drawSmallArt() {}, SMALL_ART: {}, coopSize: () => 1, liveBoss: () => null, rewardGuideObjective: () => null, chanceSeconds: () => null,
@@ -47,6 +47,7 @@ test('campaign shrine uses native idle/lit art at the same soil anchor and retai
   assert.equal(gameplay(g), before);
   g.gardenPlots = [{ x: 80.2, growth: .2, health: 1, dead: false }]; f.clear(); before = gameplay(g);
   g.drawBossEvent(0); nativeAltar(f, true, x, y); assert.deepEqual(f.labels.map(args => args[0]), ['TEND']); assert.equal(f.arrows[0][2], 'down'); assert.equal(gameplay(g), before);
+  g.gardenRaidActive = true; f.clear(); g.drawBossEvent(0); assert.deepEqual(f.labels.map(args => args[0]), ['CLEAR PESTS'], 'the wave comes first'); g.gardenRaidActive = false;
   g.runEncounters = [{ active: true, done: false }]; f.clear(); g.drawBossEvent(0);
   assert.deepEqual(f.labels.map(args => args[0]), ['TRIAL ACTIVE']); nativeAltar(f, true, x, y);
   g.bossEvent.status = 'active'; f.clear(); g.drawBossEvent(0); nativeAltar(f, false, x, y); assert.equal(f.labels.length, 0);
