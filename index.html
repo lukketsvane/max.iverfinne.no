@@ -677,7 +677,7 @@ function pollPads(){
   }else{
     // Beside a sideways picture the cards stand in a column.
     var column=!single&&choice&&choice.length>1&&choice[1].getBoundingClientRect().top>=choice[0].getBoundingClientRect().bottom;
-    if(!single&&choice&&choice.length&&U&&!pad.U)padMove(column?-1:1,choice);
+    if(!single&&choice&&choice.length&&U&&!pad.U)padMove(column&&choice.indexOf(document.activeElement)>=0?-1:1,choice);
     if(!single&&choice&&choice.length&&!charge){var fx=gp.axes[2]||0,fy=gp.axes[3]||0,f=column?fy<-.35?0:fy>.35?2:Math.abs(fx)>.35?1:-1:fx<-.35?0:fx>.35?2:fy<-.35?1:-1;if(f>=0&&f<choice.length&&choice[f]!==document.activeElement)padFocus(choice[f]);}
     var utilityButton=single?10:6,hasUtility=['mech','runner','bulwark','herbalist'].indexOf(rogueRun.classId)>=0;
     var rawWork=!!(b[1]||(single?b[0]&&D:b[3])),refillChord=rawWork&&!!b[8],lanternChord=rawWork&&hasUtility&&!!b[utilityButton],shovelChord=rawWork&&rogueRun.classId==='bulwark'&&!!b[single?3:4],work=rawWork&&!refillChord&&!lanternChord&&!shovelChord,jump=!!b[0]&&!D&&!work;

@@ -119,6 +119,7 @@ test('the right stick points at the card it chooses, in a row as in a column bes
     h.elements.get('perkMenu').querySelectorAll = () => choices; g.rogueRun.choice = [{ id: 'one' }, { id: 'two' }, { id: 'three' }];
     for (const [stick, card] of cards) { h.sample([], [0, 0, ...stick]); assert.equal(choices.indexOf(h.document.activeElement), card, `${column ? 'column' : 'row'} ${stick}`); }
     h.document.activeElement = choices[1]; h.sample(); h.sample([12]); assert.equal(choices.indexOf(h.document.activeElement), column ? 0 : 2, 'the left stick goes on by one, and up in a column');
+    h.document.activeElement = before; h.sample(); h.sample([12]); assert.equal(choices.indexOf(h.document.activeElement), 0, 'with nothing marked it begins at the first card, never at the redraw below');
     h.document.activeElement = before;
   }
 });
