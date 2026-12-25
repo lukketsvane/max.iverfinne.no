@@ -26,6 +26,8 @@ const measure=game=>game.locator('#perkMenu').evaluate(menu=>{
  const picture=document.querySelector('#c').getBoundingClientRect();
  return {x:box.x,y:box.y,right:box.right,bottom:box.bottom,w:innerWidth,h:innerHeight,textFits,over:Math.max(0,picture.right-box.x)};
 });
+// Nobody reads a card in .3 s, so the game takes a tap that early for one meant for the garden.
+const tapCard=async(page,card)=>{await page.waitForTimeout(350);await card.tap();};
 // A thumb that starts on a card and drags steers like one that starts beside it. Only Chromium can move a real finger.
 async function dragFromCard(page,game,engine){
  const card=game.locator('#perkMenu button:not([data-redraw])').first();await page.locator('iframe').evaluate(frame=>frame.scrollIntoView({block:'end'}));
@@ -74,7 +76,7 @@ async function run(){
     const elapsed=JSON.parse(await page.locator('#status').getAttribute('data-state')).elapsed;
     const stem=engine+'-'+viewport+'-'+scenario.classId+'-'+(scenario.fixture||'progress');
     await page.locator('iframe').screenshot({path:path.join(output,stem+'-before.png')});
-    if(touch)await game.locator('#perkMenu button[data-redraw]').tap();
+    if(touch)await tapCard(page,game.locator('#perkMenu button[data-redraw]'));
     else{await game.evaluate(()=>window.focus());await page.keyboard.press('4');}
     await game.waitForFunction(()=>!document.querySelector('#perkMenu button[data-redraw]'));
     const after=await names(game);assert.equal(after.length,3);assert.equal(after[0],before[0]);assert.ok(after.slice(1).every(name=>!before.includes(name)),'the two alternative cards actually change');
@@ -85,7 +87,7 @@ async function run(){
     await page.waitForFunction(previous=>JSON.parse(document.querySelector('#status').dataset.state).elapsed>previous,elapsed);
     await page.locator('iframe').screenshot({path:path.join(output,stem+'-after.png')});
     const chosenIndex=scenario.hint?0:1;
-    if(touch)await game.locator('#perkMenu button:not([data-redraw])').nth(chosenIndex).tap();
+    if(touch)await tapCard(page,game.locator('#perkMenu button:not([data-redraw])').nth(chosenIndex));
     else{await game.evaluate(()=>window.focus());await page.keyboard.press(String(chosenIndex+1));}
     await game.waitForFunction(()=>getComputedStyle(document.querySelector('#perkMenu')).display==='none');
     assert.deepEqual(errors,[]);results.push({engine,viewport,classId:scenario.classId,fixture:scenario.fixture||'progress',hint:scenario.hint||null,before,after,layout,afterLayout,input:touch?'touch':'keyboard',steered,worldLive:true,chosen:after[chosenIndex]});
