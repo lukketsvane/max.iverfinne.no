@@ -4,7 +4,8 @@ After a wave, choosing a gift can start a short chase: catch each firefly before
 
 ## Rules
 
-- A chase starts when a gardener takes a wave's gift, the garden has no shield, and at least eight seconds remain before the next wave (always after the last wave). Each wave offers one.
+- A chase starts when a gardener takes a wave's gift before the next wave comes and the garden has no shield. At least eight quiet seconds follow it. Each wave offers one.
+- One thing at a time: new boon cards wait for the gift, up to eight seconds before the next wave, and for the chase. After the last wave nothing presses, so they come at once. A test player who reads each set of cards for eight seconds missed the first chase of a run without this (none of five) and catches it now (five of five).
 - The trail starts at the plant. Every light is one hop, one ground step or one ladder from the last, and never further than the slowest gardener can jump without upgrades (`MaxStageLayout.hopable(0, …)`). The last light goes home to the plant.
 - The highest light never hangs where rock closes the air for the throw. Such a ledge can still be a step on the way.
 - Later waves lead further. The climb goes on until it is 70, 140 or 210 px long, as far as the garden allows.
@@ -21,7 +22,7 @@ After a wave, choosing a gift can start a short chase: catch each firefly before
 - `lightSwarm()` takes only spots the guide's map can reach from the plant, at most 400 px away on foot and 160 px to each side, on dry floor with room to jump, no ledge in between and no ladder that Up would take instead. Any of them may be the last one, so the slowest gardener must also be able to walk home from each within the time for that. The seed picks the first, then each next one hangs as far as possible from the plant and the others, with height counted double. By that measure no two are closer than 44 px.
 - All of them share one clock: the way from where the gift hung to the nearest light, and from there to the next, at 30 px a second, and six seconds on top. In 822 chases with six seeds the slowest gardener, walking by the arrow alone, used half of it, at most three quarters, and had at least 6.9 seconds left.
 - Whichever is caught last throws its gardener up and starts the ordinary flight home, with two seconds more than after a trail, because it may hang below the plant. When the time runs out the lights just go.
-- The label with its count and clock also stays while boon cards are open, and altars keep their word to themselves during a chase.
+- The label with its count and clock also stays while boon cards are left open, and altars keep their word to themselves during a chase.
 - Where fewer than three fit, or the way round would take longer than a minute, the second chase is a trail like the others.
 
 ## The flight home

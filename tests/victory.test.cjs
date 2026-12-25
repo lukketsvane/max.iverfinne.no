@@ -101,6 +101,11 @@ test('the boon cards wait until the plant stands: they neither hide it nor take 
   g.rogueRun.choice = [{ id: offered[1] }]; g.tSec = g.fell.at - 1; assert.ok(g.openChoice());
 });
 
+test('the fall of a roaming guardian leaves open cards where they are', () => {
+  const { h, g, k } = alone(5); g.rogueRun.next = 1e9; g.grantRogueLevel(); const [first] = g.rogueRun.choice; Object.assign(k, { overstay: true, guardianStage: -1, hp: 0 }); g.floatKrek = []; g.burstKrek(k); g.updateRise();
+  assert.ok(g.fell, 'it falls apart like the others'); assert.equal(g.openChoice(), g.rogueRun.choice); assert.equal(h.window.document.getElementById('perkMenu').style.visibility, ''); h.key('keydown', '1'); assert.equal(g.rogueRun.perks[first.id], 1);
+});
+
 test('only the guardian of a real garden falls this way', () => {
   const { g, k } = alone(5); g.fell = null; g.guardianFalls({ ...k, boss: false }); assert.equal(g.fell, null); g.guardianFalls({ ...k, finalBoss: true }); assert.equal(g.fell, null);
   g.rogueRun.mode = 'last-seed'; g.guardianFalls(k); assert.equal(g.fell, null); g.rogueRun.mode = 'garden'; g.guardianFalls(k); assert.ok(g.fell);

@@ -66,14 +66,15 @@ test('a gardener at the far end of the court draws every strike off the plant; a
   assert.ok(alone > 25, `${alone} strikes on the plant while nobody was there`);
 });
 
-test('no single hit takes more than a third of a plant, or of a gardener on Hard, with a guardian awake or not', () => {
+test('no single hit takes more than a quarter of a plant, up to a third in the last gardens, or a third of a gardener on Hard, with a guardian awake or not', () => {
   const { g, k } = fight(15), plant = g.gardenPlots[0], hurt = act => { plant.health = 1; plant.dead = 0; act(); return 1 - plant.health; };
   g.runElapsed = 2600; const guard = g.makeKrek(1, false, 5); Object.assign(guard, { x: plant.x, y: g.surfaceY(plant.x) - 16 });
   const bite = () => g.biteGarden(guard, plant, 1), strike = () => { g.runHazards = [{ id: 1, type: 'spore', x: plant.x, y: g.surfaceY(plant.x), r: 12, tell: 0, total: 1, life: .45, hit: false, power: .7, sx: plant.x, sy: 0, guardianStage: 15, guardianOwner: k.ph }]; g.updateRunHazards(1 / 60); };
   for (const status of ['active', 'ready']) { g.bossEvent.status = status;
-    for (const [name, act] of Object.entries({ bite, strike })) { const lost = hurt(act); assert.ok(lost > .3 && lost <= 1 / 3 + 1e-9, `${status}, ${name}: ${lost}`); } }
-  // Lingering must become untenable: after five minutes in a garden the shelter fades, after fifteen it is gone.
-  for (const [seconds, most] of [[300, 1 / 3], [600, 2 / 3], [900, 1]]) { g.rogueRun.worldElapsed = seconds; const lost = hurt(bite); assert.ok(lost > most - .04 && lost <= most + 1e-9, `after ${seconds} s: ${lost}`); }
+    for (const [name, act] of Object.entries({ bite, strike })) { const lost = hurt(act); assert.ok(lost > .22 && lost <= 1 / 4 + 1e-9, `${status}, ${name}: ${lost}`); } }
+  for (const [world, most] of [[4, 1 / 4], [18, .3], [20, 1 / 3], [15, 1 / 4]]) { g.rogueRun.world = world; for (const [name, act] of Object.entries({ bite, strike })) { const lost = hurt(act); assert.ok(lost > most - .04 && lost <= most + 1e-9, `garden ${world}, ${name}: ${lost}`); } }
+  // Lingering must become untenable: from about the fifth minute in a garden the shelter fades, after fifteen it is gone.
+  for (const [seconds, most] of [[220, 1 / 4], [300, 1 / 3], [600, 2 / 3], [900, 1]]) { g.rogueRun.worldElapsed = seconds; const lost = hurt(bite); assert.ok(lost > most - .04 && lost <= most + 1e-9, `after ${seconds} s: ${lost}`); }
   const hard = fight(3, 'hard').g, left = []; hard.runElapsed = 2600;
   for (let i = 0; i < 3; i++) { hard.seedVital().shield = 0; hard.damageGardener(null, 24 * hard.runDamageScale()); left.push(Math.round(hard.seedVital().hp)); }
   assert.deepEqual(left, [67, 33, 0], 'a gardener on Hard falls at the third hit too');
@@ -97,4 +98,13 @@ test('roaming guardians keep their old rules', () => {
   g.bossEvent.status = 'ready'; g.gardenRaidActive = false; g.rogueRun.worldElapsed = 1; g.updateRunDirector(1 / 60);
   const k = g.floatKrek.find(q => q.overstay); assert.ok(k);
   g.damagePest(k, 1e6, k.x); assert.equal(g.floatKrek.includes(k), false);
+});
+
+test('while a wave runs the shrine does not answer, because the guardian would end it without its boon', () => {
+  const { game: g } = loadGame({ __randomSeed: 42 }); g.resetRogueRun('WAVE', { classId: 'mech', difficulty: 'medium' }); g.rogueRun.seed = 260926; g.enterLevel(3, 'local', true); Object.assign(g.bossEvent, { y: g.bossEvent.y - 40 }); Object.assign(g, { camX: g.bossEvent.x - g.IW / 2, camY: g.bossEvent.y - g.IH / 2 });
+  const e = g.bossEvent, words = () => { g.beginGuideLabels(); g.drawRunExploration(0); const text = [...g.guideLabelQueue].map(q => q.text); g.flushGuideLabels(); return text.filter(q => ['TEND', 'CLEAR PESTS'].includes(q)); };
+  Object.assign(g, { floatKrek: [], runEncounters: [], runLoot: [], gardenSeeds: 0, gardenWave: 2, gardenRaidActive: true, gardenPlots: [plot({ id: 1, x: e.courtX, growth: .6, moisture: .8 })] });
+  Object.assign(g.P, { x: e.x, y: e.y, vx: 0, vy: 0, grounded: true, wet: false, st: 'free' });
+  assert.equal(g.interactBossEvent(), true); assert.equal(e.status, 'ready'); assert.ok(!g.liveBoss()); assert.deepEqual(words(), ['CLEAR PESTS']);
+  g.gardenRaidActive = false; assert.deepEqual(words(), ['TEND']); assert.equal(g.interactBossEvent(), true); assert.equal(e.status, 'active'); assert.ok(g.liveBoss());
 });

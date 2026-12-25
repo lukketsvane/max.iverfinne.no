@@ -134,7 +134,7 @@ test('the countdown stays on screen over open boon cards and in the fight with t
   cards.getBoundingClientRect = () => ({ left: 560, top: 8, width: 390, height: 200 }); assert.ok(box().x > 0 && box().x + box().w <= 560 / 4, JSON.stringify(box()));
   cards.getBoundingClientRect = () => ({ left: 200, top: 8, width: 500, height: 200 }); assert.ok(box().y >= 208 / 4, JSON.stringify(box()));
   cards.getBoundingClientRect = () => ({ left: 200, top: 400, width: 500, height: 130 }); assert.ok(box().y < 30, JSON.stringify(box()));
-  g.gardenPlots.push(plot({ id: 2, x: g.P.x })); assert.deepEqual(words(g), [], 'other words still wait until a boon is chosen');
+  g.gardenPlots.push(plot({ id: 2, x: g.P.x })); assert.equal(words(g).length, 1); cards.getBoundingClientRect = () => ({ left: 200, top: 8, width: 500, height: 200 }); assert.deepEqual(words(g), [], 'other words wait behind cards at the top');
   const crown = garden().game; crown.enterLevel(20, 'local', true); crown.P.st = 'free'; crown.P.y = crown.surfaceY(crown.P.x); crown.gardenSeeds = 0; crown.floatKrek = [];
   crown.gardenPlots = [plot({ id: 1, x: crown.bossEvent.courtX, growth: 1, moisture: .8 })]; crown.gardenWave = 3; crown.startGardenGuardian(); assert.equal(crown.liveBoss().bossId, 'hollow-crown');
   assert.deepEqual(words(crown), []); fall(crown); crown.rogueRun.worldElapsed += 3; assert.match(words(crown).join(), /^(PLANT AGAIN|FIND SOIL) 17$/);

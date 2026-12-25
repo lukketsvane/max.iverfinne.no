@@ -201,9 +201,10 @@ test('patrols come between waves, wait for a chase of lights, then leave the gar
   assert.deepEqual(after(3, { clearedWorld: 1 }), { patrols: false, roaming: false });
 });
 
-test('the way up counts a third on the enemies\' clock, this garden counts in full, and camping stays dangerous', () => {
-  const { game: g } = fresh(), pace = (world, run, here) => { Object.assign(g.rogueRun, { world, worldElapsed: here }); g.runElapsed = run; return [g.runTimeThreat(), g.runRaidLimit(), g.runPatrolLimit(2)]; };
-  assert.deepEqual(pace(3, 600, 0), pace(1, 200, 200)); assert.deepEqual(pace(3, 690, 90), pace(1, 290, 290));
+test('the way up counts a fifth on the enemies\' clock and three tenths at the end, this garden counts in full, and camping stays dangerous', () => {
+  const { game: g } = fresh(), pace = (world, run, here) => { Object.assign(g.rogueRun, { world, worldElapsed: here }); g.runElapsed = run; return [g.runTimeThreat(), g.runRaidLimit(), g.runPatrolLimit(2)].map(n => +n.toFixed(9)); };
+  const share = world => { pace(world, 1000, 0); return Math.round(g.pressureClock()); }; assert.deepEqual([2, 10, 14, 20].map(share), [201, 225, 249, 300]);
+  assert.deepEqual(pace(20, 800, 0), pace(20, 240, 240)); assert.deepEqual(pace(20, 890, 90), pace(20, 330, 330));
   // Whatever else reads the pace: waves, patrols, elites, how long a hit staggers and which rats come.
   const rest = (run, here) => {
     const { game: g } = fresh(); Object.assign(g.rogueRun, { world: 10, worldElapsed: here, patrolIndex: 2 }); g.runElapsed = run; g.gardenPlots = [plot({ id: 1, x: g.P.x, growth: .5 })]; g.gardenWave = 1; g.gardenRaidT = 20;
@@ -211,7 +212,7 @@ test('the way up counts a third on the enemies\' clock, this garden counts in fu
     const rats = new Set(); for (let i = 0; i < 80; i++) rats.add(g.makeRat(1, false).ratVariant);
     return [g.raidPressure(), g.runRaidInterval(), g.runPatrolInterval(), g.raidBudget(2), k.hitStaggerCooldown, g.floatKrek[0].elite, [...rats].sort().join()];
   };
-  assert.deepEqual(rest(600, 0), rest(200, 200));
+  assert.deepEqual(rest(800, 0), rest(180, 180));
   // High Tide and Night Relay keep no clock for a garden, so their enemies read the whole run.
   for (const mode of ['high-tide', 'night-relay']) { const { game: g } = fresh(); Object.assign(g.rogueRun, { mode, worldElapsed: 0 }); g.runElapsed = 300; assert.equal(g.pressureClock(), 300, mode); }
   assert.ok(pace(4, 690, 0)[0] < pace(3, 690, 90)[0], 'climbing on is a relief');

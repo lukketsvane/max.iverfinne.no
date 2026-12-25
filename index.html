@@ -71,6 +71,13 @@
     #perkMenu button{min-height:106px;padding-top:6px;gap:4px}
     #perkMenu small{font-size:10px}.perkIcon{width:18px;height:18px}
   }
+  /* A phone held sideways has a black bar beside its 4:3 picture. One column of cards there leaves the gifts of a wave in sight. */
+  @media(max-height:430px) and (min-aspect-ratio:17/10){
+    #perkMenu{grid-template-columns:1fr;gap:4px;width:max(100px,min(170px,50vw - 66.7vh - max(8px,env(safe-area-inset-right)) - 2px));width:max(100px,min(170px,50vw - 66.7dvh - max(8px,env(safe-area-inset-right)) - 2px))}
+    #perkMenu button{min-height:0;padding:5px 4px 11px}
+    #perkMenu button:not([data-redraw]){display:grid;grid-template-columns:18px 1fr;gap:3px 4px;align-items:center}
+    #perkMenu strong{text-align:left}#perkMenu small,#perkMenu .perkUnlock{grid-column:1/-1}.perkKind{display:none}
+  }
 </style>
 <div id="stage"><canvas id="c" width="540" height="312" style="width: 1080px; height: 624px; left: 180px; top: 268px;"></canvas></div>
 <div id="perkMenu" aria-live="polite"></div>
@@ -180,6 +187,7 @@ function resize() {
   groundPat = null; vig = null;
   surf = new Float32Array(IW + 10);
   ANCHOR = Math.round(IH * (IH > IW ? 0.673 : 0.70));
+  fitCards();
 }
 window.addEventListener('resize', resize);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
@@ -900,9 +908,13 @@ stage.addEventListener('pointerup',endPointer);
 stage.addEventListener('pointercancel',endPointer);
 stage.addEventListener('lostpointercapture',endPointer);
 stage.addEventListener('contextmenu',function(e){e.preventDefault();});
-// A thumb that drags from a boon card steers as it does anywhere else. A tap still picks the card.
-var cardTouch=null;
-perkMenu.addEventListener('pointerdown',function(e){cardTouch=e.pointerType==='touch'?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;});
+// A thumb that drags from a boon card steers as it does anywhere else. A tap picks the card it began on, also while the other
+// thumb steers. One meant for the garden, just before or as the cards appear, picks nothing.
+var cardTouch=null,lastTouch=-9999,cardsAt=0;
+['pointerdown','pointerup'].forEach(function(n){window.addEventListener(n,function(e){if(e.pointerType==='touch')lastTouch=performance.now();},true);});
+perkMenu.addEventListener('pointerdown',function(e){cardTouch=e.pointerType==='touch'?{id:e.pointerId,x:e.clientX,y:e.clientY,card:performance.now()-cardsAt>300&&e.target.closest('button')}:null;});
+perkMenu.addEventListener('pointerup',function(e){var t=cardTouch;if(!t||t.id!==e.pointerId)return;cardTouch=null;if(t.card)t.card.click();});
+perkMenu.addEventListener('click',function(e){if(e.detail&&performance.now()-lastTouch<1000)e.stopPropagation();},true);
 perkMenu.addEventListener('pointermove',function(e){
   var t=cardTouch;if(!t||t.id!==e.pointerId||Math.hypot(e.clientX-t.x,e.clientY-t.y)<10)return;
   cardTouch=null;
@@ -2769,7 +2781,7 @@ var seedPickups=[], seedCollected={}, seedSpawnClock=0, seedPickupUid=0, seedStr
 var FINAL_WAVE=3,runElapsed=0,runFinishT=0,runWon=false,raidLostStart=0,gardenBossSpawned=false;
 var rogueMeta={runs:0,wins:0,bestWave:0,bestScore:0,bestTime:0,petals:0};
 var selectedPerk=null, resultAtlasReady=false, menuPaused=false, runActive=false, companion=null, soloCrew=[];
-var rogueRun={classId:'mech',skinId:'tide',ownerId:null,playerName:'Guest',garden:[],nextPlantId:1,world:1,worldElapsed:0,level:1,xp:0,next:4,choice:null,choiceRedrawn:false,choiceRound:0,ended:false,finalized:false,traits:emptyTraits(),perks:window.MaxClasses.perks('mech')};
+var rogueRun={classId:'mech',skinId:'tide',ownerId:null,playerName:'Guest',garden:[],nextPlantId:1,world:1,worldElapsed:0,level:1,xp:0,next:4,owed:0,choice:null,choiceRedrawn:false,choiceRound:0,ended:false,finalized:false,traits:emptyTraits(),perks:window.MaxClasses.perks('mech')};
 try{
   var rm=JSON.parse(localStorage.getItem('max-fuglesprenger-meta-v1')||'null');if(rm)rogueMeta=Object.assign(rogueMeta,rm);
 }catch(e){}
@@ -3322,7 +3334,7 @@ var safeBottomPx=null;
 function bossBarY(){
   if(safeBottomPx==null)try{var d=document.createElement('div');d.style.cssText='position:fixed;bottom:0;left:0;width:0;height:0;padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none';document.body.appendChild(d);safeBottomPx=parseFloat(getComputedStyle(d).paddingBottom)||0;document.body.removeChild(d);}catch(e){safeBottomPx=0;}
   var r=cv.getBoundingClientRect(),limit=window.innerHeight-(safeBottomPx||0);
-  if(perkMenu&&perkMenu.style.display==='grid'&&perkMenu.getBoundingClientRect){var m=perkMenu.getBoundingClientRect();if(m.height)limit=Math.min(limit,m.top-4);}
+  if(openChoice()&&perkMenu.getBoundingClientRect){var m=perkMenu.getBoundingClientRect();if(m.height&&m.top>window.innerHeight/2)limit=Math.min(limit,m.top-4);}
   return r.height>0?Math.min(IH-14,Math.floor((limit-r.top)*IH/r.height)-8):IH-14;
 }
 function drawBossBar(dt){
@@ -3452,7 +3464,7 @@ function resetRogueRun(reason,selection){
   gifts.length=0;
   crows.length=0;smallFauna.length=0;
   var keepWorld=1;
-  rogueRun={classId:classId,skinId:skin,difficulty:difficulty,seed:(Math.random()*4294967296)>>>0,garden:[],nextPlantId:1,worldElapsed:0,level:1,xp:0,next:4,choice:null,choiceRedrawn:false,choiceRound:0,ended:false,finalized:false,world:keepWorld,evergreenWorld:0,traits:emptyTraits(),perks:window.MaxClasses.perks(classId)};
+  rogueRun={classId:classId,skinId:skin,difficulty:difficulty,seed:(Math.random()*4294967296)>>>0,garden:[],nextPlantId:1,worldElapsed:0,level:1,xp:0,next:4,owed:0,choice:null,choiceRedrawn:false,choiceRound:0,ended:false,finalized:false,world:keepWorld,evergreenWorld:0,traits:emptyTraits(),perks:window.MaxClasses.perks(classId)};
   rogueRun.skills=window.MaxSkillLoadouts.clean(classId,selection.skills);
   rogueRun.mode=['last-seed','high-tide','night-relay'].indexOf(selection.mode)>=0?selection.mode:'garden';resetLastSeed();resetHighTide();resetNightRelay();
   if(campaignDamageMode())seedVital(null);
@@ -3697,9 +3709,14 @@ function renderRogueChoice(){
     perkMenu.appendChild(bt);
   });
   if(!rogueRun.choiceRedrawn&&redrawChoices(rogueRun.perks,rogueRun.choice,rogueRun.choiceRound).length){
-    var redraw=document.createElement('button');redraw.type='button';redraw.setAttribute('data-redraw','true');redraw.textContent='Redraw alternatives · 4';redraw.title='Keep the first boon and redraw the remaining choices once';redraw.setAttribute('aria-label',redraw.title+'. Key 4');redraw.addEventListener('click',redrawRogueChoice);perkMenu.appendChild(redraw);
+    var redraw=document.createElement('button');redraw.type='button';redraw.setAttribute('data-redraw','true');redraw.textContent='Redraw alternatives';redraw.title='Keep the first boon and redraw the remaining choices once';redraw.setAttribute('aria-label',redraw.title+'. Key 4');redraw.addEventListener('click',redrawRogueChoice);var four=document.createElement('i');four.className='perkKey';four.textContent='4';four.setAttribute('aria-hidden','true');redraw.appendChild(four);perkMenu.appendChild(redraw);
   }
-  perkMenu.style.display='grid';
+  perkMenu.style.display='grid';cardsAt=performance.now();fitCards();showCards();
+}
+// Where long texts make the cards higher than a low screen, they grow wider over the edge of the picture.
+function fitCards(){
+  perkMenu.style.width='';
+  for(var w=perkMenu.offsetWidth;w<300&&perkMenu.offsetHeight>window.innerHeight-12;)perkMenu.style.width=(w+=15)+'px';
 }
 function offerRogueChoice(){
   if(coop){coopOffer();return;}
@@ -3715,12 +3732,16 @@ function chooseRoguePerk(id){
   if(perkMenu)perkMenu.style.display='none';
   grantRogueXP(0);saveGarden();
 }
-function grantRogueLevel(){if(rogueRun.ended||coopGuest())return;rogueRun.xp+=rogueRun.next;grantRogueXP(0);}
+// Every cleared wave and every garden's own guardian brings one boon, whatever the experience. Some finds do too. Kills,
+// harvests and trials add a few more, each at twice the price of the last: there is something to choose in all twenty gardens.
+function grantRogueLevel(){if(rogueRun.ended||coopGuest())return;if(relicRunMode())rogueRun.xp+=rogueRun.next;else rogueRun.owed++;grantRogueXP(0);}
 function grantRogueXP(n){
   if(rogueRun.ended||coopGuest())return;
   rogueRun.xp+=Math.max(0,+n||0);
-  if((coop||!rogueRun.choice)&&rogueRun.xp>=rogueRun.next&&(coop?coopMembers().some(function(m){return perkChoices(m.perks,m.slot,m.classId).length;}):perkChoices().length)){
-    rogueRun.xp-=rogueRun.next;rogueRun.level++;rogueRun.next=Math.min(45,Math.round(rogueRun.next*1.18+2));offerRogueChoice();
+  if((coop||!rogueRun.choice)&&(rogueRun.owed>0||rogueRun.xp>=rogueRun.next)&&(coop?coopMembers().some(function(m){return perkChoices(m.perks,m.slot,m.classId).length;}):perkChoices().length)){
+    if(rogueRun.owed>0)rogueRun.owed--;
+    else{rogueRun.xp-=rogueRun.next;rogueRun.next=relicRunMode()?Math.min(45,Math.round(rogueRun.next*1.18+2)):rogueRun.next*2;}
+    rogueRun.level++;offerRogueChoice();
   }
 }
 function seedBucketSpawn(b){
@@ -4505,7 +4526,8 @@ function runHudBoons(){
   return out;
 }
 var latestBoons={counts:{},ids:[]};
-// One row holds the latest boons, so that the way up stays in sight. While a new one is chosen, all of them show.
+// One row holds the latest boons, so that the way up stays in sight. While a new one is chosen, all of them show, but not
+// over a chase of lights.
 function hudBoonRows(){
   var counts={},all=runHudBoons(),fits=Math.max(1,Math.min(8,Math.floor((IW-10-levelTallyLayout(worldLevel()).width)/11))),rows=[];
   all.forEach(function(b){
@@ -4513,7 +4535,7 @@ function hudBoonRows(){
     counts[b.id]=b.count;
   });
   latestBoons.counts=counts;
-  var shown=openChoice()?all:latestBoons.ids.filter(function(id){return counts[id];}).slice(0,fits).map(function(id){return {id:id,count:counts[id]};});
+  var shown=openChoice()&&!rogueRun.firefly?all:latestBoons.ids.filter(function(id){return counts[id];}).slice(0,fits).map(function(id){return {id:id,count:counts[id]};});
   while(shown.length)rows.push(shown.splice(0,fits));
   return rows;
 }
@@ -4640,9 +4662,8 @@ function updateGardenFun(dt){
     grantRogueXP(runReward(2+(perfect?1:0)));
     var speed=Math.max(0,70-Math.floor(runElapsed/15));
     gardenAction(130+gardenWave*22+(perfect?180:0)+speed,30+(perfect?12:0),perfect?'PERFECT':'CLEAR');
-    dropRaidReward();
-    if(gardenWave>=FINAL_WAVE){grantRogueLevel();gardenRaidT=masterMapMode()?0:9999;return;}
-    gardenRaidT=Math.max(12,22-raidPressure()*.3);
+    gardenRaidT=gardenWave<FINAL_WAVE?Math.max(12,22-raidPressure()*.3):masterMapMode()?0:9999;
+    dropRaidReward();grantRogueLevel();
     saveGarden();
   }
 }
@@ -4668,7 +4689,7 @@ function makeKrek(side,elite,kind){
 function staggerKrek(k,time){if(k.boss)return;if(isRat(k)){cancelRatAttack(k);ratState(k,'hurt');}if(k.divePhase)cancelPestDive(k);k.flee=Math.max(k.flee||0,time);k.fleeFromX=P.x;k.target=null;k.windup=0;k.attackTarget=null;k.healing=false;k.draining=false;k.chargeT=0;k.bite=.35;}
 function biteGarden(k,p,pressure){
   if(blockWithFireflies(p))return;
-  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*runDamageScale(),1)*(k.swarm||k.diver||1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
+  var perks=plantPerks(p),context={kind:'bite',pointX:p.x,pointY:surfaceY(p.x),plantId:p.id,accepted:true},defense=cairnProtection(p,context),raw=cappedHit((p.stalk?.5:1)*(k.kind===1?.15:(k.kind===2?.075:.10))*(k.queen?2.05:(k.elite?1.55:1))*(isRat(k)?ratStats(k).damage:1)*runDamageScale(),1,plantPart())*(k.swarm||k.diver||1)*Math.pow(.85,auraAt(p.x,'shelter'))*Math.pow(.78,perks.shield||0),before={health:p.health,rawDamage:raw},dmg=raw*defense.multiplier;
   if(defense.multiplier<1)p.guard=.35;
   p.health=clamp01(p.health-dmg);p.moisture=Math.max(0,p.moisture-.045);p.growth=Math.max(0,p.growth-(k.kind===1?.025:.018));p.hit=1;p.pulse=.3;
   cairnReducedBite(defense,cairnContact(k,context),before,{health:p.health});
@@ -4698,7 +4719,7 @@ function pestDefended(k,context,ownerBuild){
   gardenStats.defended=(gardenStats.defended||0)+1;var mulch=(context?context.build&&context.build.mulch:(ownerBuild||rogueRun.perks).mulch)||0;if(mulch)gardenPlots.forEach(function(p){if(!p.dead&&(p.tideVine?highTideStemDistance(k.x,k.y):Math.abs(p.x-k.x))<48+mulch*8)combatPlotRestore(p,.025*mulch,.018*mulch,context);});
   var bonus=k&&(k.queen||k.boss)?7:(k&&k.elite?3:((gardenStats.defended%3)===0?1:0));
   if(bonus){spawnLooseSeeds(k.x,k.y,bonus);}
-  grantRogueXP(runReward(k&&(k.queen||k.boss)?7:(k&&k.elite?3:1)));if(k&&k.boss)grantRogueLevel();gardenAction(k&&k.queen?520:(k&&k.elite?180:55),k&&k.queen?65:(k&&k.elite?30:10),k&&k.queen?'DRONNING':(k&&k.elite?'STORKREK':'FORSVAR'),context);
+  grantRogueXP(runReward(k&&(k.queen||k.boss)?7:(k&&k.elite?3:1)));if(k&&k.boss&&!k.overstay)grantRogueLevel();gardenAction(k&&k.queen?520:(k&&k.elite?180:55),k&&k.queen?65:(k&&k.elite?30:10),k&&k.queen?'DRONNING':(k&&k.elite?'STORKREK':'FORSVAR'),context);
 }
 // Scared for good, it drops what it carries and takes wing. A scout brings nothing else, scared or beaten.
 function scarePest(k,x){

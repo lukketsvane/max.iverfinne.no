@@ -263,16 +263,16 @@ test('what has been caught circles whoever caught it', () => {
   for (let i = 1; i <= 2; i++) { under(g, g.openLights(f)[0]); g.updateFirefly(DT); assert.equal(near(), i, `${i} caught`); }
 });
 
-test('each light out of sight glints at the edge of the picture, below the label, however many boons push that down', () => {
+test('each light out of sight glints at the edge of the picture, below the label, and boons keep to one row over a chase', () => {
   const room = enter(5), { g, h } = room, f = scatter(room, 5, room.L.guardianSites[0].courtX), drawn = [], home = g.surfaceY(f.home);
   Object.assign(g, { IW: 130, IH: 173, camX: f.home - 65, ctx: { fillRect(x, y, w, h) { drawn.push([x, y, w, h, this.fillStyle]); }, beginPath() {}, arc() {}, fill() {}, save() {}, restore() {}, drawImage() {} } });
   h.window.document.getElementById('perkMenu').getBoundingClientRect = () => ({ left: 200, top: 400, width: 500, height: 130 });
   let behind = 0, plain = 0; f.left = f.limit - 3;
-  for (const boons of [0, 9, 17]) {
+  for (const boons of [0, 17]) {
     g.rogueRun.perks = Object.fromEntries(h.window.MaxBuilds.perks.filter(q => q.id !== 'robot').slice(0, boons).map(q => [q.id, 1]));
-    g.rogueRun.choice = boons ? [{ id: 'sap' }] : null; // All of them show only while one is chosen, from cards at the bottom.
+    g.rogueRun.choice = boons ? [{ id: 'sap' }] : null; // Also while one is chosen, from cards at the bottom.
     g.camY = home - 120; g.beginGuideLabels(); g.drawRunHud(); const label = g.guideLabelQueue[0].box, low = label.y + label.h + 2; g.flushGuideLabels();
-    assert.equal(label.y, 15 + 11 * Math.max(0, Math.ceil(boons / 8) - 1), `${boons} boons`);
+    assert.equal(label.y, 15, `${boons} boons`);
     for (let up = 60; up < 220; up += 4) {
       g.camY = home - up; drawn.length = 0; g.drawFireflies(0);
       const glints = drawn.filter(q => q[2] === 3 && q[3] === 3 && q[4] === '#f5d25a');

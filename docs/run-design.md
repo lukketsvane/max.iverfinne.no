@@ -25,7 +25,7 @@ The first player starting an empty garden chooses Easy, Medium, Hard or Insane. 
 
 An attempt begins in Garden 1 and ends at the Hollow Crown in Garden 20.
 
-Each normal garden has three optional preparation raids and a mandatory guardian at one of three seeded shrine destinations. Grow a plant in its court and tend the shrine to awaken it. Defeating the guardian opens the physical exit. Time pressure keeps rising: every second in a garden counts in full, a second on the way there a third. Patrols come between waves and stop after the last one and once the guardian has fallen.
+Each normal garden has three optional preparation raids and a mandatory guardian at one of three seeded shrine destinations. Grow a plant in its court and tend the shrine to awaken it. Defeating the guardian opens the physical exit. Time pressure keeps rising: every second in a garden counts in full, a second on the way there a fifth, and up to three tenths in the last gardens. Patrols come between waves and stop after the last one and once the guardian has fallen.
 
 The campaign climbs from deep vaults through buried works and underworld faults. Gardens 1–17 have no outdoor sky. The first small dawn breaches appear high above the routes in gardens 18–19; garden 20 emerges into a radioactive hellscape at sunrise for the Hollow Crown. Exit climbs stay underground before the final emergence.
 
@@ -123,6 +123,8 @@ Current intended first access:
 Common rats appear first. Black, albino and plague variants stage in later. Rats were deliberately slowed and softened after playtesting; do not restore the original early high-damage tuning without explicit direction.
 
 ## Boons
+
+Every cleared wave and every garden's own guardian brings one boon, whatever the experience and on every difficulty. Some secrets do too. Kills, harvests and trials add a few more, each at twice the price of the last: 4, 8, 16 points and so on, about eleven in a whole run. Of the 94 ranks a gardener can take, a run without secrets offers about 90: eight in the first garden, four or five in every later one. So the build keeps growing up to the Hollow Crown instead of being complete half-way, and farming one garden brings hardly any more. Whoever joins friends late gets two at a time until they have caught up. Roaming guardians pay seeds and experience, no boon. Last Seed and High Tide keep their own pace.
 
 Three broad paths remain: cultivation/care, defence/garden resilience and movement/combat.
 

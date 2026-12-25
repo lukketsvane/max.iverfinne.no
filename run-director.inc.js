@@ -35,6 +35,7 @@ function interactBossEvent(){
   if(!guardianGardenPlant()){return false;}
   // Until the last wave is over, a Tend that can care for a plant or sow a seed does so, also right at the shrine.
   if((gardenWave<FINAL_WAVE||gardenRaidActive)&&Math.abs(P.y-surfaceY(P.x))<=4&&(nearestGardenPlot(P.x,18)||gardenSeeds>0))return false;
+  if(gardenRaidActive)return true; // Each wave brings a boon of its own. The guardian would end it without one.
   if(coopGuest())return coopAction('encounter');
   if(runEncounters.some(function(e){return e.active&&!e.done;})){return true;}
   if(liveBoss())return true;
@@ -114,7 +115,7 @@ function drawBossEvent(t){
     var glint=Math.round(Math.sin(t*2.8)*3);rect(x-8,y-20+glint,1,1,ink);rect(x+8,y-17-glint,1,1,ink);
   }
   if(ready&&Math.abs(P.x-bossEvent.x)<44&&Math.abs(P.y-bossEvent.y)<32){
-    var trial=runEncounters.some(function(e){return e.active&&!e.done;}),label=!readyPlant?(!turtle&&bossEvent.courtY-bossEvent.y>24?'PLANT BELOW':'PLANT'):trial?'TRIAL ACTIVE':liveBoss()||floatKrek.length>=MAX_ACTIVE_ENEMIES?'CLEAR PESTS':'TEND';
+    var trial=runEncounters.some(function(e){return e.active&&!e.done;}),label=!readyPlant?(!turtle&&bossEvent.courtY-bossEvent.y>24?'PLANT BELOW':'PLANT'):trial?'TRIAL ACTIVE':gardenRaidActive||liveBoss()||floatKrek.length>=MAX_ACTIVE_ENEMIES?'CLEAR PESTS':'TEND';
     var courtCue=!readyPlant&&nearCourt&&(Math.abs(bossEvent.courtX-bossEvent.x)>8||bossEvent.courtY-bossEvent.y>24);
     if(!courtCue&&!rewardGuideObjective()&&chanceSeconds()==null)drawGuideLabel(label,x,y-40);
     // The guide's arrow already leads to a court without a plant.
@@ -269,7 +270,7 @@ function armRunChoices(member){
 function offersFireflies(item){
   return item.wave&&item.wave===gardenWave&&!gardenRaidActive&&(!bossEvent||bossEvent.status==='ready')&&
     !((rogueRun.fireflyClaims||0)&(1<<(item.wave-1)))&&
-    rogueRun.clearedWorld!==worldLevel()&&(gardenWave===FINAL_WAVE||gardenRaidT>=8);
+    rogueRun.clearedWorld!==worldLevel();
 }
 function claimRunItem(item,member,jump){
   var index=runLoot.indexOf(item),owner=member?member.id:'';
@@ -286,6 +287,7 @@ function claimRunItem(item,member,jump){
   runLoot.forEach(function(q){if(q.wave===gardenWave)delete q.wave;});
   rogueRun.firefly={world:worldLevel(),wave:gardenWave,home:item.home,step:0,x:item.x,y:item.y};
   lightFirefly(rogueRun.firefly);
+  gardenRaidT=Math.max(gardenRaidT,8); // Whoever read the boon cards first still gets the chase, and time to breathe after it.
   return true;
 }
 // The lights lead from the plant one short hop, step or ladder at a time and then home; later waves lead further.
@@ -718,11 +720,12 @@ function updateStageWeather(dt){
     if(w.type==='drought'){p.moisture=Math.max(0,p.moisture-dt*.009);}
   });
 }
-// The enemies' clock. Every second in this garden counts in full, a second on the way here a third: with three waves a
-// garden takes two to three minutes, and the way up should grow harder by the garden, not by how long the first ones took.
+// The enemies' clock. Every second in this garden counts in full, a second on the way here a fifth, and up to three tenths
+// in the last gardens: with three waves a garden takes two to three minutes, and the way up should grow harder by the garden,
+// not by how long the first ones took. The end is the hardest, because the build is all but complete by then.
 function pressureClock(){
   var all=Math.max(0,runElapsed),here=worldLevel()<2&&!rogueRun.fell?all:Math.min(all,+rogueRun.worldElapsed||0);
-  return here+(all-here)/3;
+  return here+(all-here)*(.2+worldLevel()*worldLevel()/4000);
 }
 // Once in a garden the fall of the last plant is not the end. Its seed goes back into the pocket, whatever came for it
 // leaves and a wave starts over. The garden's clock does too: time to get down from the highest gallery and plant again.
@@ -831,9 +834,11 @@ function enemyHpAfter(k,damage){
   if(k.exposed<=0)return Math.min(k.hp,notch+k.maxHp*.02);
   k.exposed=0;k.cool=Math.min(k.cool,.8);return notch;
 }
-// However strong they have grown, one hit takes at most a third of a plant or a gardener: there is always time to answer.
-// Not for those who linger: after five minutes in a garden the shelter fades, after fifteen it is gone.
-function cappedHit(damage,full){return relicRunMode()?damage:Math.min(damage,full/3*Math.max(1,(+rogueRun.worldElapsed||0)/300));}
+// However strong they have grown, one hit takes at most a quarter of a plant, up to a third in the last gardens, or a third of
+// a gardener: there is always time to answer. Not for those who linger: from about the fifth minute in a garden the shelter
+// fades, after fifteen it is gone.
+function plantPart(){return Math.max(1/4,worldLevel()/60);}
+function cappedHit(damage,full,part){return relicRunMode()?damage:Math.min(damage,full*Math.max(part,(+rogueRun.worldElapsed||0)/900));}
 function damagePest(k,amount,x,build,context){
   if(coopGuest()||!k||k.hp<=0)return false;
   var frontal=k.kind===5&&!(k.flee>0)&&(x-k.x)*k.face>=-1;
@@ -921,7 +926,7 @@ function updateRunHazards(dt){
       if(highTideMode()&&h.tide&&!h.absorbed){var mother=highTidePlant(),tip=highTideTip();if(mother&&h.power>0&&Math.abs(tip.x-h.x)<h.r&&Math.abs(tip.y-h.y)<20){highTideDamagePlant(mother,.06*h.power,false,{source:h,kind:'hazard',pointX:tip.x,pointY:tip.y,accepted:true});}}
       if(!highTideMode()&&!h.absorbed&&!rootAbsorb(h))gardenPlots.forEach(function(p){if(h.power>0&&!p.dead&&Math.abs(p.x-h.x)<h.r&&Math.abs(surfaceY(p.x)-h.y)<20){
         if(blockWithFireflies(p))return;
-        p.health=clamp01(p.health-cappedHit(.12*h.power*runDamageScale(),1)*plantProtection(p,false));
+        p.health=clamp01(p.health-cappedHit(.12*h.power*runDamageScale(),1,plantPart())*plantProtection(p,false));
         p.moisture=Math.max(0,p.moisture-.07);p.hit=1;
         if(p.health<=.01)plantFalls(p);
       }});

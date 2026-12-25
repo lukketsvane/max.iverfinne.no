@@ -74,6 +74,14 @@ test('the next wave waits while the lights are out, and the roaming guardian als
   assert.equal(g.rogueRun.overstay.at, due + 1);
 });
 
+test('a gift starts the chase up to the moment the next wave comes, and that leaves time to breathe afterwards', () => {
+  for (const [left, then] of [[.5, 8], [15, 15], [9999, 9999]]) {
+    const { g } = enter(3); g.gardenPlots.push({ id: 1, x: g.P.x, kind: 3, seed: 5, growth: .5, health: 1, moisture: .8, age: 0, dead: 0, hit: 0, pulse: 0 });
+    g.gardenWave = 1; g.dropRaidReward(); const gift = g.runLoot.find(q => q.choiceGroup); gift.choiceArmed = true; g.P.rewardJump = true; g.gardenRaidT = left;
+    assert.equal(g.claimRunItem(gift), true); assert.ok(g.rogueRun.firefly, `${left} s before it`); assert.equal(g.gardenRaidT, then);
+  }
+});
+
 test('a teammate sees the same lights and finishes the climb after the host leaves', () => {
   const { ids, room, host, guest, sync } = pair(1), home = host.levelOriginX(1);
   const trail = startTrail({ g: host }, 1, 3, home), light = host.rogueRun.firefly;

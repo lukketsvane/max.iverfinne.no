@@ -561,9 +561,14 @@ function coopDodgeContact(m,now){
   d.progress=d.boxer?d.progress+Math.abs(end.x-d.x):Math.max(d.progress,(end.x-d.origin)*d.dir);d.x=end.x;d.y=end.y;
   if(blocked||d.progress>=maxDistance||a.dodging===false)m.dodge=null;
 }
+// Everybody gets one boon at a time. Who joined late, or came back without their build, gets two until they have caught up.
 function coopOffer(){
   if(!coop||!coop.host)return;
-  Object.values(coop.members).forEach(function(m){m.owed=(m.owed|0)+1;coopNextChoice(m);});
+  function count(perks){return Object.values(perks).reduce(function(a,b){return a+b;},0);}
+  Object.values(coop.members).forEach(function(m){
+    var own=(m.owed|0)+count(m.perks)-count(window.MaxClasses.perks(m.classId));
+    m.owed=(m.owed|0)+(!relicRunMode()&&own<rogueRun.level-2?2:1);coopNextChoice(m);
+  });
   coopShowChoices();
 }
 function coopNextChoice(m){

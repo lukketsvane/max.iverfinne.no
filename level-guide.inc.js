@@ -297,11 +297,12 @@ function guideWay(x,y){
   });
   return way;
 }
-// The open boon cards in the picture's own pixels, or null. They hang at the bottom, or at the top of a low screen.
+// The open boon cards in the picture's own pixels, or null, also where they hang beside it. Otherwise they hang at the
+// bottom, or at the top of a low screen.
 function boonCards(){
   if(!openChoice())return null;
-  var q=perkMenu.getBoundingClientRect(),view=cv.getBoundingClientRect(),s=IW/view.width;
-  return {left:Math.floor((q.left-view.left)*s),right:Math.ceil((q.left+q.width-view.left)*s),top:Math.floor((q.top-view.top)*s),bottom:Math.ceil((q.top+q.height-view.top)*s)};
+  var q=perkMenu.getBoundingClientRect(),view=cv.getBoundingClientRect(),s=IW/view.width,left=Math.floor((q.left-view.left)*s);
+  return left>=IW?null:{left:left,right:Math.ceil((q.left+q.width-view.left)*s),top:Math.floor((q.top-view.top)*s),bottom:Math.ceil((q.top+q.height-view.top)*s)};
 }
 // One arrow: on the next step of the way, or at the edge of the screen it lies beyond. Anything alive is pointed at directly,
 // and so is the plant from above it while the lights carry the gardener.
@@ -353,9 +354,10 @@ function drawLevelGuide(boonRows){
   guideLabel=null;
   var q=levelGuideObjective();if(!q||warp)return;
   growGuideMap();
-  var top=guideTop(boonRows);
+  var top=guideTop(boonRows),cards=boonCards();
   drawGuideTarget(q,top);
-  if(!q.urgent&&(openChoice()&&q.id!=='firefly'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
+  // Cards that hang over the top of the picture leave room only for a chase, the gifts and the last seconds of a garden.
+  if(!q.urgent&&(cards&&cards.top<IH/2&&q.id!=='firefly'&&q.id!=='choice'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
   if(q.id==='choice'){
     var sx=Math.round(q.target.x-camX),sy=Math.round(q.target.y-camY+Math.sin(tSec*2.5+(q.target.ph||0)));
     if(sx>=8&&sx<IW-8&&sy>=top+12&&sy<IH-18){
@@ -372,7 +374,7 @@ function drawLevelGuide(boonRows){
   if(q.id==='exit')text=exitStalk()&&stalkInReach(exitStalk())?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text=waveName(gardenWave+1)+' IN '+Math.ceil(gardenRaidT);
   if((q.id==='seed'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
-  var cx=IW/2,y=top+2,cards=boonCards();
+  var cx=IW/2,y=top+2;
   // Beside or below the boon cards where those hang from the top.
   if(cards&&cards.top<y+12){if(cards.left>=text.length*6+8)cx=cards.left/2;else y=cards.bottom+4;}
   var bounds=guideLabel=drawGuideLabel(text,cx,y,q.ink);

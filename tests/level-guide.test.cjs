@@ -325,7 +325,8 @@ test('late in a run one row shows the latest boons, clear of the garden tally, a
   for (const id of owned) { perks[id] = 1; const rows = g.hudBoonRows(); assert.equal(rows.length, 1); assert.equal(rows[0][0].id, id, 'the newest stands first'); clear(rows); assert.equal(top(), label); }
   assert.deepEqual(ids(g.hudBoonRows()), [owned.slice(-7).reverse()]);
   perks.water = 2; assert.deepEqual(ids(g.hudBoonRows())[0].slice(0, 2), ['water', 'shield']); assert.equal(g.hudBoonRows()[0][0].count, 2);
-  g.rogueRun.choice = ['magnet']; const all = g.hudBoonRows(); clear(all); assert.deepEqual(ids(all).flat().sort(), [...owned].sort()); assert.equal(all.length, 2); g.rogueRun.choice = null;
+  g.rogueRun.choice = ['magnet']; const all = g.hudBoonRows(); clear(all); assert.deepEqual(ids(all).flat().sort(), [...owned].sort()); assert.equal(all.length, 2);
+  g.rogueRun.firefly = {}; assert.equal(g.hudBoonRows().length, 1, 'but never over a chase of lights'); g.rogueRun.firefly = null; g.rogueRun.choice = null;
   g.rogueRun.perks = { ...perks }; for (const id of owned) g.rogueRun.perks[id] = 0; assert.equal(g.hudBoonRows().length, 0);
   for (const id of [...owned].reverse()) { g.rogueRun.perks[id] = id === 'water' ? 2 : 1; assert.equal(ids(g.hudBoonRows())[0][0], id, 'also in the next run'); }
   g.IW = 1; assert.equal(g.hudBoonRows()[0].length, 1, 'a window that has no width for a moment does not hang the game');

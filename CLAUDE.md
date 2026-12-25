@@ -143,11 +143,13 @@ All six optional trial types expire after 75 s, set `failed`, award nothing and 
 
 The enemy clock stays superlinear and unbounded; the team answers it the way Risk of Rain does.
 
-- `pressureClock()` is the only clock the enemies' strength reads: every second in this garden in full, a second on the way there a third. Three waves make a garden take two to three minutes, so the campaign has to grow harder by the garden, not by how long the first ones took. Enemy roles still open by garden or `runElapsed`.
+- `pressureClock()` is the only clock the enemies' strength reads: every second in this garden in full, a second on the way there a fifth, rising to three tenths in the last gardens. Three waves make a garden take two to three minutes, so the campaign has to grow harder by the garden, not by how long the first ones took. Enemy roles still open by garden or `runElapsed`.
 - Every level adds a fifth of base damage to every hit the team lands (`runPlayerPower`), bombs, skills and burns alike.
 - An ordinary pest with less than .2 health left falls (`enemyHpAfter`), and basic health grows evenly up to garden 16 instead of in jumps at gardens 4, 9 and 14.
-- Kill, raid and shrine XP scale with `runRewardScale()`, the square root of the clock's toughness factor, so levels keep coming while kills slow down. Harvest and seed-shed XP stay flat so the Cultivator snowball does not grow.
-- Every cleared garden and every milestone boss grants one guaranteed boon (`grantRogueLevel`), which waits behind any open choice. Milestone bosses also drop seven seeds.
+- Kill, raid and shrine XP scale with `runRewardScale()`, the square root of the clock's toughness factor. In the relic modes that keeps levels coming while kills slow down. Harvest and seed-shed XP stay flat so the Cultivator snowball does not grow.
+- Every cleared wave and every garden's own guardian brings one boon (`grantRogueLevel`), whatever the experience and on every difficulty. Some finds do too (`docs/design/secrets.md`). It waits behind any open choice: in `rogueRun.owed`, or with friends in each gardener's own `owed`. Experience adds about eleven more in a run, each at twice the price of the last (4, 8, 16 …). Without finds that is about 90 of 94 ranks (Sligo 95, Max 104): eight in garden 1, four or five in every later one. Ten boons from finds empty the pool in garden 19. A quicker pace emptied it half-way before December 25.
+- Whoever joins late, or comes back without their build, gets two boons at a time until they have caught up (`coopOffer`). Roaming guardians pay seeds and experience, no boon. The relic modes keep their own prices.
+- These shares in `pressureClock()` and this pace belong together: on Medium a hit is worth about 1.9 pests' toughness in gardens 4 to 8, then a little less in each garden, and 1.0 in garden 20 (`tests/boon-pace.test.cjs`). Change one and measure the other.
 - Boon offers are seeded (`MaxBuilds.choices`). One slot continues an invested build: an unlocked capstone, a missing prerequisite toward one, or another owned rank. The other two slots use other paths when available. Max's free starter rover does not count as chosen investment. Class boons still weigh 1.6x in weighted draws, and offers span at least two paths whenever possible.
 - Easy keeps its 28 s opening in every garden (`openingRaidT`).
 - Enemy heals (healing moth, dew leech, Moon Moth channel) go through `healPest`, which divides by `runDurabilityScale()` exactly as `damagePest` does, so a heal is worth the same number of hits at every point of the clock.
@@ -196,7 +198,9 @@ Plant protection is one rule, `plantProtection(plant, bite)`, and every kind of 
 
 A boon is not done merely because it appears in the menu. Each must materially affect the live simulation and have a regression test.
 
-Boon selection is a live overlay. In play a single row shows the latest boons (`hudBoonRows`), so that the way up stays in sight; the Crown fight and an open choice show all of them. On a low screen, where the cards hang over that row, they stand at the bottom while one is chosen. Its cards show names and effects, rank dots, and a signature unlock when the next rank enables one (`MaxBuilds.unlocks`). Never restore the old pause/wait-for-team behavior. In co-op every team level adds one pick to each player's own queue (`owed`); a player works through it alone and nobody waits for anyone's pick.
+Boon selection is a live overlay. In play a single row shows the latest boons (`hudBoonRows`), so that the way up stays in sight; the Crown fight and an open choice show all of them, but not over a chase of lights. On a low screen, where the cards hang over that row, they stand at the bottom while one is chosen. Its cards show names and effects, rank dots, and a signature unlock when the next rank enables one (`MaxBuilds.unlocks`). Never restore the old pause/wait-for-team behavior. In co-op every team level adds one pick to each player's own queue (`owed`); a player works through it alone and nobody waits for anyone's pick.
+
+After a wave one thing comes at a time: new cards let a gift go first that can start a chase, at most until eight seconds before the next wave, and then the chase (`openChoice`, `giftsFirst`). Cards that have been shown stay. A slow reader used to miss the first chase of a run. On a phone held sideways the cards stand in one column beside the 4:3 picture, so they hide no gift; `fitCards()` widens it only where long texts would not fit. A tap picks the card it began on, also with a second finger, and nothing if it began elsewhere or in the first .3 s. `tests/boon-cards.test.cjs`.
 
 `perkChoices` passes the active survival mode to the catalogue. Last Seed excludes `yield`, `bloom`, `spread`, `magnet`, `luck`, `recycle` and `bounty`: its only plant cannot be harvested and it has no loose seeds or plant neighbours. High Tide keeps its own motherplant whitelist. Mode filtering applies to continuation and unlock hints too, so no suggestion points into a disabled path. Quick Hands keeps the `cadence` ID; it shortens attack recovery, never the planted bomb's two-second fuse.
 
@@ -757,9 +761,11 @@ holds at each notch until a hit lands in a cyan opening; the bar dims meanwhile.
 Strikes go for a gardener on the court's ground, so they can be led off the
 plant. Roaming guardians, the Crown and High Tide are exempt.
 
-One hit takes at most a third of a plant's or gardener's health in the twenty gardens
-(`cappedHit`), or a single bite would fell a full plant from about garden 13 on Medium.
-After five minutes in a garden the limit rises and after fifteen it is gone, or camping
+One hit takes at most a quarter of a plant's health, from garden 16 up to a third (`plantPart`),
+and a third of a gardener's in the twenty gardens (`cappedHit`), or a single bite would fell a
+full plant from about garden 13 on Medium. The last gardens may bite harder, because the build is
+all but complete there; without that they were the easiest of all.
+From about the fifth minute in a garden the limit rises and after fifteen it is gone, or camping
 would hold for an hour. The Crown's own blows on a plant and the relic modes ignore it.
 
 Distant pests hover where a floor lies at most 28 px below them (`standoff`), within

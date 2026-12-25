@@ -21,7 +21,7 @@ Every garden has three waves. One is the mixed wave it always was, except that a
 - SWARM, THIEVES and DIVERS come in two to four groups from alternating sides, so the groups grow with the waves of late gardens. The next group follows 3.5 seconds after the last bird is gone, or nine seconds after the last one came. That is the time to water, plant or move.
 - With friends the groups go round the gardeners on their feet and the plants beside them.
 - The sleepers' nearest nest wakes first, one bird after the other, about one and a half times as slowly as an ordinary wave comes in. A nest needs a dry, level floor within 300 px on foot, there and back, by the guide's map (`roundTrips`, `spreadSpots`, which also place the chase lights). There are three nests, and one more for each friend. Where none fits, an ordinary wave takes their place.
-- Every bird pays the same experience, beaten or scared off. A garden with THIEVES and SLEEPERS therefore brings less than one with three ordinary waves (garden 15 on Medium: 36 % less), and the garden beside it more (11 %).
+- Every wave brings one boon, whatever its kind. Every bird also pays the same experience, beaten or scared off, so a garden with THIEVES and SLEEPERS brings less of that than one with three ordinary waves (garden 15 on Medium: 36 % less). Experience adds only about eleven boons in a whole run, so this hardly shows.
 - Helpers of a roaming guardian are not birds of the wave: no label counts them, and no wave waits for them.
 
 ## What is said

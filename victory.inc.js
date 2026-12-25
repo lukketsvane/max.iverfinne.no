@@ -11,11 +11,20 @@ function stalkRise(p){
   return h;
 }
 function risingTip(){var p=exitStalk(),h=p?stalkRise(p):Infinity;return h<Infinity&&stalkAge(p)>RISE_WAIT?{x:p.x,y:surfaceY(p.x)-h}:null;}
-// The boon cards wait for that: on a low screen they would hang in front of it.
-function openChoice(){var t=fell?tSec-fell.at:9;return t>=0&&t<2.4?null:rogueRun.choice;}
+// The boon cards wait for that: on a low screen they would hang in front of it. A roaming guardian brings neither.
+// New ones also let a gift go first that can start a chase, up to eight seconds before the next wave, and then the chase.
+// Without a grown plant the pause stands still, so nothing presses and nobody waits.
+var cardRound=0;
+function openChoice(){var t=fell&&!fell.roaming?tSec-fell.at:9;return t>=0&&t<2.4||rogueRun.choiceRound!==cardRound&&giftsFirst()?null:rogueRun.choice;}
+function giftsFirst(){return !!rogueRun.firefly||gardenWave<FINAL_WAVE&&gardenRaidT>=8&&gardenPlots.some(function(p){return !p.dead&&p.growth>.12;})&&runLoot.some(function(q){return (q.owner||'')===(coop?coop.me:'')&&offersFireflies(q);});}
+// Cards that have been shown stay. A new run counts from the start.
+function showCards(){
+  var cards=openChoice()?'':'hidden';if(!cards||rogueRun.choiceRound<cardRound)cardRound=rogueRun.choiceRound;
+  if(perkMenu.style.visibility!==cards){perkMenu.style.visibility=cards;cardsAt=performance.now();}
+}
 // Earth flies at its foot, every floor it breaks through crumbles, and petals drift down from its tip.
 function updateRise(){
-  if(perkMenu)perkMenu.style.visibility=openChoice()?'':'hidden';
+  showCards();
   var p=exitStalk();if(!p)return;
   var foot=surfaceY(p.x),h=stalkRise(p),old=risen.id===p.id&&risen.at===p.risen,was=old?risen.h:h<Infinity?p.rose||0:h;
   risen={id:p.id,at:p.risen,h:h};if(was>=h)return;
@@ -36,7 +45,7 @@ function breakGround(x,y,count,speed){
 function guardianFalls(k){
   if(!k.boss||k.finalBoss!==false||relicRunMode()||masterMapMode())return;
   var art=window.MaxNativeArt,left=art&&art.remains?art.remains(k,30):{grains:[]},foot=k.y+(left.foot||0);
-  k.floor=Math.max(foot,floorUnder(k.x,k.y));fell={x:k.x,y:foot,floor:k.floor,at:tSec,heap:left.heap,after:left.after,gone:0};
+  k.floor=Math.max(foot,floorUnder(k.x,k.y));fell={x:k.x,y:foot,floor:k.floor,at:tSec,roaming:!!k.overstay,heap:left.heap,after:left.after,gone:0};
   left.grains.forEach(function(q,i){feathers.push({x:k.x+q.x,y:foot+q.y,vx:q.x*(4+h1(i*1.3)*7),vy:-30-h1(i*2.9)*90,heavy:true,big:i%2===0,ph:0,c:q.c,life:4});});
   if(Math.abs(k.x-P.x)<200)shake=Math.max(shake,3);
 }
