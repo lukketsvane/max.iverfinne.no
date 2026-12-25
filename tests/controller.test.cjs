@@ -108,6 +108,21 @@ test('a single stick chooses boons while the simulation remains active', () => {
   h.sample(); h.sample([0]); assert.ok(g.jumpBuf > 0);
 });
 
+test('the right stick points at the card it chooses, in a row as in a column beside a sideways picture', () => {
+  const left = [-1, 0], right = [1, 0], up = [0, -1], down = [0, 1];
+  for (const [column, cards] of [[false, [[left, 0], [up, 1], [right, 2]]], [true, [[up, 0], [left, 1], [down, 2], [right, 1]]]]) {
+    const h = setup('mech', { id: 'Xbox Wireless Controller' }), g = h.game, before = h.document.activeElement;
+    const choices = [0, 1, 2, 3].map(i => ({
+      closest: () => null, classList: { add() {}, remove() {} }, focus() { h.document.activeElement = this; },
+      getBoundingClientRect: () => column ? { left: 684, top: i * 100, bottom: i * 100 + 90, width: 150, height: 90 } : { left: i % 3 * 100, top: i < 3 ? 10 : 90, bottom: i < 3 ? 80 : 118, width: 90, height: 70 },
+    }));
+    h.elements.get('perkMenu').querySelectorAll = () => choices; g.rogueRun.choice = [{ id: 'one' }, { id: 'two' }, { id: 'three' }];
+    for (const [stick, card] of cards) { h.sample([], [0, 0, ...stick]); assert.equal(choices.indexOf(h.document.activeElement), card, `${column ? 'column' : 'row'} ${stick}`); }
+    h.document.activeElement = choices[1]; h.sample(); h.sample([12]); assert.equal(choices.indexOf(h.document.activeElement), column ? 0 : 2, 'the left stick goes on by one, and up in a column');
+    h.document.activeElement = before;
+  }
+});
+
 test('calibrated directions and buttons persist and work with raw controller reports', () => {
   const h = setup(), g = h.game;
   const config = { buttons: { 0: 7, 1: 3, 2: 2, 3: 0, 4: 8, 5: 9, 6: 4, 8: 5, 9: 1, 10: 10, 16: -1 },

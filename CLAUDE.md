@@ -198,9 +198,9 @@ Plant protection is one rule, `plantProtection(plant, bite)`, and every kind of 
 
 A boon is not done merely because it appears in the menu. Each must materially affect the live simulation and have a regression test.
 
-Boon selection is a live overlay. In play a single row shows the latest boons (`hudBoonRows`), so that the way up stays in sight; the Crown fight and an open choice show all of them, but not over a chase of lights. On a low screen, where the cards hang over that row, they stand at the bottom while one is chosen. Its cards show names and effects, rank dots, and a signature unlock when the next rank enables one (`MaxBuilds.unlocks`). Never restore the old pause/wait-for-team behavior. In co-op every team level adds one pick to each player's own queue (`owed`); a player works through it alone and nobody waits for anyone's pick.
+Boon selection is a live overlay. In play a single row shows the latest boons (`hudBoonRows`), so that the way up stays in sight; the Crown fight and an open choice show all of them, but not over a chase of lights. On a low screen, where the cards hang over that row, they stand at the bottom while one is chosen. Its cards show names and effects, rank dots, and a signature unlock when the next rank enables one (`MaxBuilds.unlocks`). Never restore the old pause/wait-for-team behavior. In co-op every team level adds one pick, or two for whoever is behind, to each player's own queue (`owed`); a player works through it alone and nobody waits for anyone's pick.
 
-After a wave one thing comes at a time: new cards let a gift go first that can start a chase, at most until eight seconds before the next wave, and then the chase (`openChoice`, `giftsFirst`). Cards that have been shown stay. A slow reader used to miss the first chase of a run. On a phone held sideways the cards stand in one column beside the 4:3 picture, so they hide no gift; `fitCards()` widens it only where long texts would not fit. A tap picks the card it began on, also with a second finger, and nothing if it began elsewhere or in the first .3 s. `tests/boon-cards.test.cjs`.
+After a wave one thing comes at a time: new cards, also those its last pest brings, let a gift go first that can start a chase, at most until eight seconds before the next wave, and then the chase (`openChoice`, `giftsFirst`). Cards that have been shown stay. A slow reader used to miss the first chase of a run. On a phone held sideways the cards stand in one column beside the 4:3 picture, so they hide no gift; `fitCards()` widens it only where long texts would not fit, and the right stick chooses by up and down there (`pollPads`). A tap picks the card it began on, also with a second finger, and nothing if it began elsewhere or in the first .3 s, or if the next cards came meanwhile. `tests/boon-cards.test.cjs`.
 
 `perkChoices` passes the active survival mode to the catalogue. Last Seed excludes `yield`, `bloom`, `spread`, `magnet`, `luck`, `recycle` and `bounty`: its only plant cannot be harvested and it has no loose seeds or plant neighbours. High Tide keeps its own motherplant whitelist. Mode filtering applies to continuation and unlock hints too, so no suggestion points into a disabled path. Quick Hands keeps the `cadence` ID; it shortens attack recovery, never the planted bomb's two-second fuse.
 
@@ -766,7 +766,7 @@ and a third of a gardener's in the twenty gardens (`cappedHit`), or a single bit
 full plant from about garden 13 on Medium. The last gardens may bite harder, because the build is
 all but complete there; without that they were the easiest of all.
 From about the fifth minute in a garden the limit rises and after fifteen it is gone, or camping
-would hold for an hour. The Crown's own blows on a plant and the relic modes ignore it.
+would hold for an hour. The Crown's ring of orbs (`updateCrownOrbitHazard`) and the relic modes ignore it.
 
 Distant pests hover where a floor lies at most 28 px below them (`standoff`), within
 reach of Max's bombs. A moth mends a pest once over at most (`mended`), so every wave

@@ -74,7 +74,7 @@ The run is continuous.
 - Other players do not wait for a teammate to finish choosing a boon.
 - A backgrounded client may be suspended by the OS, but the shared run continues and authority can hand off.
 
-Boon UI is an overlay on top of the running game. One row at the top shows the latest boons; all of them show while a new one is chosen and in the fight with the Crown. On a low screen, where the cards hang over that row, they stand at the bottom meanwhile.
+Boon UI is an overlay on top of the running game. One row at the top shows the latest boons; all of them show in the fight with the Crown and while a new one is chosen, but not over a chase of lights. On a low screen, where the cards hang over that row, they stand at the bottom meanwhile.
 
 ## Difficulty
 

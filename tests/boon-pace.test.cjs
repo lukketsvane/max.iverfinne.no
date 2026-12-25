@@ -150,16 +150,18 @@ test('a friend with a complete build holds nobody up', () => {
 });
 
 test('a friend who joins late gets two boons at a time until both are even', () => {
-  const { host, ids } = pair(10), [mine, theirs] = ids.map(id => host.coop.members[id]);
-  // Max starts with a rover, which is no boon anybody chose.
-  const own = m => Object.values(m.perks).reduce((a, b) => a + b, 0) - (m === mine ? 1 : 0), all = m => { while (m.choices.length) host.coopChoose(m.id, m.choices[0], m.round); };
-  // The host has been here from the start: thirty boons, all chosen.
-  delete host.coop.members[ids[1]]; for (let i = 0; i < 30; i++) { host.grantRogueLevel(); all(mine); } assert.equal(own(mine), 30);
-  host.coop.members[ids[1]] = theirs; assert.equal(own(theirs), 0);
-  for (let i = 1; i <= 29; i++) { host.grantRogueLevel(); all(mine); assert.equal(own(mine), 30 + i, 'one at a time for whoever is even'); all(theirs); assert.equal(own(theirs), 2 * i); }
-  for (let i = 1; i <= 4; i++) { host.grantRogueLevel(); all(mine); all(theirs); } assert.equal(own(mine), 63); assert.equal(own(theirs), 63, 'then the same as everybody');
-  // Whoever only leaves the cards lying has them waiting and gets no more than the others.
-  for (let i = 1; i <= 3; i++) host.grantRogueLevel(); assert.equal(mine.owed, 3); assert.equal(theirs.owed, 3);
+  // Erasmus comes late, then Max, who starts with a rover. That is no boon anybody chose.
+  for (const late of [1, 0]) {
+    const { host, ids } = pair(10), mine = host.coop.members[ids[1 - late]], theirs = host.coop.members[ids[late]];
+    const own = m => Object.values(m.perks).reduce((a, b) => a + b, 0) - (m.classId === 'mech' ? 1 : 0), all = m => { while (m.choices.length) host.coopChoose(m.id, m.choices[0], m.round); };
+    // The first has been here from the start: thirty boons, all chosen.
+    delete host.coop.members[theirs.id]; for (let i = 0; i < 30; i++) { host.grantRogueLevel(); all(mine); } assert.equal(own(mine), 30);
+    host.coop.members[theirs.id] = theirs; assert.equal(own(theirs), 0);
+    for (let i = 1; i <= 29; i++) { host.grantRogueLevel(); all(mine); assert.equal(own(mine), 30 + i, 'one at a time for whoever is even'); all(theirs); assert.equal(own(theirs), 2 * i); }
+    for (let i = 1; i <= 4; i++) { host.grantRogueLevel(); all(mine); all(theirs); } assert.equal(own(mine), 63); assert.equal(own(theirs), 63, 'then the same as everybody');
+    // Whoever only leaves the cards lying has them waiting and gets no more than the others.
+    for (let i = 1; i <= 3; i++) host.grantRogueLevel(); assert.equal(mine.owed, 3); assert.equal(theirs.owed, 3);
+  }
   // In a relic mode everybody gets one, as always.
   const relic = pair(1), late = relic.host.coop.members[relic.ids[1]]; Object.assign(relic.host.rogueRun, { mode: 'last-seed', level: 30 }); relic.host.grantRogueLevel(); assert.equal(relic.host.rogueRun.level, 31); assert.equal(late.owed, 1);
 });

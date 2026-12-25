@@ -29,6 +29,12 @@ test('a tap takes the card it began on and only that one, also while the other t
   h.advance(400); t.down(2, t.card(0)); t.up(2, t.card(0)); assert.equal(t.waiting(), 1);
 });
 
+test('a finger that is down when the next cards come takes none of them', () => {
+  // As with friends, where the host's answer to a first tap can come in the middle of a second one.
+  const t = open(2), { g, h } = t; h.advance(400); const card = t.card(0), same = g.rogueRun.choice[0]; t.down(2, card);
+  h.key('keydown', '2'); assert.equal(t.waiting(), 1); g.rogueRun.choice[0] = same; t.up(2, card); assert.equal(t.waiting(), 1, 'though the same boon is among them');
+});
+
 test('a tap meant for the garden takes no card that appears under it', () => {
   const t = open(0), { g, h } = t; Object.assign(h.window, { PointerEvent: class {} }); h.elements.get('stage').dispatchEvent = () => {};
   t.down(1); h.advance(60); g.grantRogueLevel(); g.updateRise(); t.up(1); t.click(); assert.equal(t.waiting(), 1);
@@ -72,11 +78,27 @@ test('after a wave the gifts go first: new cards wait for the chase, or until ei
   endWave(q, 1); assert.equal(q.rogueRun.choiceRound, 1); assert.equal(q.openChoice(), null);
 });
 
+test('a boon that comes with the last pest of a wave, or for the wave itself, lets the gifts go first, too', () => {
+  for (const last of [true, false]) {
+    const t = open(0), { g, menu } = t, shown = () => { assert.equal(menu.style.visibility, g.openChoice() ? '' : 'hidden', 'not even for one picture'); return !!g.openChoice(); };
+    const pests = [1, 2].map(() => Object.assign(g.makeKrek(1, false, 0), { raid: true, hp: 1 })), falls = k => { g.rogueRun.next = last ? 1 : 1e9; g.damagePest(k, 9, k.x); g.floatKrek = g.floatKrek.filter(q => q.hp > 0); };
+    Object.assign(g, { gardenWave: 1, gardenRaidActive: true, gardenRaidT: 0, gardenRaidSpawn: 9, floatKrek: pests.slice() }); Object.assign(g.rogueRun, { raidTotal: 5, raidRemaining: 0 });
+    falls(pests[0]); assert.equal(shown(), last, 'one in the middle of a wave shows at once'); g.updateGardenFun(1 / 60); assert.ok(g.gardenRaidActive); while (t.waiting()) g.chooseRoguePerk(g.rogueRun.choice[0].id);
+    falls(pests[1]); assert.equal(!!g.rogueRun.choice, last); assert.equal(shown(), false); if (!last) g.rogueRun.next = 1;
+    g.updateRise(); g.updateGardenFun(1 / 60); assert.ok(!g.gardenRaidActive); assert.equal(g.runLoot.filter(q => q.choiceGroup).length, 3); assert.equal(shown(), false); g.updateRise(); assert.equal(shown(), false);
+    g.chooseRoguePerk(g.rogueRun.choice[0].id); assert.ok(g.rogueRun.choice, 'one for the wave and one for experience');
+  }
+});
+
 test('each friend waits only for their own gifts', () => {
   const { ids, host, guest, sync } = pair(3); for (const g of [host, guest]) g.rogueRun.next = 1e9;
   host.gardenPlots = [plot({ id: 1, x: host.P.x })]; endWave(host, 1); sync();
   for (const g of [host, guest]) { assert.ok(g.rogueRun.choice); assert.equal(g.openChoice(), null); }
   host.runLoot = host.runLoot.filter(q => q.owner !== ids[0]); assert.ok(host.runLoot.some(q => q.choiceGroup)); sync(); assert.ok(host.openChoice()); assert.equal(guest.openChoice(), null);
+  // One chase a wave is for all. After it nobody waits, though a friend's gifts still hang.
+  const team = pair(3), gift = () => team.host.runLoot.find(q => q.owner === team.ids[0] && q.choiceGroup); team.host.rogueRun.next = 1e9; team.host.gardenPlots = [plot({ id: 1, x: team.host.P.x })]; endWave(team.host, 1);
+  gift().choiceArmed = true; team.host.P.rewardJump = true; assert.ok(team.host.claimRunItem(gift(), team.host.coop.members[team.ids[0]])); team.sync(); assert.ok(team.guest.rogueRun.firefly); for (const g of [team.host, team.guest]) assert.equal(g.openChoice(), null);
+  team.host.rogueRun.firefly = null; team.sync(); assert.ok(team.guest.runLoot.some(q => q.owner === team.ids[1] && q.choiceGroup)); for (const g of [team.host, team.guest]) assert.ok(g.openChoice());
 });
 
 test('the mark on the gifts shows while cards are open, too', () => {

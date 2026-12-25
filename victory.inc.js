@@ -12,11 +12,16 @@ function stalkRise(p){
 }
 function risingTip(){var p=exitStalk(),h=p?stalkRise(p):Infinity;return h<Infinity&&stalkAge(p)>RISE_WAIT?{x:p.x,y:surfaceY(p.x)-h}:null;}
 // The boon cards wait for that: on a low screen they would hang in front of it. A roaming guardian brings neither.
-// New ones also let a gift go first that can start a chase, up to eight seconds before the next wave, and then the chase.
-// Without a grown plant the pause stands still, so nothing presses and nobody waits.
+// New ones also let a gift go first that can start a chase, from the fall of a wave's last pest up to eight seconds before the
+// next wave, and then the chase. Without a grown plant the pause stands still, so nothing presses and nobody waits.
 var cardRound=0;
 function openChoice(){var t=fell&&!fell.roaming?tSec-fell.at:9;return t>=0&&t<2.4||rogueRun.choiceRound!==cardRound&&giftsFirst()?null:rogueRun.choice;}
-function giftsFirst(){return !!rogueRun.firefly||gardenWave<FINAL_WAVE&&gardenRaidT>=8&&gardenPlots.some(function(p){return !p.dead&&p.growth>.12;})&&runLoot.some(function(q){return (q.owner||'')===(coop?coop.me:'')&&offersFireflies(q);});}
+function giftsFirst(){
+  if(rogueRun.firefly)return true;
+  if(gardenWave>=FINAL_WAVE||!gardenPlots.some(function(p){return !p.dead&&p.growth>.12;}))return false;
+  if(gardenRaidActive)return !gardenBossSpawned&&!rogueRun.raidRemaining&&!floatKrek.some(function(k){return k.raid&&k.hp>0;});
+  return gardenRaidT>=8&&runLoot.some(function(q){return (q.owner||'')===(coop?coop.me:'')&&offersFireflies(q);});
+}
 // Cards that have been shown stay. A new run counts from the start.
 function showCards(){
   var cards=openChoice()?'':'hidden';if(!cards||rogueRun.choiceRound<cardRound)cardRound=rogueRun.choiceRound;

@@ -675,8 +675,10 @@ function pollPads(){
     if(hit(0)){if(list.indexOf(document.activeElement)<0)padFocus(list[0]);else if(document.activeElement.click){document.activeElement.click();if(boon){pad.choice=false;padRumble(35,.2);}}}
     if(hit(1)||hit(9)){if(boon)pad.choice=false;else padEscape();}
   }else{
-    if(!single&&choice&&choice.length&&U&&!pad.U)padMove(1,choice);
-    if(!single&&choice&&choice.length&&!charge){var fx=gp.axes[2]||0,fy=gp.axes[3]||0,f=fx<-.35?0:fx>.35?2:fy<-.35?1:-1;if(f>=0&&f<choice.length&&choice[f]!==document.activeElement)padFocus(choice[f]);}
+    // Beside a sideways picture the cards stand in a column.
+    var column=!single&&choice&&choice.length>1&&choice[1].getBoundingClientRect().top>=choice[0].getBoundingClientRect().bottom;
+    if(!single&&choice&&choice.length&&U&&!pad.U)padMove(column?-1:1,choice);
+    if(!single&&choice&&choice.length&&!charge){var fx=gp.axes[2]||0,fy=gp.axes[3]||0,f=column?fy<-.35?0:fy>.35?2:Math.abs(fx)>.35?1:-1:fx<-.35?0:fx>.35?2:fy<-.35?1:-1;if(f>=0&&f<choice.length&&choice[f]!==document.activeElement)padFocus(choice[f]);}
     var utilityButton=single?10:6,hasUtility=['mech','runner','bulwark','herbalist'].indexOf(rogueRun.classId)>=0;
     var rawWork=!!(b[1]||(single?b[0]&&D:b[3])),refillChord=rawWork&&!!b[8],lanternChord=rawWork&&hasUtility&&!!b[utilityButton],shovelChord=rawWork&&rogueRun.classId==='bulwark'&&!!b[single?3:4],work=rawWork&&!refillChord&&!lanternChord&&!shovelChord,jump=!!b[0]&&!D&&!work;
     if(refillChord||lanternChord||shovelChord){gardenPress=false;task=holdWater=null;}
@@ -909,11 +911,11 @@ stage.addEventListener('pointercancel',endPointer);
 stage.addEventListener('lostpointercapture',endPointer);
 stage.addEventListener('contextmenu',function(e){e.preventDefault();});
 // A thumb that drags from a boon card steers as it does anywhere else. A tap picks the card it began on, also while the other
-// thumb steers. One meant for the garden, just before or as the cards appear, picks nothing.
+// thumb steers. One meant for the garden, just before or as the cards appear, picks nothing, nor one on cards that are gone.
 var cardTouch=null,lastTouch=-9999,cardsAt=0;
 ['pointerdown','pointerup'].forEach(function(n){window.addEventListener(n,function(e){if(e.pointerType==='touch')lastTouch=performance.now();},true);});
-perkMenu.addEventListener('pointerdown',function(e){cardTouch=e.pointerType==='touch'?{id:e.pointerId,x:e.clientX,y:e.clientY,card:performance.now()-cardsAt>300&&e.target.closest('button')}:null;});
-perkMenu.addEventListener('pointerup',function(e){var t=cardTouch;if(!t||t.id!==e.pointerId)return;cardTouch=null;if(t.card)t.card.click();});
+perkMenu.addEventListener('pointerdown',function(e){cardTouch=e.pointerType==='touch'?{id:e.pointerId,x:e.clientX,y:e.clientY,round:rogueRun.choiceRound,card:performance.now()-cardsAt>300&&e.target.closest('button')}:null;});
+perkMenu.addEventListener('pointerup',function(e){var t=cardTouch;if(!t||t.id!==e.pointerId)return;cardTouch=null;if(t.card&&t.round===rogueRun.choiceRound)t.card.click();});
 perkMenu.addEventListener('click',function(e){if(e.detail&&performance.now()-lastTouch<1000)e.stopPropagation();},true);
 perkMenu.addEventListener('pointermove',function(e){
   var t=cardTouch;if(!t||t.id!==e.pointerId||Math.hypot(e.clientX-t.x,e.clientY-t.y)<10)return;
@@ -4659,11 +4661,10 @@ function updateGardenFun(dt){
     var reward=1+Math.floor(gardenWave/3)+(perfect?1:0)+Math.min(1,luck);
     if(perfect){for(var pi=0;pi<gardenPlots.length;pi++){if(!gardenPlots[pi].dead){gardenPlots[pi].pulse=1.7;gardenPlots[pi].health=clamp01(gardenPlots[pi].health+.08);}}}
     spawnLooseSeeds(P.x,P.y-10,reward);
-    grantRogueXP(runReward(2+(perfect?1:0)));
     var speed=Math.max(0,70-Math.floor(runElapsed/15));
     gardenAction(130+gardenWave*22+(perfect?180:0)+speed,30+(perfect?12:0),perfect?'PERFECT':'CLEAR');
     gardenRaidT=gardenWave<FINAL_WAVE?Math.max(12,22-raidPressure()*.3):masterMapMode()?0:9999;
-    dropRaidReward();grantRogueLevel();
+    dropRaidReward();grantRogueLevel();grantRogueXP(runReward(2+(perfect?1:0)));
     saveGarden();
   }
 }
