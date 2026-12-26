@@ -820,7 +820,9 @@ None of it changes what the game computes, hits or sends, or the order of `Math.
 - In gardens 1–19 the entrance uses pieces of the current native frame and the guardian's shared age.
   Reduced motion, damage, an attack or an opening takes precedence. `courtMask` in `native-art.mjs`
   outlines that same pose during a windup or opening. `guardianObjective` in `level-guide.inc.js` reads
-  the same fight for the one guide line, including who carries the dew and Max's time left to hit through the guard.
+  the same fight for the one guide line, including who carries the dew and how long the guard stays open for Max.
+  Above an offscreen court, follow the first step to the fixed court floor. A moving guardian can turn the
+  arrow around mid-descent. Resume the direct combat cues as soon as the ground is in sight.
   Keep all this presentation local. See `tests/garden-signals.test.cjs` and `tests/enemy-native-coverage.test.cjs`.
 - `victory.inc.js`: the end of a garden. The guardian breaks apart in pieces of its own pixels and its heap
   crumbles; what it took flows into the exit plant, which shoots up through the galleries while every floor

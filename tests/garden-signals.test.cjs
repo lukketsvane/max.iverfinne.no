@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadGame, plot } = require('./game-harness.cjs');
 const { pair } = require('./light-pair.cjs');
+const { follow, DT } = require('./guide-walker.cjs');
 
 function game(mode) {
   const g = loadGame({ __randomSeed: 42, __pictures: true }).game;
@@ -140,6 +141,44 @@ test('the first real warning and opening in gardens 1 to 19 use the combat clock
     g.damagePest(k, 1e6, k.x); assert.equal(k.exposed, 0);
     assert.notEqual(cue().text, 'GUARD OPEN');
   }
+});
+
+test('a high shrine leads back to the court before Max sees the opening timer', () => {
+  // From a menu-started Max run. The guardian is initially below and right.
+  // The way down from this particular ledge begins to the left.
+  const seed = 1281637085;
+  const h = loadGame({ __pictures: true, __scenes: true, __randomSeed: seed }), g = h.game;
+  g.resetRogueRun('HIGH', { classId: 'mech', difficulty: 'easy' });
+  g.rogueRun.seed = seed; g.runActive = true; g.activeStageLayout = null; g.initRunStage();
+  const e = g.bossEvent;
+  assert.equal(e.courtY - e.y, 200);
+  g.runEncounters = []; g.floatKrek = []; g.gardenWave = 3;
+  g.gardenPlots = [plot({ id: 1, x: e.courtX - 100, growth: 3.2, moisture: .7 })];
+  stand(g, e.x + 8, e.y);
+  g.P.platform = h.window.MaxStageLayout.at(g.stageLayout(), g.P.x, g.P.y, 1).id;
+  g.IW = 146; g.IH = 195; g.camX = g.P.x - 73; g.camY = g.P.y - 80;
+  g.growGuideMap();
+  while (g.guideMap.done < g.guideMap.floors.length) g.growGuideMap();
+  assert.ok(g.interactBossEvent());
+  const k = g.liveBoss(), cue = () => g.levelGuideObjective();
+  assert.equal(cue().text, k.bossName);
+  for (let i = 0; i < 280; i++) { g.updateKrek(DT); g.updateRunHazards(DT); }
+  assert.ok(k.exposed > 2 && k.x > g.P.x);
+  const q = cue();
+  assert.equal(q.text, 'GO DOWN TO FIGHT');
+  assert.equal(g.guideArrow(q, 15).dir, 'left');
+  assert.deepEqual([q.target.x, q.target.y], [e.courtX, e.courtY]);
+  const descent = follow(g, () => {
+    g.camX = g.P.x - 73; g.camY = g.P.y - 112;
+    g.updateKrek(DT); g.updateRunHazards(DT);
+    const next = cue();
+    return next.step ? next.target : null;
+  }, 88);
+  assert.equal(typeof descent, 'number', String(descent));
+  assert.equal(g.P.y, e.courtY);
+  for (let i = 0; i < 600 && k.exposed < 2; i++) { g.updateKrek(DT); g.updateRunHazards(DT); }
+  assert.equal(cue().target, k);
+  assert.match(cue().text, /^OPEN [23]\.\dS$/);
 });
 
 test('the six guardian objectives follow live contacts, rest during openings and never change the fight', () => {

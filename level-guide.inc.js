@@ -198,11 +198,20 @@ function gardenObjective(){
 // including a join in mid-attack; no private countdown can reopen a guard.
 function guardianObjective(k){
   var target=k,text='',ink='#dfba73',open='#89c5cd';
+  // A high shrine can be several floors above the fight. Point to the next
+  // ladder or drop on the way to solid ground. The guardian paces underneath
+  // and would keep turning the arrow around if we followed it through rock.
+  var e=bossEvent,interrupt=k.windup>0&&(k.pattern==='echo'||k.healing);
+  if(e.courtY-P.y>40&&e.courtY-camY>IH-20&&!interrupt){
+    var way=guideWay(e.courtX,e.courtY);
+    if(way&&way.first)return {id:'fight',text:(k.life||0)<1.5?k.bossName:'GO DOWN TO FIGHT',ink:ink,
+      target:{x:e.courtX,y:e.courtY},step:way.first,label:'GUARDIAN'};
+  }
   if(k.exposed>0){
     // Max's planted bomb takes two seconds. Never round a short opening up.
     text=rogueRun.classId==='mech'?'OPEN '+(k.exposed<.1?'<0.1':(Math.floor(k.exposed*10)/10).toFixed(1))+'S':'GUARD OPEN';
     ink=open;
-  }else if(k.windup>0&&(k.pattern==='echo'||k.healing)){
+  }else if(interrupt){
     text=k.healing?'STOP THE HEAL':'HIT TO INTERRUPT';
   }else if((k.life||0)<1.5&&k.bossName&&!k.attack&&!k.windup){
     text=k.bossName;
@@ -416,7 +425,7 @@ function boonCards(){
 // and so is the plant from above it while the lights carry the gardener.
 function guideArrow(q,top){
   if(!q.target)return null;
-  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'||q.id==='firefly'&&lightsCarry()&&P.y<y?null:guideWay(x,y),step=way&&way.first,dir='down',sx,sy;
+  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'||q.id==='firefly'&&lightsCarry()&&P.y<y?null:guideWay(x,y),step=q.step||way&&way.first,dir='down',sx,sy;
   var cards=boonCards(),above=cards&&cards.top<IH/2,low=Math.min(IH-20,cards&&!above?cards.top-4:IH);
   // The first row below cards that hang there, and below the label where that had to give way to them.
   function clear(){var at=Math.max(7,Math.min(IW-8,sx));return above&&at>cards.left-7&&at<cards.right+7?cards.bottom+((q.urgent||q.id==='firefly')&&cards.left<q.text.length*6+8?17:4):0;}
