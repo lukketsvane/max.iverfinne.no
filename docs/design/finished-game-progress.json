@@ -4,6 +4,68 @@
   "baselineCommit": "778ab6e98f54d3c025045c126bddd0b538b7a675",
   "plan": "docs/design/finished-game-master-plan.md",
   "releaseCommit": null,
+  "gardenSignals": {
+    "requested": "2026-12-26",
+    "status": "released",
+    "baselineCommit": "3f074c972c78e4b7965d4c6b297c5ebd13ed19d8",
+    "branch": "codex/guardian-signals",
+    "releaseCommit": "4f72cf126074aa9e85d32756a302068f6b4be3a3",
+    "priorityReason": "Continue MG by making guardian and trial targets readable during play. After sowing, the guide asked for water before the player had released Tend. A wave arrow could lead the player away from a plant under attack. During a Max run, the first opening appeared while Max was still several floors above the guardian.",
+    "scope": [
+      "Show when to release Tend after planting and press it again to water. During a wave turn the arrow back to a pest threatening a living plant.",
+      "Lead the way down from a high shrine. In gardens 1–19 show the entrance, warnings, targets and openings from the actual shared fight. Max sees time remaining for his two-second fuse.",
+      "Use the seed and gift renderer for small targets, trial props, Mycel's dart, High Tide pickups and the Relay lantern. Keep hit regions, damage, timings and the Crown unchanged.",
+      "Keep simulated controller inputs in the Mycel browser review until the game samples the press and release. The game controls have no new delay."
+    ],
+    "changedFiles": [
+      "CLAUDE.md",
+      "README.md",
+      "docs/design/finished-game-art-inventory.md",
+      "high-tide.inc.js",
+      "index.html",
+      "level-guide.inc.js",
+      "native-art.mjs",
+      "night-relay.inc.js",
+      "polge.inc.js",
+      "run-director.inc.js",
+      "scripts/check-mycel-combat-browser.cjs",
+      "small-art.inc.js",
+      "tests/enemy-native-coverage.test.cjs",
+      "tests/game-harness.cjs",
+      "tests/garden-signals.test.cjs",
+      "tests/mycel-browser-observer.test.cjs"
+    ],
+    "verification": {
+      "focused": "122 focused checks passed, including a replay of the high shrine in seed 1281637085, native guardian frames, a shared Dew delivery and Rain Loom with two gardeners.",
+      "firstGarden": "In menu-started Easy runs using movement and attacks, Rattus reached garden 2 after 137.58 seconds in Chromium and 167.43 in WebKit. Max reached it in 153.97 seconds in Chromium. The high shrine in the Max run prompted the follow-up route test. Two subsequent runs with the same shrine seed and the new guidance reached garden 2 at 148.82 and 151.02 seconds with Max at 100 HP.",
+      "touch": "Chromium touch at 320×568, 390×844 and 844×390 and mixed touch/keyboard at 430×932. Release after sowing, water again, reach SPROUTING and the first wave countdown.",
+      "routes": "In each phone orientation the slowest gardener checked all 57 shrine placements in gardens 1–19. The new cue applied to 31 descents, including seven using a ladder. All 31 reached the court in each orientation.",
+      "shared": "Two isolated phone views exchanged game snapshots and avatar inputs in Chromium and WebKit. In garden 17 the guest carried dew to the Ferryman, Max saw the remaining drop and both observed the same 3.4-second opening.",
+      "pictures": "Matched portrait scenes for the first guardian, the high shrine and the targets in gardens 9, 12, 13, 17, 18 and 19. Trial fixtures cover both beds and the next egg.",
+      "motion": "Browser pixel comparisons for all 19 guardians in Chromium and WebKit. Turning reduced motion on produced the settled pose immediately. Turning it off restored the entrance. Gold and cyan outlines remained visible in both modes.",
+      "browser": "The guardian review passed on the release build in Chromium and WebKit, covering all 20 maps, native bodies, live warnings and class controls. The preceding build also passed the full Mycel, Crown, High Tide and Night Relay checks on both engines.",
+      "node": "Local Node 22.24.0 passed 1,445/1,445 checks with npm test. npm run build produced 863 identical files in two separate checkouts. All runtime PNG coverage and source-pin checks passed offline.",
+      "production": {
+        "deployment": "dpl_HtwNhK8m1tBb7EkfaLYAc1fqJMYR",
+        "domain": "https://max.iverfinne.no/",
+        "target": "production",
+        "state": "READY",
+        "head": "4f72cf126074aa9e85d32756a302068f6b4be3a3",
+        "indexSha256": "c16db95317b7ed4644fc2c96e46524e8af6e551cbb2c2ec0a4822b7b5e1d3b7f",
+        "readback": "The public page, native-art.js, game-menu.js, stage-layout.js and levels.js matched the local build byte for byte. WebKit 390×844 and Chromium 844×390 reached all five public character choices with the expected scripts and no page, HTTP or console errors. These checks did not sign in or join a room.",
+        "verifiedAt": "2026-12-26T23:10:12Z"
+      },
+      "highTide": "The first WebKit pair on main reached the 90-second test timeout while waiting for both gardeners to be above 60 px with at least 18 seconds on the game clock. The same GitHub job passed on retry with no changes. The release build also passed the full High Tide review locally in both engines and four additional WebKit pairs with the original checks. Both players had 100 HP at the checkpoint each time. The timeout was not reproduced.",
+      "ci": {
+        "regressionRun": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52020025448",
+        "tideRun": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52020025462",
+        "outcome": "All 12 main workflows passed at the release commit. The main regression job passed 1,445 tests with none skipped or cancelled and built the game.",
+        "commit": "https://github.com/lukketsvane/max.iverfinne.no/commit/4f72cf126074aa9e85d32756a302068f6b4be3a3"
+      }
+    },
+    "limits": "Procedural targets use the existing pixel drawing path. The PNG masters and Figma pins are unchanged. Authenticated Figma access was unavailable, so source acceptance and MG remain open. Automated browser runs and isolated encounters do not establish physical phone usability or a full human campaign playthrough.",
+    "nextStep": "Review the new targets against the production source and on physical phones in crowded fights, then finish the MG spawn and render matrix."
+  },
   "masterFinish": {
     "baselineCommit": "a8d4476258df989fd63c4d57d46a60d1619b815f",
     "branch": "codex/master-playthrough-finish-20261220",
@@ -223,7 +285,8 @@
         },
         {
           "task": "Remaining confirmed physical prop/projectile/node bodies in inventory",
-          "status": "pending"
+          "status": "in_progress",
+          "note": "See gardenSignals and finished-game-art-inventory.md. Runtime drawings are in place. Source review and inspection on physical phones remain open."
         },
         {
           "task": "Retryable complete-art admission and loading/failure coverage",
@@ -267,7 +330,7 @@
       "id": "M5",
       "name": "Encounter identity and rhythm",
       "status": "in_progress",
-      "firstTask": "Waves with a character of their own, December 2026: docs/design/waves.md. Still open: guardians that enter instead of appearing"
+      "firstTask": "Review the rhythm of waves and guardian entrances on a phone. See docs/design/waves.md and gardenSignals. In gardens 1–19 the current frame assembles on entry unless reduced motion or a combat cue takes precedence."
     },
     {
       "id": "M6",
