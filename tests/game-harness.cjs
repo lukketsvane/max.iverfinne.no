@@ -61,6 +61,7 @@ const functionNames = [
   'updateYeet', 'drawYeet', 'yeetSync', 'yeetArt',
   'pollPads', 'configurePad',
   'drawCharge', 'drawBossBar', 'bossBarY',
+  'SMALL_ART', 'drawGuardianNodes', 'drawSpindleSilk', 'drawTrialTargets', 'drawClassShots', 'drawHighTideWorld', 'drawNightRelay',
   'drawKrek', 'drawRoleEnemy', 'drawBirdPest', 'drawCrownForeground', 'gardenBossSpec', 'prepareNativeArt',
   'RELAY_LOCKS', 'relayProfile', 'relayBeam', 'updateNightRelay', 'nightRelayMode',
   'highTidePods', 'HIGH_TIDE_GATES', 'highTideRoutePoint', 'highTideTip', 'highTideBoons', 'highTideSpawnBoss', 'updateHighTideEnemies', 'highTideBossDefeated',

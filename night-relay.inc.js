@@ -161,7 +161,8 @@ function drawNightRelay(t){
   RELAY_WISPS.forEach(function(w,i){if(s.wisps&(1<<i))return;var x=Math.round(w[0]-camX),y=Math.round(s.base-w[1]-camY-9)-Math.floor(Math.sin(t*3+i)*2);ctx.fillStyle='#91d0d6';ctx.fillRect(x-2,y,5,3);ctx.fillRect(x,y-2,1,7);ctx.fillStyle='#e6edc4';ctx.fillRect(x,y,1,1);});
   relayRune(1032,s.base,'#83bbd5',false);relayRune(1100,s.base-22,'#e4bb77',false);
   var x=Math.round(s.x-camX),y=Math.round(s.y-camY)-(s.carrier?27:9),hot=s.heat>relayProfile().heat*.72;
-  ctx.fillStyle=hot?'#e28b68':'#f0d997';ctx.fillRect(x-2,y-3,5,7);ctx.fillRect(x-4,y-1,9,3);ctx.fillStyle='#fff3c9';ctx.fillRect(x-1,y-1,3,3);
+  drawGlow(x,y,hot?15:12,hot?'226,90,50':'245,210,90',.6+.1*Math.sin(t*5));
+  drawSmallArt(hot?'hotLantern':'lantern',x,y);
   if(s.carrier){ctx.fillStyle='#1d2830';ctx.fillRect(x-10,y-8,20,2);ctx.fillStyle=hot?'#e28b68':'#94bac7';ctx.fillRect(x-10,y-8,Math.round(20*s.heat/relayProfile().heat),2);}
   actors.forEach(function(a){if(a.v.hp>=99)return;var x=Math.round(a.p.x-camX)-9,y=Math.round(a.p.y-camY)-38;ctx.fillStyle='#14212b';ctx.fillRect(x-1,y-1,20,4);ctx.fillStyle=a.v.hp?'#8eb4ac':'#dcad81';ctx.fillRect(x,y,Math.round(18*(a.v.hp?a.v.hp/100:a.v.revive/3)),2);});
   if(s.exitCharge>0){ctx.fillStyle='#e4d9a0';ctx.fillRect(Math.round(1020-camX),Math.round(s.base-7-camY),Math.round(90*s.exitCharge/2),2);}

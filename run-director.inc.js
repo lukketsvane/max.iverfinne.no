@@ -635,6 +635,12 @@ function updateEncounters(dt){
 function objectiveEncounter(e){return e.type==='relay'||e.type==='loom'||e.type==='echo';}
 function encounterReward(e){return {nest:'feathers',rain:'dew',cache:'embers',relay:'feathers',loom:'dew',echo:'embers'}[e.type];}
 function carrierPlayer(id){return runPlayers().find(function(a){return (a.member?a.member.id:'solo')===id&&!seedDown(a.member);});}
+var LOOM_READY=1.65;
+// One test for the arrow and the actual Tend. The gap in the middle is the altar.
+function loomBed(e,p){
+  if(!p.grounded||p.wet||!(Math.abs(p.y-encounterFloor(e))<6))return 0;
+  return Math.abs(p.x-(e.x-8))<6?-8:Math.abs(p.x-(e.x+8))<6?8:0;
+}
 function updateObjectiveEncounter(e,dt){
   e.hitCool=Math.max(0,(e.hitCool||0)-dt);
   if(e.type==='relay'){
@@ -643,10 +649,13 @@ function updateObjectiveEncounter(e,dt){
     carrier=carrierPlayer(e.carrier);if(carrier&&Math.hypot(carrier.p.x-e.x,carrier.p.y-encounterFloor(e))<18){e.progress=1;completeEncounter(e);}
   }else if(e.type==='loom'){
     ['chargeA','chargeB'].forEach(function(key,i){
-      var tending=runPlayers().some(function(a){var held=a.member&&a.member.id!==coop.me?a.p.gardenTend:!!(heldDown||heldSpace||swipeDown);return held&&!seedDown(a.member)&&a.p.grounded&&!a.p.wet&&Math.abs(a.p.x-(e.x+(i?8:-8)))<6&&Math.abs(a.p.y-encounterFloor(e))<6;});
+      var tending=runPlayers().some(function(a){
+        var held=a.member&&a.member.id!==coop.me?a.p.gardenTend:heldDown||heldSpace||swipeDown;
+        return held&&!seedDown(a.member)&&loomBed(e,a.p)===(i?8:-8);
+      });
       e[key]=Math.max(0,Math.min(2,(e[key]||0)+dt*(tending?1:-.12)));
     });
-    e.progress=e.chargeA+e.chargeB;if(e.chargeA>=1.65&&e.chargeB>=1.65)completeEncounter(e);
+    e.progress=e.chargeA+e.chargeB;if(e.chargeA>=LOOM_READY&&e.chargeB>=LOOM_READY)completeEncounter(e);
   }
 }
 function encounterBlast(x,y,r,context){
@@ -1318,23 +1327,52 @@ function guardianBlast(x,y,r,context){
     if(hits.length&&k.pattern!=='orchard'&&k.nodes.every(function(n){return n.hp<=0;}))guardianCoreHit(k,context);
   });
 }
+// The threads run behind the bodies. A target itself must show even when
+// the plant or the guardian stands on it. The strike warnings come last.
+function drawSpindleSilk(){
+  floatKrek.forEach(function(k){
+    if(k.pattern!=='spindle'||k.exposed>0)return;
+    (k.nodes||[]).forEach(function(n){
+      if(n.hp<=0)return;
+      var dx=k.x-n.x,dy=k.y-n.y,steps=Math.min(Math.max(IW,IH),Math.ceil(Math.hypot(dx,dy)/3));
+      for(var j=0;j<steps;j++)rect(Math.round(n.x-camX+dx*j/steps),Math.round(n.y-camY+dy*j/steps),1,1,'#c3b89b');
+    });
+  });
+}
 function drawGuardianNodes(t){
-  floatKrek.forEach(function(k){if(!k.guardianStage)return;
-    if(k.bossId==='hollow-crown')return;
+  floatKrek.forEach(function(k){
+    if(!k.guardianStage||k.bossId==='hollow-crown')return;
     (k.nodes||[]).forEach(function(n){
       if(n.hp<=0&&!(n.kind==='choir'&&n.quiet>0))return;
-      var carrier=carrierPlayer(n.carrier),nx=carrier?carrier.p.x:n.x,ny=carrier?carrier.p.y-27:n.y;
-      var x=Math.round(nx-camX),y=Math.round(ny-camY),cyan=n.kind==='ferry'||n.kind==='orchard'&&n.ripe;
-      if(x<-10||x>IW+10)return;
-      if(n.kind==='spindle'){ctx.fillStyle='#82725b';var dx=k.x-n.x,dy=k.y-n.y,steps=Math.ceil(Math.hypot(dx,dy)/3);for(var j=0;j<steps;j++)rect(Math.round(x+dx*j/steps),Math.round(y+dy*j/steps),1,1,'#82725b');}
-      var color=n.hp<=0?'#536448':cyan?'#77bbb9':'#d4a64e';
-      rect(x-4,y-4,9,9,'#10171c');rect(x-3,y-3,7,7,color);rect(x-1,y-1,3,3,'#1d2b34');
-      if(n.kind==='wick'){rect(x-2,y+4,5,4,'#b5b190');rect(x,y-6,1,2,color);}
-      if(n.kind==='spindle'){rect(x-5,y-5,11,1,'#b5b190');rect(x-5,y+5,11,1,'#b5b190');}
-      if(n.kind==='orchard'){rect(x,y-6,1,2,'#536448');rect(x+1,y-7,3,1,'#536448');}
-      if(n.kind==='choir'){rect(x-1,y-2,3,5,'#493650');if(n.hp<=0)rect(x-4,y+6,Math.ceil(n.quiet/7*9),1,'#77bbb9');}
-      if(n.kind==='engine'){rect(x-5,y-1,1,3,color);rect(x+5,y-1,1,3,color);}
-      if(n.kind==='ferry')drawRunItem('dew',x,y);
+      var carrier=n.carrier&&carrierPlayer(n.carrier);
+      var x=Math.round((carrier?carrier.p.x:n.x)-camX),y=Math.round((carrier?carrier.p.y-27:n.y)-camY);
+      if(x<-10||x>IW+10||y<-12||y>IH+12)return;
+      var beat=t*5+(n.index||0)*2;
+      // Only dew still accepts contact while the guardian is open.
+      var resting=k.exposed>0&&n.kind!=='ferry';
+      if(resting){ctx.save();ctx.globalAlpha*=.4;}
+      if(n.kind==='wick'){
+        if(!resting)drawGlow(x,y-3,10,'245,161,60',.52+.12*Math.sin(beat*2));
+        drawSmallArt('wick',x,y,Math.sin(beat)>0);
+      }else if(n.kind==='spindle')drawSmallArt('spindle',x,y);
+      else if(n.kind==='orchard'){
+        if(n.ripe&&!resting)drawGlow(x,y,12,'114,213,216',.7+.15*Math.sin(beat));
+        drawSmallArt(n.ripe?'ripe':'fruit',x,y);
+      }else if(n.kind==='choir'){
+        drawSmallArt(n.hp>0?'voice':'hushed',x,y);
+        if(n.hp<=0){
+          rect(x-5,y+6,11,2,'#10171c');
+          rect(x-4,y+6,Math.ceil(n.quiet/7*9),1,'#77bbb9');
+        }else if(!resting){
+          var up=Math.floor(beat%6);
+          rect(x+4,y-5-up,2,1,'#f8ecb4');rect(x+5,y-7-up,1,2,'#f8ecb4');
+        }
+      }else if(n.kind==='engine')drawSmallArt('gearSeed',x,y);
+      else if(n.kind==='ferry'){
+        drawGlow(x,y,10,'114,213,216',.65);
+        drawSmallArt('dew',x,y);
+      }
+      if(resting)ctx.restore();
     });
   });
 }
@@ -1605,7 +1643,7 @@ function drawFireflies(t){
 function drawRunExploration(t){
   drawOverstay();
   drawBossEvent(t);
-  drawGuardianNodes(t);
+  drawSpindleSilk();
   drawExpedition(t);
   var nearestTrial=null,trialDistance=Infinity;
   runEncounters.forEach(function(e){
@@ -1648,17 +1686,34 @@ function drawRunExploration(t){
     var side=e.x>=e.ingressX?1:-1;ctx.fillRect(x+side*13,y,3,1);ctx.fillRect(x+side*15,y-1,1,3);
     ctx.globalAlpha=1;
   });
-  runEncounters.forEach(function(e){if(!e.active||!objectiveEncounter(e))return;
-    var x=Math.round(e.x-camX),y=Math.round(encounterFloor(e)-camY);
-    if(e.type==='relay'){var a=carrierPlayer(e.carrier),rx=Math.round((a?a.p.x:e.goalX)-camX),ry=Math.round((a?a.p.y-27:e.goalY-13)-camY);drawRunItem('dew',rx,ry);drawArrow(Math.max(7,Math.min(IW-7,rx)),Math.max(15,Math.min(IH-15,ry-12)),'down','#77bbb9');}
-    if(e.type==='loom')for(var i=0;i<2;i++){rect(x+(i?8:-8)-3,y-4,7,4,'#536448');rect(x+(i?8:-8)-3,y-6,Math.round(7*(i?e.chargeB:e.chargeA)/2),2,'#77bbb9');}
-    if(e.type==='echo')for(var i=0;i<3;i++){var nx=x+(i-1)*23;rect(nx-3,y-12,7,9,'#10171c');rect(nx-2,y-11,5,7,i===e.note?'#77bbb9':'#82725b');}
-  });
   if(stageWeather&&stageWeather.life>0){
     var dry=stageWeather.type==='drought';ctx.fillStyle=dry?'#b79b68':'#a4bd82';ctx.globalAlpha=.45;
     for(var i=0;i<9;i++){var x=Math.round((i*47+t*9)%IW),y=Math.round((i*31+t*(dry?-4:8)+IH*20)%IH);ctx.fillRect(x,y,1,dry?1:2);}
     ctx.globalAlpha=1;
   }
+}
+function drawTrialTargets(t){
+  runEncounters.forEach(function(e){
+    if(!e.active||e.done||e.locked||!objectiveEncounter(e))return;
+    var x=Math.round(e.x-camX),y=Math.round(encounterFloor(e)-camY);
+    if(e.type==='relay'){
+      var a=e.carrier&&carrierPlayer(e.carrier);
+      drawRunItem('dew',Math.round((a?a.p.x:e.goalX)-camX),Math.round((a?a.p.y-27:e.goalY-13)-camY));
+    }
+    if(e.type==='loom')for(var i=0;i<2;i++){
+      var bed=x+(i?8:-8),charge=(i?e.chargeB:e.chargeA)||0;
+      drawSmallArt('bed',bed,y-3);
+      // Both meters stay visible while two gardeners stand on the beds.
+      rect(bed-4,y-33,9,3,'#10171c');
+      rect(bed-3,y-32,7,1,'#415049');
+      rect(bed-3,y-32,Math.round(7*charge/2),1,charge>=LOOM_READY?'#ebffde':'#77bbb9');
+    }
+    if(e.type==='echo')for(var j=0;j<3;j++){
+      var nx=x+(j-1)*23,active=j===e.note;
+      if(active)drawGlow(nx,y-8,11,'114,213,216',.65+.15*Math.sin(t*5));
+      drawSmallArt(active?'liveEgg':'egg',nx,y-8);
+    }
+  });
 }
 // A gift that hangs high sheds a little of itself down to the ground, so that whoever passes below looks up.
 function giftFall(q,t){

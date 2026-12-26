@@ -19,10 +19,10 @@ function context() {
   let matrix = { a: 1, d: 1, x: 0, y: 0 }, stack = [];
   const calls = [], fills = [], clips = [], ctx = {
     calls, fills, clips, globalAlpha: 1, imageSmoothingEnabled: false,
-    save() { stack.push({ ...matrix }); }, restore() { matrix = stack.pop(); },
+    save() { stack.push([{ ...matrix }, this.globalAlpha]); }, restore() { [matrix, this.globalAlpha] = stack.pop(); },
     translate(x, y) { matrix.x += matrix.a * x; matrix.y += matrix.d * y; },
     scale(x, y) { matrix.a *= x; matrix.d *= y; },
-    drawImage(image, ...args) { calls.push({ image, args, matrix: { ...matrix }, smoothing: this.imageSmoothingEnabled }); },
+    drawImage(image, ...args) { calls.push({ image, args, matrix: { ...matrix }, smoothing: this.imageSmoothingEnabled, alpha: this.globalAlpha }); },
     fillRect(...args) { fills.push({ args, color: this.fillStyle }); },
     clear() { calls.length = fills.length = clips.length = 0; matrix = { a: 1, d: 1, x: 0, y: 0 }; stack = []; },
   };
@@ -260,6 +260,67 @@ test('all campaign guardians, roaming Bellkeeper, both Crown forms and lunar add
     for (const k of [g.makeStageBoss(10, true), { ...g.makeHollowCrown(), crownStage: 4, phase: 4 },
       { kind: 5, crownGuard: true, crownGuardKind: 'ground', vx: 0, vy: 0 }, { kind: 2, crownGuard: true, crownGuardKind: 'air', vx: 0, vy: 0 }]) {
       art.reset(); const drawn = draw(g, ctx, k); await nativeBody(ctx.calls, enemyAtlas(drawn), drawn.bossId || drawn.crownGuardKind); assert.equal(ctx.fills.length, 0);
+    }
+  });
+});
+
+test('court arrivals use integer pieces of the same registered pose and yield to combat and reduced motion', async () => {
+  await withArt({}, async ({ art }) => {
+    assert.deepEqual((await art.ready()).failed, []);
+    const { g, ctx } = await gameWithArt(art);
+    const fragments = () => ctx.calls.filter(c => c.args.length === 8 && c.args[2] <= 3);
+    for (let stage = 1; stage < 20; stage++) {
+      art.reset();
+      const k = draw(g, ctx, { ...g.makeStageBoss(stage), courtX: 100, life: .2, face: stage % 2 ? -1 : 1 });
+      await nativeBody(ctx.calls, enemyAtlas(k), k.bossId, { enemy: k });
+      const body = ctx.calls.find(c => c.image.file), pieces = fragments();
+      const [left, top, width, height] = body.args;
+      assert.equal(body.alpha, .6); assert.equal(ctx.globalAlpha, 1);
+      assert.ok(pieces.length > 0 && pieces.length <= 196, k.bossId);
+      for (const bit of pieces) {
+        const [sx, sy, w, h, , , dw, dh] = bit.args;
+        assert.equal(bit.image, body.image); assert.deepEqual(bit.matrix, body.matrix);
+        assert.ok(bit.args.every(Number.isInteger) && !bit.smoothing);
+        assert.ok(sx >= left && sy >= top && sx + w <= left + width && sy + h <= top + height);
+        assert.ok(w > 0 && h > 0 && h <= 3 && w === dw && h === dh);
+      }
+      const positions = pieces.map(c => c.args);
+      art.reset(); draw(g, ctx, k, 55);
+      assert.deepEqual(fragments().map(c => c.args), positions, 'a new rendering clock cannot rewind the fight');
+      draw(g, ctx, { ...k, life: .94 });
+      assert.equal(fragments().length, 0);
+      assert.equal(ctx.calls.find(c => c.image.file).alpha, 1);
+      const mask = change => {
+        draw(g, ctx, { ...k, life: 4, ...change });
+        const body = ctx.calls.find(c => c.image.file), rim = ctx.calls.filter(c => !c.image.file);
+        assert.equal(ctx.calls.at(-1), body, 'the original opaque pose covers the outline');
+        assert.deepEqual(rim.map(c => [c.matrix.x - body.matrix.x, c.matrix.y - body.matrix.y]), [[-1, 0], [1, 0], [0, -1], [0, 1]]);
+        for (const c of rim) {
+          assert.equal(c.image, rim[0].image); assert.equal(c.smoothing, false);
+          assert.deepEqual(c.args, body.args);
+        }
+        return rim[0].image;
+      };
+      const warning = mask({ windup: 1 }), opening = mask({ exposed: 2 });
+      assert.notEqual(warning, opening); assert.equal(mask({ windup: .5 }), warning, 'one cached mask per colour');
+      draw(g, ctx, { ...k, life: 4, attackT: .25 });
+      assert.equal(ctx.calls.length, 1, 'the warning ends when the strike begins');
+    }
+    const enemy = { ...g.makeStageBoss(9), life: .3, courtX: 120 };
+    for (const exception of [{ windup: .6 }, { attackT: .2 }, { flash: .3 }, { hp: 1 }, { exposed: 2 }, { tideBoss: true },
+      { guardianStage: -1 }, { courtX: undefined }, g.makeHollowCrown()]) {
+      art.reset(); draw(g, ctx, { ...enemy, ...exception });
+      assert.equal(fragments().length, 0); assert.equal(ctx.globalAlpha, 1);
+    }
+    const old = globalThis.matchMedia;
+    try {
+      globalThis.matchMedia = query => ({ matches: query === '(prefers-reduced-motion: reduce)' });
+      art.reset(); draw(g, ctx, enemy);
+      assert.equal(fragments().length, 0);
+      assert.equal(ctx.calls.find(c => c.image.file).alpha, 1);
+    } finally {
+      if (old) globalThis.matchMedia = old;
+      else delete globalThis.matchMedia;
     }
   });
 });

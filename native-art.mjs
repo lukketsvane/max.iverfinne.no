@@ -217,17 +217,72 @@ export function createNativeArt() {
     if (!atlases[skin]) loadSkin(skin);
     return atlases[skin]?.images[sheet] || null;
   }
+  // The inverse of the heap left by a defeated guardian. The outline is at
+  // the real contact point from the first frame. Pieces of the very same
+  // pose settle into place, with no new clock to replay on a late join.
+  function assembleGuardian(ctx, atlas, frame, enemy, x, footY, age) {
+    const [sx, sy] = frame.rect, [ax, ay] = frame.anchor;
+    const [left, top, right, bottom] = frame.opaqueBounds;
+    const drift = ['spores', 'web', 'spindle', 'ferry', 'choir'].includes(enemy.pattern) || enemy.bossId === 'moon-moth';
+    const swirl = ['engine', 'echo', 'furnace'].includes(enemy.pattern);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(x), footY);
+    if (enemy.face < 0) { ctx.translate(1, 0); ctx.scale(-1, 1); }
+    for (let j = top; j < bottom; j += 3) for (let i = left; i < right; i += 3) {
+      const dx = i - ax, dy = j - ay, grain = (i * 37 + j * 11 + i * j) % 41 / 41;
+      const t = Math.min(1, Math.max(0, (age - grain * .29) / .65)), away = (1 - t) ** 2;
+      const w = Math.min(right - i, 3), h = Math.min(bottom - j, 3);
+      let px, py;
+      if (drift) {
+        px = dx + away * (grain * 50 - 25) + 5 * Math.sin(t * Math.PI * 2) * (1 - t);
+        py = dy - away * (16 + grain * 20);
+      } else if (swirl) {
+        const angle = 6.28 * grain + t * 3;
+        px = dx + Math.cos(angle) * away * 26;
+        py = dy + Math.sin(angle) * away * 14;
+      } else {
+        px = dx + away * (grain * 56 - 28);
+        py = dy * (1 - away) - 4 * t * (1 - t) * (4 + grain * 10);
+      }
+      ctx.drawImage(atlas.images[frame.sheet], sx + i, sy + j, w, h,
+        Math.round(px), Math.min(1 - h, Math.round(py)), w, h);
+    }
+    ctx.restore();
+  }
+  // Give a guardian the Crown's one-pixel warning and opening colours.
+  // A garden has one court, so keep masks for only its current occupant.
+  let courtMasks;
+  function courtMask(atlas, open) {
+    if (courtMasks?.atlas !== atlas) courtMasks = { atlas };
+    const key = open ? 'open' : 'tell';
+    return courtMasks[key] ??= flashAtlas(atlas, open ? '#8ce9ef' : '#ffc872');
+  }
   function drawEnemy(ctx, enemy, x, y, time) {
     const id = idFor(enemy), atlas = atlases[id];
     if (!atlas) return false;
     const state = pose(enemy, time), footY = Math.round(y + footOffset(enemy));
     if (id === 'hollow-crown') state.name = crownClip(atlas.manifest, state.name);
     const options = { facing: enemy.face, progress: state.progress };
+    const court = enemy.boss && enemy.guardianStage > 0 && Number.isFinite(enemy.courtX) &&
+      !enemy.tideBoss && id !== 'hollow-crown';
+    let outline;
     if (id === 'hollow-crown') {
-      const outline = crownOutlines[enemy.exposed > 0 ? 'open' : enemy.windup > 0 ? 'tell' : enemy.crownStage === 4 || enemy.phase === 4 ? 'wounded' : 'dark'];
-      if (outline) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawAtlas(ctx, outline, state.name, state.seconds, x + dx, footY + dy, options);
+      outline = crownOutlines[enemy.exposed > 0 ? 'open' : enemy.windup > 0 ? 'tell' : enemy.crownStage === 4 || enemy.phase === 4 ? 'wounded' : 'dark'];
+    } else if (court && (enemy.exposed > 0 || enemy.windup > 0)) {
+      outline = courtMask(atlas, enemy.exposed > 0);
     }
+    if (outline) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawAtlas(ctx, outline, state.name, state.seconds, x + dx, footY + dy, options);
+    const age = enemy.life || 0;
+    const arriving = court && age < .94 && !enemy.attack && !enemy.attackT && !enemy.windup &&
+      !enemy.exposed && !enemy.flash && enemy.hp === enemy.maxHp &&
+      !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (arriving) { ctx.save(); ctx.globalAlpha *= .5 + .5 * age; }
     const frame = drawAtlas(ctx, atlas, state.name, state.seconds, x, footY, options);
+    if (arriving) {
+      ctx.restore();
+      if (frame.opaqueBounds) assembleGuardian(ctx, atlas, frame, enemy, x, footY, age);
+    }
     if (enemy.flash > 0 && flashes[id]) {
       ctx.save(); ctx.globalAlpha *= Math.min(.7, enemy.flash * .7);
       drawAtlas(ctx, flashes[id], state.name, state.seconds, x, footY, options); ctx.restore();

@@ -557,6 +557,7 @@ window.addEventListener('keydown', function (e) {
   else if ((k === 'v' || k === 'V') && !e.repeat) useClassUtility();
   else if ((k === 'q' || k === 'Q') && !e.repeat) cycleSligo();
   else return;
+  if(!e.repeat)rememberGardenKey(k);
   unlockAudio();
   e.preventDefault();
 }, { passive: false });
@@ -653,7 +654,7 @@ function pollPads(){
   if(!gp||!active(gp))gp=all.find(active)||gp||all[0];
   if(!gp){releasePad();lastPad=null;return;}
   if(lastPad&&(gp.index!==lastPad.index||gp.id!==lastPad.id))releasePad();lastPad=gp;
-  if(active(gp))padUsedAt=performance.now();
+  if(active(gp)){padUsedAt=performance.now();gardenInput='';}
   if(window.MaxGameMenu&&window.MaxGameMenu.captureController&&window.MaxGameMenu.captureController(gp)){releasePad();padRelicOwned=true;return;}
   if(padRelicOwned){releasePad();if(all.some(active))return;padRelicOwned=false;}
   var input=readPad(gp),single=input.single,b=input.b,ax=input.ax,ay=input.ay,was=pad.b,now=performance.now();
@@ -822,6 +823,7 @@ function drawTouchKit(){
 }
 stage.addEventListener('pointerdown', function (e) {
   if(runIsPaused() || (e.pointerType==='mouse' && e.button!==0)) return;
+  if(e.pointerType==='touch')gardenInput='DRAG DOWN';
   rattusWake();
   unlockAudio();
   try { stage.setPointerCapture(e.pointerId); } catch (err) {}
@@ -3324,7 +3326,7 @@ function drawExitCue(t){
 }
 var BOSS_NAMES={mossback:'MOSSBACK',bellkeeper:'BELLKEEPER','moon-moth':'MOON MOTH','hollow-crown':'HOLLOW CROWN'};
 var BOSS_FONT=loadImg("assets/results-native/sprites/font-5x7.png");
-var bossSeen={id:'',t:0,ghost:1,x:0,y:0};
+var bossSeen={id:'',ghost:1,x:0,y:0};
 function liveBoss(){for(var i=0;i<floatKrek.length;i++)if(floatKrek[i].boss&&floatKrek[i].hp>0)return floatKrek[i];return null;}
 function drawBossWord(str,cx,y,s){
   if(!ready(BOSS_FONT))return;
@@ -3349,10 +3351,10 @@ function drawBossBar(dt){
     }
     bossSeen.id='';return;
   }
-  if(bossSeen.id!==k.bossId){bossSeen={id:k.bossId,t:2.6,ghost:1,x:k.x,y:k.y};shake=Math.min(3,shake+2.5);chime([98,131,98,147,196],.18,.07);}
+  if(bossSeen.id!==k.bossId){bossSeen={id:k.bossId,ghost:1,x:k.x,y:k.y};shake=Math.min(3,shake+2.5);chime([98,131,98,147,196],.18,.07);}
   bossSeen.x=k.x;bossSeen.y=k.y;bossSeen.here=here;
   var f=Math.max(0,Math.min(1,k.hp/k.maxHp));
-  bossSeen.t=Math.max(0,bossSeen.t-dt);bossSeen.ghost=Math.max(f,bossSeen.ghost-dt*.4);
+  bossSeen.ghost=Math.max(f,bossSeen.ghost-dt*.4);
   if(k.bossId==='hollow-crown'&&!k.tideBoss)return;
   var w=Math.min(IW-16,140),x=Math.round((IW-w)/2),y=bossBarY();
   ctx.fillStyle='rgba(4,8,10,.8)';ctx.fillRect(x-1,y-1,w+2,5);
@@ -6823,9 +6825,12 @@ function frame(now) {
   drawSmallFauna();
   drawSwans();
   }
+  if(!masterMapMode())drawYeet(tSec);
   drawKrek(tSec);
+  drawTrialTargets(tSec);
+  drawGuardianNodes(tSec);
   drawRunHazards(tSec);
-  if(!masterMapMode()){drawYeet(tSec);drawSecretAir(tSec);drawWonderAir();drawBirdBlasts();}
+  if(!masterMapMode()){drawSecretAir(tSec);drawWonderAir();drawBirdBlasts();}
   drawCompanion();
   if(crownLayer){if(!masterMapMode())drawPlaceVeils();drawCrownForeground(tSec);}
   P.evo=sligoEvo();drawSligoColony();drawPlayer();drawCharge();drawSkillPip();drawExitCue(tSec);drawCoopPlayers(dt);

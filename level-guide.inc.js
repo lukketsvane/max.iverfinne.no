@@ -35,7 +35,16 @@ function drawGuideStack(texts,cx,bottom){
   var total=texts.reduce(function(h,text){return h+guideLines(text,IW-8).length*9+4;},0),cursor=bottom-total;
   return texts.map(function(text){var bounds=drawGuideLabel(text,cx,cursor+2);cursor+=bounds.h+2;return bounds;});
 }
+// On a phone with a keyboard, follow the last input used in the game.
+// Touch support alone tells us what to show only before the first move.
+var gardenInput='';
+function rememberGardenKey(k){
+  if(k==='ArrowDown')gardenInput='DOWN';
+  else if(k==='s'||k==='S')gardenInput='S';
+  else if(k===' '||!gardenInput||gardenInput==='DRAG DOWN')gardenInput='SPACE';
+}
 function gardenControl(){
+  if(gardenInput)return gardenInput;
   if(lastPad&&performance.now()-padUsedAt<20000)return pad.single?'TEND':'DOWN';
   return window.navigator&&window.navigator.maxTouchPoints?'DRAG DOWN':'SPACE';
 }
@@ -74,16 +83,27 @@ function plantObjective(control){
   var x=dryX(P.x);return {id:'soil',text:'FIND SOIL TO PLANT',ink:'#a7c68c',target:nearestSoil()||{x:x,y:surfaceY(x)}};
 }
 function waterObjective(plant,control){
-  return {id:'water',text:Math.abs(plant.x-P.x)<18&&overSoil()?control+' TO WATER':'WATER YOUR PLANT',ink:'#91c9dc',target:plant};
+  if(plant.moisture>=.5&&plant.health>.12&&plant.growth<=.12)
+    return {id:'sprout',text:'SPROUTING',ink:'#a7c68c',target:plant};
+  var text='WATER YOUR PLANT';
+  if(Math.abs(plant.x-P.x)<18&&overSoil()){
+    text=control+' TO WATER';
+    // One press sows one seed. A held press cannot also start the next pour.
+    if(P.st==='task'&&task&&task.kind==='water')text='WATERING';
+    else if(P.crouchGardenLatch&&(heldDown||heldSpace||swipeDown)){
+      if(control==='DRAG DOWN'&&!swipeDown)control=heldSpace?'SPACE':'DOWN';
+      text=swipeDown?'LIFT YOUR FINGER':'RELEASE '+control;
+    }
+  }
+  return {id:'water',text:text,ink:'#91c9dc',target:plant};
 }
 // After the last wave: a living plant in the shrine's court, then the call.
 function shrineObjective(control){
-  var e=bossEvent,plant=gardenPlots.find(function(p){return guardianCourtPlant(p,e);}),trial=runEncounters.find(function(q){return q.active&&!q.done;});
+  var e=bossEvent,plant=gardenPlots.find(function(p){return guardianCourtPlant(p,e);});
   if(liveBoss())return {id:'raid',text:'BEAT THE GUARDIAN',ink:'#df9565',target:liveBoss()};
   if(!plant&&!gardenSeeds)return seedObjective();
   if(!plant)return {id:'plant',text:P.x>=e.courtLeft+8&&P.x<=e.courtRight-8&&Math.abs(P.y-e.courtY)<16?control+' TO PLANT':'PLANT BY THE SHRINE',ink:'#a7c68c',target:{x:e.courtX,y:e.courtY}};
   if(!guardianGardenPlant())return waterObjective(plant,control);
-  if(trial)return {id:'trial',text:'FINISH THE TRIAL',ink:'#a0c9c5',target:{x:trial.x,y:encounterFloor(trial)}};
   return {id:'summon',text:Math.abs(P.x-e.x)<=16&&Math.abs(P.y-e.y)<=6?control+' / BOSS':'GO TO THE SHRINE',ink:'#dfba73',target:{x:e.x,y:e.y}};
 }
 // SWARM 1/3 before it comes, SCARE 9 BIRDS while it is here; an ordinary wave is WAVE 2/3 and WAVE 2/3 - 5 LEFT.
@@ -96,24 +116,65 @@ function waveNext(){
   var s=WAVES[waveStyle(gardenWave)];
   return s&&s.verb&&rogueRun.raidRemaining?{x:waveFrom(gardenWave,waveGroup(s,rogueRun.raidTotal-rogueRun.raidRemaining).n),y:P.y}:null;
 }
+// A player can stand directly over a small target. In that case the arrow
+// belongs above their head, including over a teammate on the same ledge.
+function coveredTarget(target){
+  return shownGardeners().some(function(a){
+    return Math.abs(a.p.x-target.x)<12&&a.p.y-target.y>=-4&&a.p.y-target.y<27;
+  });
+}
+function trialObjective(e,control){
+  var target={x:e.x,y:encounterFloor(e)},text='DEFEND THE ALTAR',mark=0;
+  if(e.type==='echo'){
+    target.x+=(e.note-1)*23;target.y-=8;
+    text='HIT THE LIT EGG';mark=coveredTarget(target)?28:15;
+  }else if(e.type==='loom'){
+    // Stay with the bed underfoot until it is full enough to survive the walk.
+    var a=e.chargeA||0,b=e.chargeB||0,here=loomBed(e,P),side=a<=b?-8:8;
+    if(here&&(here<0?a:b)<2)side=here;
+    if(coop){
+      var partner=runPlayers().find(function(q){
+        return q.p!==P&&q.p.gardenTend&&!seedDown(q.member)&&loomBed(e,q.p);
+      });
+      if(partner)side=-loomBed(e,partner.p);
+    }
+    target.x+=side;
+    mark=41;
+    if(side===here)text=control==='DRAG DOWN'?'DRAG DOWN + HOLD':'HOLD '+control;
+    else text=a>=LOOM_READY||b>=LOOM_READY?'SWITCH BEDS':'STAND ON A BED';
+  }else if(e.type==='relay'){
+    var carrier=e.carrier&&carrierPlayer(e.carrier);
+    if(!carrier){target={x:e.goalX,y:e.goalY};text='FETCH THE DEW';mark=29;}
+    else if(e.carrier===(coop?coop.me:'solo')){text='BRING DEW BACK';mark=35;}
+    else{target=carrier.p;text='GUARD THE CARRIER';mark=42;}
+  }
+  return {id:'trial',text:text,target:target,mark:mark,ink:'#a0c9c5'};
+}
 function gardenObjective(){
   var plant=nearestGardenPlot(P.x),near=plant&&Math.abs(plant.x-P.x)<18,control=gardenControl();
   var shrine=bossEvent&&bossEvent.status==='ready',last=shrine&&gardenWave>=FINAL_WAVE;
   if(gardenRaidActive){
     var raid=floatKrek.filter(function(k){return k.raid&&k.hp>0;}).sort(function(a,b){return Math.abs(a.x-P.x)-Math.abs(b.x-P.x);});
     var nests=raid.filter(sleeps),up=raid.filter(function(k){return !sleeps(k);}),loose=raid.filter(function(k){return k.diver&&!k.divePhase&&k.diveCool>9;});
-    // Sleepers come first until one that woke is at a plant.
-    if(nests.length&&!up.some(function(k){var p=nearestGardenPlot(k.x);return p&&Math.hypot(p.x-k.x,surfaceY(p.x)-10-k.y)<30;})){
+    // A gardener following a retreating pest can be several screens away by
+    // the first bite. Point back to the nearest attacker at a living plant.
+    var danger=up.find(function(k){
+      if(k.flee>0||k.leaving||k.stolen>0)return false;
+      var p=nearestGardenPlot(k.x,30);
+      return p&&p.health>0&&Math.hypot(p.x-k.x,surfaceY(p.x)-10-k.y)<30;
+    });
+    if(nests.length&&!danger){
       var wake=Math.ceil(Math.min.apply(null,nests.map(function(k){return k.roost;})));
       // One of each nest is enough to find the nearest.
       return {id:'roost',text:up.length?'HIT '+nests.length+' ASLEEP':wake>3&&wake%4<2?'HIT THEM ASLEEP':'THEY WAKE IN '+wake,ink:wake>3?'#a7c68c':'#ffae71',target:nearestLight(nests.filter(function(k){return !nests.some(function(q){return q.x<k.x&&Math.hypot(k.x-q.x,k.perch-q.perch)<13;});}))};
     }
     // A diver that hit somebody does not fall again. It eats now.
-    if(loose.length)return {id:'raid',text:loose.length>1?'HIT '+loose.length+' BIRDS':'HIT THE BIRD',ink:'#ffae71',target:loose[0]};
-    return {id:'raid',text:waveName(gardenWave,rogueRun.raidRemaining+raid.length),ink:'#df9565',target:up[0]||waveNext()};
+    if(loose.length&&(!danger||loose.includes(danger)))return {id:'raid',text:loose.length>1?'HIT '+loose.length+' BIRDS':'HIT THE BIRD',ink:'#ffae71',target:danger||loose[0]};
+    return {id:'raid',text:waveName(gardenWave,rogueRun.raidRemaining+raid.length),ink:'#df9565',target:danger||up[0]||waveNext()};
   }
-  if(!plant&&!last)return gardenSeeds?plantObjective(control):seedObjective();
   var time=Math.ceil(gardenRaidT);
+  var trial=runEncounters.find(function(e){return e.active&&!e.done&&!e.locked;});
+  if(!plant&&!last&&!trial)return gardenSeeds?plantObjective(control):seedObjective();
   if(gardenWave&&bossEvent&&bossEvent.status==='calling')return {id:'calling',text:gardenBossSpec(worldLevel()).name,ink:'#f5d25a',target:bossEvent};
   var f=rogueRun.firefly;
   if(f){
@@ -123,6 +184,7 @@ function gardenObjective(){
   }
   var choice=rewardGuideObjective();
   if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
+  if(trial&&(gardenWave>=FINAL_WAVE||!plant||plant.growth<=.12||time>3))return trialObjective(trial,control);
   if(last)return shrineObjective(control);
   if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:waveName(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
   if(!shrine&&gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
@@ -131,6 +193,51 @@ function gardenObjective(){
   }
   if(plant.moisture<.5||plant.growth<=.12)return waterObjective(plant,control);
   return {id:'prepare',text:waveName(gardenWave+1)+' IN '+time,ink:'#a7c68c',target:plant};
+}
+// Use the same one line as the name. Every cue follows the shared fight,
+// including a join in mid-attack; no private countdown can reopen a guard.
+function guardianObjective(k){
+  var target=k,text='',ink='#dfba73',open='#89c5cd';
+  if(k.exposed>0){
+    // Max's planted bomb takes two seconds. Never round a short opening up.
+    text=rogueRun.classId==='mech'?'OPEN '+(k.exposed<.1?'<0.1':(Math.floor(k.exposed*10)/10).toFixed(1))+'S':'GUARD OPEN';
+    ink=open;
+  }else if(k.windup>0&&(k.pattern==='echo'||k.healing)){
+    text=k.healing?'STOP THE HEAL':'HIT TO INTERRUPT';
+  }else if((k.life||0)<1.5&&k.bossName&&!k.attack&&!k.windup){
+    text=k.bossName;
+  }else{
+    var nearest=null,dist=Infinity,carrying=false,left=0;
+    (k.nodes||[]).forEach(function(n){
+      if(n.hp<=0||n.kind==='orchard'&&!n.ripe)return;
+      if(n.kind==='ferry'&&n.carrier){
+        if(n.carrier===(coop?coop.me:'solo'))carrying=true;
+        return;
+      }
+      left++;
+      var d=Math.hypot(P.x-n.x,P.y-10-n.y);
+      if(d<dist){nearest=n;dist=d;}
+    });
+    if(carrying){text='TAKE DEW TO BOSS';ink=open;}
+    else if(nearest){
+      target=nearest;
+      // Count what still accepts a hit. A hushed singer can wake up again.
+      if(nearest.kind==='wick')text=left===1?'SNUFF LAST WICK':'SNUFF '+left+' WICKS';
+      if(nearest.kind==='spindle')text=left===1?'HIT LAST SPOOL':'HIT BOTH SPOOLS';
+      if(nearest.kind==='choir')text=left===1?'HUSH LAST MUSHROOM':'HUSH '+left+' MUSHROOMS';
+      if(nearest.kind==='engine')text=left===1?'BREAK LAST SEED':'BREAK '+left+' SEEDS';
+      if(nearest.kind==='orchard'){text='HIT THE STAR FRUIT';ink=open;}
+      if(nearest.kind==='ferry'){text='PICK UP DEW';ink=open;}
+    }else if(k.pattern==='shell'&&!(k.shellHits>=2))text=k.shellHits?'HIT FRONT AGAIN':'HIT FRONT TWICE';
+    else if(k.windup>0||k.attackT>0){
+      if(k.pattern==='leap'||k.headMove==='jump')text='DODGE THE LEAP';
+      else if(k.pattern==='dash'||k.pattern==='charge'||k.bossId==='mossback'||k.pattern==='head')text='DODGE THE CHARGE';
+      else if(k.pattern==='spores'||k.pattern==='furnace'||k.bossId==='moon-moth')text='DODGE THE SPORES';
+      else text='DODGE THE ROOTS';
+    }else if(guardianHeld(k))text='WAIT FOR OPENING';
+    else if(!k.attack&&k.life<2.6)text=k.bossName;
+  }
+  return {id:'fight',text:text,target:target,mark:target!==k&&coveredTarget(target)?28:0,ink:ink,label:'GUARDIAN'};
 }
 // The last plant fell: the count down to zero for planting another, or null.
 function chanceSeconds(){var left=lastChance();return left>0&&!gardenPlots.some(function(p){return !p.dead;})?Math.max(0,Math.ceil(left-1)):null;}
@@ -146,6 +253,7 @@ function levelGuideObjective(){
   var e=bossEvent;if(!e||e.stage!==world||e.status!=='active')return gardenObjective();
   var boss=floatKrek.find(function(k){return k.bossId==='hollow-crown'&&k.guardianStage===world&&k.hp>0;}),text='GUARDIAN',target={x:e.courtX,y:e.courtY},label='GUARDIAN';
   target=liveBoss()||target;
+  if(!boss&&target.guardianStage===world&&guardianActs(target))return guardianObjective(target);
   if(boss){
     var phase=boss.crownStage||boss.phase||1,nodes=(boss.nodes||[]).filter(function(n){return n.hp>0;});
     text=phase===2?'BREAK SEALS':phase===3?'CROWN':phase===4&&nodes.length?'BREAK CORES':'CROWN';
@@ -314,6 +422,7 @@ function guideArrow(q,top){
   function clear(){var at=Math.max(7,Math.min(IW-8,sx));return above&&at>cards.left-7&&at<cards.right+7?cards.bottom+((q.urgent||q.id==='firefly')&&cards.left<q.text.length*6+8?17:4):0;}
   function seen(){sx=Math.round(x-camX);sy=Math.round(y-camY);return sx>=7&&sx<=IW-7&&sy>=Math.max(top,clear())&&sy<=low;}
   if(seen()&&(!step||q.id!=='plant'&&q.id!=='soil'&&q.id!=='summon')){
+    if(q.mark)return {x:sx-2,y:Math.max(top+15,clear(),sy-q.mark),dir:'down'};
     // Soil looks much like stone. The shrine marks itself only up close; seen from further away it could be any altar.
     return q.id==='soil'||q.id==='summon'&&(Math.abs(P.x-x)>=44||Math.abs(P.y-y)>=32)?{x:sx-2,y:Math.max(top+15,sy-(q.id==='soil'?14:29)),dir:'down'}:null;
   }
@@ -367,10 +476,7 @@ function drawLevelGuide(boonRows){
     return;
   }
   var text=q.text;
-  if(q.id==='fight'){
-    if(bossSeen.t<=0||!q.target.bossName)return;
-    text=q.target.bossName;
-  }
+  if(q.id==='fight'&&(!text||text==='GUARDIAN'))return;
   if(q.id==='exit')text=exitStalk()&&stalkInReach(exitStalk())?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text=waveName(gardenWave+1)+' IN '+Math.ceil(gardenRaidT);
   if((q.id==='seed'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);

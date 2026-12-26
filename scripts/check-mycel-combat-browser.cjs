@@ -222,6 +222,7 @@ function browserProbe() {
   }
   var api = window.__mycelCombat = {
     get initial() { return log.initial; }, get player() { return P; }, get canvas() { return cv; },
+    get polledButtons() { return pad.b.slice(); },
     get coop() { return coop; }, get q() { return mycelPeek(); },
     get state() {
       var q = captured(), a = actor();
@@ -749,9 +750,17 @@ async function controller(page,game,engine,results) {
       window.focus();
     },single);
     await game.waitForFunction(()=>window.__mycelCombat.state.controller.connected);
-    const pad=buttons=>game.evaluate(buttons=>window.__mycelPad.buttons.forEach((_,i)=>
-      window.__mycelPad.buttons[i]={pressed:buttons.includes(i),value:buttons.includes(i)?1:0}),buttons);
-    const tap=async buttons=>{await pad(buttons);await game.waitForTimeout(80);await pad([]);await game.waitForTimeout(35);};
+    // Keep each edge on the simulated pad for at least its normal duration
+    // and one real game poll. A slow frame can span an entire 80 ms tap.
+    const pad=async (buttons,ms)=>{
+      await game.evaluate(buttons=>window.__mycelPad.buttons.forEach((_,i)=>
+        window.__mycelPad.buttons[i]={pressed:buttons.includes(i),value:buttons.includes(i)?1:0}),buttons);
+      await Promise.all([game.waitForTimeout(ms),game.waitForFunction(buttons=>{
+        const sampled=window.__mycelCombat.polledButtons;
+        return sampled.length===17&&sampled.every((down,i)=>down===buttons.includes(i));
+      },buttons,{timeout:2000})]);
+    };
+    const tap=async buttons=>{await pad(buttons,80);await pad([],35);};
     await arrange(game,'primary');await tap([2]);
     await game.waitForFunction(()=>window.__mycelCombat.state.contacts.some(c=>c.accepted));
     await arrange(game,'cloud');await tap([8]);assert.equal((await state(game)).q.culture,0);
@@ -760,15 +769,15 @@ async function controller(page,game,engine,results) {
     await arrange(game,'bloom');await tap([single?3:4]);
     await game.waitForFunction(()=>window.__mycelCombat.q.bloom?.pulseMask===1);
     await arrange(game,'empty');await game.evaluate(()=>window.__mycelCombat.seed({culture:6}));
-    await pad([1]);await game.waitForTimeout(200);await pad([1,8]);await game.waitForTimeout(120);
+    await pad([1],200);await pad([1,8],120);
     let s=await state(game);assert.equal(s.q.clouds.length,0);assert.equal(s.q.culture,6);
     assert.equal(s.hands.heldSpace,false,'Tend+Crefill chord suppresses gardening');
-    await pad([]);await game.waitForTimeout(50);
-    await arrange(game,'empty');await pad([1]);await game.waitForTimeout(200);
-    await pad([1,single?10:6]);await game.waitForTimeout(120);
+    await pad([],50);
+    await arrange(game,'empty');await pad([1],200);
+    await pad([1,single?10:6],120);
     s=await state(game);assert.equal(s.q.drift,null);assert.equal(s.hands.heldSpace,false);
     cases.push({single:single,refillSuppressed:true,lantern:s.actor.st});
-    await pad([]);await game.waitForTimeout(50);
+    await pad([],50);
     await arrange(game,'empty');await tap([16]);
     assert.ok(['lampUp','lamp'].includes((await state(game)).actor.st));
     await game.evaluate(()=>{window.__mycelPad=null;});

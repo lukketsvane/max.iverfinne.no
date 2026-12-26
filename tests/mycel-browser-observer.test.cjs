@@ -111,6 +111,20 @@ test('Mycel primary, cloud, Bloom and Drift gates all require and accept their a
  }
 });
 
+test('the Mycel controller observer sees presses and releases only after the game polls the pad',()=>{
+ const h=loadProbeGame(),g=h.game,api=h.window.__mycelCombat;
+ api.arrange('empty');h.document.querySelectorAll=()=>[];
+ const gp={id:'Xbox Wireless Controller',mapping:'standard',connected:true,index:0,
+   buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
+ h.window.navigator={getGamepads:()=>[gp]};g.pollPads();
+ gp.buttons[16]={pressed:true,value:1};h.advance(165);
+ assert.equal(api.polledButtons[16],false);
+ g.pollPads();assert.equal(api.polledButtons[16],true);
+ const copy=api.polledButtons;copy[16]=false;
+ gp.buttons[16]={pressed:false,value:0};assert.equal(api.polledButtons[16],true);
+ g.pollPads();assert.equal(api.polledButtons[16],false);
+});
+
 test('the tracked Mycel idle fixture starts once at zero while its real world and accepted-cast clocks keep advancing',()=>{
  const h=loadProbeGame(),g=h.game,api=h.window.__mycelCombat;
  g.runElapsed=34;const now=h.window.performance.now(),opening=api.arrange('idle');

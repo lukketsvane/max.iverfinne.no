@@ -43,21 +43,26 @@ No rescaling, regenerated imitation or new enemy admission is part of this fix.
 
 Replace physical bodies while retaining exact interaction locations, accepted
 combat state, warning extents, costs, progress and rewards. Do not change
-gameplay to accommodate an illustration. No suitable approved small source has
-yet been established for rows marked pending.
+gameplay to accommodate an illustration.
+
+December 26 review against `3f074c9` and the garden signals changes. The small
+drawings below use the procedural pixel masks already used for seeds and gifts
+in `small-art.inc.js`. The strike pass was already present on this baseline.
+These rows track runtime coverage. PNG masters, registration and Figma source
+pins are unchanged. Source review and inspection on physical phones remain open.
 
 | Production body | Exact rendering evidence | Replacement/source position | Status |
 | --- | --- | --- | --- |
 | Required guardian shrine | `run-director.inc.js:drawBossEvent`, former 19×24 rectangle stack | Existing native district altar, Figma `385:3`, 32px cell, anchor `(16,31)`; planting/Tend/wayfinding cues retained | Hook implemented; focused checks pass; integrated/phone/release verifying |
 | All six optional trial shrines | `run-director.inc.js:drawRunExploration`, former 18×16 stack | Same approved district altar; reward/cost/guard/progress cues retained | Hook implemented; focused checks pass; integrated/phone/release verifying |
-| Guardian objective nodes: wick, spindle, orchard, choir, engine, ferry | `run-director.inc.js:drawGuardianNodes`, common 9×9 square core with 7×7/3×3 interiors | Author/review role-readable small native objectives; approved Crown seals are separate and unchanged | Pending |
-| Mycel/class spore projectile | `polge.inc.js:drawClassShots`, 5×4 teal body plus 2×1 highlight | Native small spore; retain flight/contact timing and separate intentional needle trail | Pending |
-| Generic hostile spore | `run-director.inc.js:drawRunHazards`, 4×4 square plus 2×2 interior | Native hostile spore clearly distinct from the friendly shot | Pending |
-| Generic active root strike | `run-director.inc.js:drawRunHazards`, three solid 2×14 bars | Native root shape; preserve its warned and active extent/lifetime | Pending |
-| Rain Loom seedbed bodies | `run-director.inc.js:drawRunExploration`, two 7×4 pads | Native small seedbeds; preserve functional cyan charge strip and Tend behavior | Pending |
-| Echo Nest physical posts | `run-director.inc.js:drawRunExploration`, three 7×9 posts with 5×7 coloured middles | Native nest/egg props with clear accepted active target; retain hits/progress | Pending |
-| High Tide lower boon tokens | `high-tide.inc.js:drawHighTideWorld`, 5×5/3×3 squares and 1×1 spark | Native small collectible, retaining actual pickup and one-time reward | Pending |
-| Night Relay carried lantern | `night-relay.inc.js:drawNightRelay`, 5×7 body, 9×3 cross and 3×3 light | Native small carried lantern; keep carry anchor and separate heat bar | Pending |
+| Guardian objectives | `run-director.inc.js:drawGuardianNodes`, formerly a common 9×9 square core | Flame, spool, star fruit, singing and hushed mushroom, toothed seed and carried dew. Draw above plants and guardians. Crown seals stay separate. | Runtime implemented |
+| Mycel spore | `polge.inc.js:drawClassShots`, formerly a 5×4 teal rectangle | Mint dart with a trail along its actual flight. The needle keeps its separate trail. | Runtime implemented |
+| Hostile spore | `run-director.inc.js:drawRunHazards`, formerly 4×4 plus 2×2 | `strikes.inc.js:drawStrike` draws the hostile spore and its burst. | Present on baseline |
+| Active root strike | `run-director.inc.js:drawRunHazards`, formerly three bars | `strikes.inc.js:drawStrike` draws thorny roots across the warned reach. | Present on baseline |
+| Rain Loom | `run-director.inc.js:drawTrialTargets`, formerly two 7×4 pads | Two sprouting beds with independent charge meters above the gardeners. | Runtime implemented |
+| Echo Nest | `run-director.inc.js:drawTrialTargets`, formerly three posts | Nest eggs with a luminous shell on the current note. | Runtime implemented |
+| High Tide lower boons | `high-tide.inc.js:drawHighTideWorld`, formerly nested squares | Gold bud and blue drop at the one-time pickup points. | Runtime implemented |
+| Night Relay lantern | `night-relay.inc.js:drawNightRelay`, formerly a stack of bars | Carried lantern with normal and hot light, same anchor and heat bar. | Runtime implemented |
 
 ## Already native and deliberately simple elements
 

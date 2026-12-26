@@ -812,8 +812,16 @@ None of it changes what the game computes, hits or sends, or the order of `Math.
   floor cover the whole reach and close up until it lands. Then thorny roots shoot up, spores burst into a
   cloud or dust flies, as wide as the strike hits. A friend's device moves the ball on by itself between two
   messages, but never lets it land early.
-- `small-art.inc.js`: seeds and gifts as small painted pictures with a dark edge (`drawSmallArt`), and the
-  soft dithered glow around lights and gifts (`drawGlow`). No flat discs, blurred squares or grey bubbles.
+- `small-art.inc.js`: seeds, gifts, guardian targets, trial props, Tide drops, the Relay lantern and Mycel's
+  dart use small painted pictures with a dark edge (`drawSmallArt`). `drawGlow` gives lights a dithered halo.
+  `drawSpindleSilk` runs behind the bodies. Keep `drawTrialTargets` and `drawGuardianNodes` over plants
+  and guardians, below strike warnings and gardeners. When a gardener covers a target the guide points
+  down from above their head. `trialObjective` and Tend share `loomBed` and `LOOM_READY`.
+- In gardens 1–19 the entrance uses pieces of the current native frame and the guardian's shared age.
+  Reduced motion, damage, an attack or an opening takes precedence. `courtMask` in `native-art.mjs`
+  outlines that same pose during a windup or opening. `guardianObjective` in `level-guide.inc.js` reads
+  the same fight for the one guide line, including who carries the dew and Max's time left to hit through the guard.
+  Keep all this presentation local. See `tests/garden-signals.test.cjs` and `tests/enemy-native-coverage.test.cjs`.
 - `victory.inc.js`: the end of a garden. The guardian breaks apart in pieces of its own pixels and its heap
   crumbles; what it took flows into the exit plant, which shoots up through the galleries while every floor
   comes into bloom. All of it follows from `p.risen`, the moment on the shared clock, so friends see the same and

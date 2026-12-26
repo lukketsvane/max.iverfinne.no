@@ -223,7 +223,19 @@ function updateClassCombat(dt){
     if(s.life<=0)classShots.splice(i,1);
   }
 }
-function drawClassShots(){classShots.forEach(function(s){var x=Math.round(s.x-camX),y=Math.round(s.y-camY);ctx.fillStyle=s.kind==='needle'?'#e6bf69':'#80d1b1';if(s.kind==='needle'){for(var n=0;n<7;n++)ctx.fillRect(x-Math.round(s.vx/230*n),y-Math.round(s.vy/230*n),1,1);}else{ctx.fillRect(x-2,y-2,5,4);ctx.fillStyle='#f5d895';ctx.fillRect(x-1,y-2,2,1);}});}
+function drawClassShots(){
+  classShots.forEach(function(s){
+    var x=Math.round(s.x-camX),y=Math.round(s.y-camY);
+    if(s.kind==='needle'){
+      ctx.fillStyle='#e6bf69';
+      for(var n=0;n<7;n++)ctx.fillRect(x-Math.round(s.vx/230*n),y-Math.round(s.vy/230*n),1,1);
+    }else{
+      // Mint motes follow the dart's actual heading, even on a vertical shot.
+      for(var i=1;i<=2;i++)rect(x-Math.round(s.vx*i/30),y-Math.round(s.vy*i/30),1,1,i===1?'#80d1b1':'#48897d');
+      drawSmallArt('dart',x,y,s.vx<0);
+    }
+  });
+}
 function drawCombatStrike(b,x,y){
   if(typeof drawMycelStrike==='function'&&drawMycelStrike(b,x,y))return;
   if(b.strike==='cairn-ridge-warn'){
