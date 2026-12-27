@@ -835,6 +835,7 @@ stage.addEventListener('pointerdown', function (e) {
   }
   var touch=touches[e.pointerId]={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,ax:e.clientX,gx:e.clientX,gy:e.clientY,travelX:0,
     wx:w.x,wy:w.y,presentationHidden:w.live===false,onMax:w.live!==false&&touchKind(w.x,w.y)==='max',sligo:w.live===false?0:(sligoCompanionAt(w.x,w.y)||{}).sligoId||0,t0:performance.now(),j:false,jumped:false,jumpY:e.clientY,low:false,dragged:false};
+  if(e.pointerType==='touch'&&!touch.presentationHidden&&!touch.onMax&&!touch.sligo)touch.gift=giftAtPoint(w.x,w.y,true);
   if(isolatedRelicMode()&&touch.onMax){touch.low=true;gardenPress=true;swipeDown=true;}
   if(moveId===null||touches[moveId]===kitTouch)moveId=e.pointerId;
   if(!kitTouch&&e.pointerType==='touch'&&touch.onMax&&!touch.sligo&&touchKitAllowed())kitTouch=touch;
@@ -891,8 +892,8 @@ function endPointer(e){
     var pest=krekAt(t.wx,t.wy,t.onMax?6:14)||(t.onMax?floatKrek.find(function(k){return k.boss&&enemyDistance(k,t.wx,t.wy)<14;}):null),bird=t.onMax?null:birdAt(t.wx,t.wy),spore=sporeAt(t.wx,t.wy,12),held;
     if(climb&&climb.exit)climbBoost();
     else if(spore)requestBomb(sporeAim(spore));
-    else if(pest)requestBomb({kind:'krek',o:pest});
-    else if(bird)requestBomb(bird);
+    else if(pest&&(!t.gift||!pest.leaving))requestBomb({kind:'krek',o:pest});
+    else if(bird&&!t.gift)requestBomb(bird);
     else if(t.onMax){var near=P.skillCool>0&&krekAt(t.wx,t.wy,14);
       if(companionAt(t.wx,t.wy,true))refillCompanion();
       else if(near)requestBomb({kind:'krek',o:near});
@@ -900,6 +901,7 @@ function endPointer(e){
       else if(!useClassSkill()&&P.st==='climb')climbBoost();}
     else if(companionAt(t.wx,t.wy))refillCompanion();
     else if(P.st==='climb'&&climb&&(held=plantClimbAt(t.wx,t.wy,12))&&(held===climb.p||held.id&&held.id===climb.plantId)){if(P.y>climb.gy-plantClimbHeight(held)+.5)climbBoost();}
+    else if(t.gift)inspectGift(t.gift,true);
     else if(canPlantClimb(rogueRun.classId)){var vine=plantClimbAt(t.wx,t.wy,12);if(!(vine&&requestClimb(vine)))requestBomb({x:t.wx,y:t.wy});}
     else requestBomb({x:t.wx,y:t.wy});
   }
@@ -938,7 +940,14 @@ document.addEventListener('pointerlockchange',function(){
   mouse.was=mouse.locked;
 });
 function hoverDom(){if(!mouse.locked||!document.elementFromPoint)return;var el=document.elementFromPoint(mouse.x,mouse.y),btn=el&&el.closest&&el.closest('#perkMenu button');if(btn!==padFocusEl){if(padFocusEl)padFocusEl.classList.remove('padFocus');padFocusEl=btn||null;if(btn)btn.classList.add('padFocus');}}
-stage.addEventListener('pointermove',function(e){if(e.pointerType!=='mouse')return;var w=mouseAt(e);hoverDom();if(w.live!==false&&charge&&charge.src==='mouse'){charge.mx=w.x;charge.my=w.y;}});
+stage.addEventListener('pointermove',function(e){
+  if(e.pointerType!=='mouse')return;
+  var w=mouseAt(e);hoverDom();
+  if(w.live!==false&&charge&&charge.src==='mouse'){
+    if(charge.gift&&Math.hypot(mouse.x-charge.startX,mouse.y-charge.startY)>8)charge.gift=null;
+    charge.mx=w.x;charge.my=w.y;
+  }
+});
 function drawMouseReticle(){
   if(mouse.locked&&(!runActive||rogueRun.ended||runIsPaused())&&document.exitPointerLock)document.exitPointerLock();
   if(!mouse.seen||!runActive||rogueRun.ended||runIsPaused()||performance.now()-mouse.t>8000&&!(charge&&charge.src==='mouse'))return false;
@@ -956,7 +965,14 @@ function mouseAim(w){
   if(sligoCompanionAt(w.x,w.y))return false;
   if(catchWish(w.x,w.y)||wonderTap(w.x,w.y))return true;
   if(touchKind(w.x,w.y)==='max'||companionAt(w.x,w.y)||P.st==='climb'||climb&&climb.exit||canPlantClimb(rogueRun.classId)&&plantClimbAt(w.x,w.y,12))return false;
-  if(chargeStart('mouse')){charge.mx=w.x;charge.my=w.y;}return true;
+  if(chargeStart('mouse')){
+    charge.mx=w.x;charge.my=w.y;
+    var gift=giftAtPoint(w.x,w.y,false);
+    if(gift&&!mouseSnap(w.x,w.y,true)){
+      charge.gift=gift;charge.startX=mouse.x;charge.startY=mouse.y;charge.t0=performance.now();
+    }
+  }
+  return true;
 }
 
 var WALK_V = 48, RUN_V = 88;
@@ -1130,6 +1146,7 @@ function physics(dt, inp) {
   var airJump=!groundJump&&ownTraits().feathers>=3&&!P.airJumpUsed&&!P.wet&&P.st!=='float';
   if (jumpBuf > 0 && P.grounded && takeExitPlant()) return;
   if (jumpBuf > 0 && (groundJump || airJump)) {
+    if(P.grounded&&runLoot.length)armRunChoices(coop?coop.members[coop.me]:null);
     P.dodgeT=0;cancelPounce();
     P.platform=null;
     P.airJumpUsed=!groundJump;
@@ -3376,7 +3393,7 @@ function recordGardenPlant(p){
 }
 function clearRunInput(){
   if(P)P.rewardJump=false;
-  kitTouch=null;kitHintUntil=0;
+  kitTouch=null;kitHintUntil=0;giftFocus=null;
   if(P&&ownClass().id==='bulwark')cairnInterrupt('input-cleared');
   if(P&&ownClass().id==='herbalist')mycelInterrupt('input-cleared');
   if(P&&ownClass().id==='runner'&&typeof rattusCancelMotion==='function'){releaseClassSecondary(true);releaseClassUtility(true);rattusCancelMotion(rattusMember(),'input-cleared');}
@@ -5393,7 +5410,11 @@ function aimAssist(dx,dy){
   runHazards.forEach(function(h){if(h.type==='spore'&&h.tell>0){var q=hazardPosition(h);look(sporeAim(h),q.x,q.y);}});
   return best;
 }
-function mouseSnap(wx,wy){var s=sporeAt(wx,wy,12);if(s)return sporeAim(s);var k=krekAt(wx,wy,14);if(k)return {kind:'krek',o:k};return birdAt(wx,wy);}
+function mouseSnap(wx,wy,threatsOnly){
+  var s=sporeAt(wx,wy,12);if(s)return sporeAim(s);
+  var k=krekAt(wx,wy,14);if(k&&(!threatsOnly||!k.leaving))return {kind:'krek',o:k};
+  return threatsOnly?null:birdAt(wx,wy);
+}
 function chargePoint(){
   if(placesBombs())return {x:P.x,y:P.y-2};
   if(charge.mx!=null){var m=mouseSnap(charge.mx,charge.my);return m?targetPoint(m):{x:charge.mx,y:charge.my};}
@@ -5413,6 +5434,9 @@ function updateCharge(dt){
 }
 function chargeRelease(){
   if(!charge)return false;
+  if(charge.gift&&performance.now()-charge.t0<HERO_HOLD_MS&&!mouseSnap(charge.mx,charge.my,true)){
+    inspectGift(charge.gift,false);charge=null;return true;
+  }
   var c=charge,quick=c.t<.15&&c.mx==null&&Math.hypot(c.ax,c.ay)<=(c.src==='pad'?.1:.3),p=quick?null:chargePoint(),target=p&&(p.o||p.s||{x:p.x,y:p.y});charge=null;
   var active=ownBombs();
   if(bombCool>0||active.length>=2){

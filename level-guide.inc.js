@@ -48,13 +48,50 @@ function gardenControl(){
   if(lastPad&&performance.now()-padUsedAt<20000)return pad.single?'TEND':'DOWN';
   return window.navigator&&window.navigator.maxTouchPoints?'DRAG DOWN':'SPACE';
 }
+// A tap only asks about a gift. Keep its identity across host snapshots.
+var giftFocus=null,guideWave=0,giftsAt=0;
+// Start the three seconds of gift guidance when the wave ends, even for a
+// guest who first sees the choices partway through the host's clock cycle.
+function timeGiftGuide(){
+  var wave=gardenRaidActive?0:gardenWave;
+  if(wave!==guideWave){guideWave=wave;giftsAt=wave?tSec:0;}
+}
+function giftAtPoint(x,y,touch){
+  if(!gardenWave||!runLoot.length||relicRunMode()||seedDown())return null;
+  var radius=touch?Math.max(9,Math.min(13,22*IW/cv.getBoundingClientRect().width)):7;
+  var q=nearestRunChoice(x,y+2,radius,false);
+  return q&&q.x>=camX&&q.x<camX+IW&&q.y-2>=camY&&q.y-2<camY+IH?q:null;
+}
+function inspectGift(q,touch){
+  giftFocus={id:q.id,group:q.choiceGroup,touch:touch,at:tSec};
+}
+function giftInstruction(gift,ready,step,touch){
+  if(!ready&&!P.grounded&&P.st!=='ladder')return 'LAND FIRST';
+  if(step&&Math.abs(P.x-step.fx)<10){
+    if(step.ladder)return step.y<step.fy?'CLIMB UP':'CLIMB DOWN';
+    if(step.y<step.fy-6)return step.x<step.fx?'JUMP LEFT':step.x>step.fx?'JUMP RIGHT':'JUMP UP';
+  }
+  var dx=(step?step.fx:gift.x)-P.x;
+  if((ready||gift.approach)&&Math.abs(dx)>10)return dx<0?'MOVE LEFT':'MOVE RIGHT';
+  if(!ready)return gift.approach?'REACH THE LEDGE':'LAND FIRST';
+  if(P.grounded&&!P.wet&&underGift(P,gift))return touch&&gardenControl()==='DRAG DOWN'?'SWIPE UP':'JUMP TO CHOOSE';
+}
 function rewardGuideObjective(){
-  var mine=coop&&coop.members[coop.me],owner=coop?coop.me:'',traits=mine?mine.traits:rogueRun.traits;
-  var choices=runLoot.filter(function(item){return item.choiceGroup&&!item.claiming&&item.choiceWorld===worldLevel()&&item.choiceWave>0&&item.choiceWave<=gardenWave&&(item.owner||'')===owner;});
-  if(!choices.length)return null;
-  var nearest=choices.reduce(function(best,item){return !best||Math.hypot(item.x-P.x,item.y-(P.y-12))<Math.hypot(best.x-P.x,best.y-(P.y-12))?item:best;},null);
+  var mine=coop&&coop.members[coop.me],traits=mine?mine.traits:rogueRun.traits;
+  var focus=giftFocus&&tSec-giftFocus.at<5.5&&runLoot.find(function(q){
+    return q.id===giftFocus.id&&q.choiceGroup===giftFocus.group&&!q.claiming&&personalChoice(q,coop?coop.me:'');
+  });
+  var nearest=focus||nearestRunChoice(P.x,P.y-12,Infinity,false);if(!nearest)return null;
   var count=Math.max(0,(traits&&traits[nearest.type])|0),ready=nearest.choiceArmed!==false;
-  return {id:'choice',text:ready?'JUMP':'LAND',ready:ready,count:Math.min(3,count),ink:{feathers:'#ddd7a0',embers:'#df9565',dew:'#91c9dc'}[nearest.type],target:nearest};
+  var approach=nearest.approach&&!ready,way=approach&&guideWay(nearest.x,nearest.y+38),step=way&&way.first;
+  var text=ready?'JUMP':'LAND',dir=ready?'up':'down',dx=nearest.x-P.x;
+  if((approach||focus&&ready)&&Math.abs(dx)>10)dir=dx<0?'left':'right';
+  if(focus){
+    text=traitName(focus.type,count+1).toUpperCase();
+    if(tSec-giftFocus.at>=2.25)text=giftInstruction(focus,ready,step,giftFocus.touch)||text;
+  }
+  return {id:'choice',text:text,dir:dir,step:step,inspect:!!focus,ready:ready,count:Math.min(3,count),
+    ink:{feathers:'#ddd7a0',embers:'#df9565',dew:'#91c9dc'}[nearest.type],target:nearest};
 }
 // The nearest seed a gardener can see, by the way there; hidden caches stay a secret.
 function seedObjective(){
@@ -170,7 +207,9 @@ function gardenObjective(){
     }
     // A diver that hit somebody does not fall again. It eats now.
     if(loose.length&&(!danger||loose.includes(danger)))return {id:'raid',text:loose.length>1?'HIT '+loose.length+' BIRDS':'HIT THE BIRD',ink:'#ffae71',target:danger||loose[0]};
-    return {id:'raid',text:waveName(gardenWave,rogueRun.raidRemaining+raid.length),ink:'#df9565',target:danger||up[0]||waveNext()};
+    // The last bird may have fled after this frame's raid update.
+    var left=(rogueRun.raidRemaining||0)+raid.length;
+    return {id:'raid',text:left?waveName(gardenWave,left):'',ink:'#df9565',target:danger||up[0]||waveNext()};
   }
   var time=Math.ceil(gardenRaidT);
   var trial=runEncounters.find(function(e){return e.active&&!e.done&&!e.locked;});
@@ -183,7 +222,10 @@ function gardenObjective(){
       open.length?'CATCH THEM ALL':'CHASE THE LIGHT')+'  '+(f.swarm?f.step+'/'+(f.count-1):f.step+1+'/'+f.count),ink:f.left<(open.length?4:2)?'#ffae71':'#f5d25a',target:last===1?{x:f.x,y:f.y+14}:light};
   }
   var choice=rewardGuideObjective();
-  if(choice&&Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2&&(gardenWave===FINAL_WAVE||time>3)&&Math.floor(tSec)%6<3)return choice;
+  if(choice&&(gardenWave===FINAL_WAVE||time>3)){
+    var nearby=Math.abs(choice.target.x-P.x)<IW/2&&Math.abs(choice.target.y-P.y)<IH/2;
+    if(choice.inspect||(nearby||choice.target.approach)&&Math.floor(tSec-giftsAt)%6<3)return choice;
+  }
   if(trial&&(gardenWave>=FINAL_WAVE||!plant||plant.growth<=.12||time>3))return trialObjective(trial,control);
   if(last)return shrineObjective(control);
   if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:waveName(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
@@ -425,12 +467,12 @@ function boonCards(){
 // and so is the plant from above it while the lights carry the gardener.
 function guideArrow(q,top){
   if(!q.target)return null;
-  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'||q.id==='firefly'&&lightsCarry()&&P.y<y?null:guideWay(x,y),step=q.step||way&&way.first,dir='down',sx,sy;
+  var x=q.target.x,y=q.target.y==null?surfaceY(x):q.target.y,way=q.id==='raid'||q.id==='fight'||q.id==='choice'||q.id==='firefly'&&lightsCarry()&&P.y<y?null:guideWay(x,y),step=q.step||way&&way.first,dir='down',sx,sy;
   var cards=boonCards(),above=cards&&cards.top<IH/2,low=Math.min(IH-20,cards&&!above?cards.top-4:IH);
   // The first row below cards that hang there, and below the label where that had to give way to them.
   function clear(){var at=Math.max(7,Math.min(IW-8,sx));return above&&at>cards.left-7&&at<cards.right+7?cards.bottom+((q.urgent||q.id==='firefly')&&cards.left<q.text.length*6+8?17:4):0;}
   function seen(){sx=Math.round(x-camX);sy=Math.round(y-camY);return sx>=7&&sx<=IW-7&&sy>=Math.max(top,clear())&&sy<=low;}
-  if(seen()&&(!step||q.id!=='plant'&&q.id!=='soil'&&q.id!=='summon')){
+  if(seen()&&(!step||q.id!=='plant'&&q.id!=='soil'&&q.id!=='summon'&&q.id!=='choice')){
     if(q.mark)return {x:sx-2,y:Math.max(top+15,clear(),sy-q.mark),dir:'down'};
     // Soil looks much like stone. The shrine marks itself only up close; seen from further away it could be any altar.
     return q.id==='soil'||q.id==='summon'&&(Math.abs(P.x-x)>=44||Math.abs(P.y-y)>=32)?{x:sx-2,y:Math.max(top+15,sy-(q.id==='soil'?14:29)),dir:'down'}:null;
@@ -447,6 +489,7 @@ function guideArrow(q,top){
 }
 function drawGuideTarget(q,top){
   var a=guideArrow(q,top);if(a)drawArrow(a.x,a.y+Math.round(Math.sin(tSec*5)*1.5),a.dir,q.ink);
+  return a;
 }
 function drawRouteGuides(){
   if(!runActive||rogueRun.ended||relicRunMode())return;
@@ -468,27 +511,40 @@ function drawRouteGuides(){
 }
 // The first row of the label, below the boons.
 function guideTop(boonRows){return safeTopArt()+15+Math.max(0,boonRows-1)*11;}
+function drawGiftCue(q,top,routed){
+  var sx=Math.round(q.target.x-camX),sy=Math.round(q.target.y-camY+Math.sin(tSec*2.5+(q.target.ph||0)));
+  if(sx<8||sx>=IW-8||sy<top+14||sy>=IH-18)return;
+  // A one-pixel edge keeps the arrow and stacks legible over leaves and snow.
+  var x=sx-2,y=sy+7,edge='#091015';
+  if(!routed){
+    drawArrow(x-1,y,q.dir,edge);drawArrow(x+1,y,q.dir,edge);
+    drawArrow(x,y-1,q.dir,edge);drawArrow(x,y+1,q.dir,edge);
+    drawArrow(x,y,q.dir,q.ink);
+  }
+  for(var i=0;i<3;i++){
+    x=sx-4+i*3;y=sy-13;
+    ctx.fillStyle=edge;ctx.fillRect(x,y-1,2,1);ctx.fillRect(x,y+2,2,1);
+    ctx.fillRect(x-1,y,1,2);ctx.fillRect(x+2,y,1,2);
+    ctx.fillStyle=i<q.count?q.ink:'#43504d';ctx.fillRect(x,y,2,2);
+  }
+}
 function drawLevelGuide(boonRows){
   guideLabel=null;
   var q=levelGuideObjective();if(!q||warp)return;
   growGuideMap();
   var top=guideTop(boonRows),cards=boonCards();
-  drawGuideTarget(q,top);
+  var routed=drawGuideTarget(q,top);
   // Cards that hang over the top of the picture leave room only for a chase, the gifts and the last seconds of a garden.
   if(!q.urgent&&(cards&&cards.top<IH/2&&q.id!=='firefly'&&q.id!=='choice'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
   if(q.id==='choice'){
-    var sx=Math.round(q.target.x-camX),sy=Math.round(q.target.y-camY+Math.sin(tSec*2.5+(q.target.ph||0)));
-    if(sx>=8&&sx<IW-8&&sy>=top+12&&sy<IH-18){
-      drawArrow(sx-2,sy+9,q.ready?'up':'down',q.ink);
-      for(var pip=0;pip<3;pip++){ctx.fillStyle=pip<q.count?q.ink:'#43504d';ctx.fillRect(sx-4+pip*3,sy-9,2,2);}
-    }
-    return;
+    drawGiftCue(q,top,routed);
+    if(!q.inspect)return;
   }
   var text=q.text;
-  if(q.id==='fight'&&(!text||text==='GUARDIAN'))return;
+  if(!text||q.id==='fight'&&text==='GUARDIAN')return;
   if(q.id==='exit')text=exitStalk()&&stalkInReach(exitStalk())?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text=waveName(gardenWave+1)+' IN '+Math.ceil(gardenRaidT);
-  if((q.id==='seed'||q.id==='choice')&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
+  if(q.id==='seed'&&q.target&&q.target.x-camX>=6&&q.target.x-camX<IW-6)drawArrow(Math.round(q.target.x-camX)-2,Math.round(q.target.y-camY)-14,'down',q.ink);
   var cx=IW/2,y=top+2;
   // Beside or below the boon cards where those hang from the top.
   if(cards&&cards.top<y+12){if(cards.left>=text.length*6+8)cx=cards.left/2;else y=cards.bottom+4;}

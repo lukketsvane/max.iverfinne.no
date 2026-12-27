@@ -52,7 +52,7 @@ function bodyShadow(x,y,w,faint){
 function drawShadows(){
   gardenPlots.forEach(function(p){if(!p.tideVine&&!p.dead)bodyShadow(p.x,surfaceY(p.x),9+Math.min(8,plantHeight(p)>>3),1);});
   eachCompanion(function(bot){var s=bot.state;if(s.state!=='packed')bodyShadow(s.x,surfaceY(s.x),s.kind==='sentry'?13:[13,23,25,31][s.tier],0);});
-  runLoot.forEach(function(q){if(!(q.owner&&coop&&q.owner!==coop.me)&&!(q.choiceGroup&&q.claiming))bodyShadow(q.x,q.y+8,9,1);});
+  runLoot.forEach(function(q,i){if(visibleRunItem(q,i))bodyShadow(q.x,q.y+8,9,1);});
   seedPickups.forEach(function(q){if(!q.sky&&pickupShown(q))bodyShadow(q.x,q.y+2,5,1);});
   bombs.forEach(function(b){bodyShadow(b.x,b.y+2,5,0);});
   floatKrek.forEach(function(k){

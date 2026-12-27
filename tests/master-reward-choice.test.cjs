@@ -285,6 +285,106 @@ test('earlier-wave choices remain collectible without consuming a later wave\'s 
   assert.equal(g.runLoot.length, 0);
 });
 
+test('one jump through three overlapping waves takes only the top gift and saves the other decisions', () => {
+  const h = setup(), g = h.game;
+  plant(g);
+  for (let wave = 1; wave <= 3; wave++) clearWave(g);
+  const feathers = g.runLoot.filter(q => q.type === 'feathers');
+  assert.equal(new Set(feathers.map(q => q.x + ',' + q.y)).size, 1);
+  assert.equal(g.rewardGuideObjective().target, feathers[2], 'the guide and the visible gift agree on ties');
+  collect(h, feathers[2]);
+  assert.equal(g.rogueRun.firefly?.wave, 3, 'a stack does not cost the latest chase');
+  assert.deepEqual(traits(g.rogueRun.traits), { feathers: 1, dew: 0, embers: 0 });
+  assert.equal(g.runLoot.length, 6);
+  assert.ok(g.runLoot.every(q => !q.choiceArmed));
+  for (let frame = 0; frame < 240 && !g.P.grounded; frame++) {
+    h.advance(dt * 1000);
+    g.updatePlayer(dt, { axis: 0, top: 48 });
+    g.updateRunDirector(dt);
+  }
+  assert.ok(g.P.grounded && g.runLoot.every(q => q.choiceArmed));
+  assert.equal(g.runLoot.length, 6, 'descending through the gifts leaves both choices alone');
+  collect(h, g.runLoot.find(q => q.type === 'dew' && q.choiceWave === 2));
+  assert.equal(g.runLoot.length, 3);
+  collect(h, g.runLoot.find(q => q.type === 'embers'));
+  assert.deepEqual(traits(g.rogueRun.traits), { feathers: 1, dew: 1, embers: 1 });
+});
+
+test('a guest predicts only one stacked gift and the host waits for that gardener to land', () => {
+  const m = pair(), { host, guest, ids, games } = m;
+  clearWave(host);
+  m.send([]);
+  m.sync();
+  const mine = q => q.owner === ids[1];
+  const feathers = guest.runLoot.filter(q => mine(q) && q.type === 'feathers');
+  assert.equal(feathers.length, 2);
+  walkGuest(m, feathers[1]);
+  guest.updateRunDirector(dt);
+  m.sync();
+  guest.updateRunDirector(dt);
+  const pending = games[1].pending;
+  assert.deepEqual(pending.map(p => p.pickup), [feathers[1].id], 'one proposal across delayed snapshots');
+  assert.equal(guest.runLoot.filter(q => q.claiming).length, 3);
+  const extra = { ...pending[0], id: pending[0].id + 1, pickup: feathers[0].id };
+  m.send([...pending, extra]);
+  pending.length = 0;
+  m.send([{ ...extra, id: extra.id + 1 }]);
+  m.sync();
+  guest.updateRunDirector(dt);
+  assert.equal(pending.length, 0);
+  assert.equal(guest.rogueRun.traits.feathers, 1);
+  assert.equal(host.runLoot.filter(mine).length, 3);
+  assert.ok(host.runLoot.filter(mine).every(q => !q.choiceArmed));
+  assert.ok(host.runLoot.filter(q => !mine(q)).every(q => q.choiceArmed), 'the other player is independent');
+  walkGuest(m, guest.runLoot.find(q => mine(q) && q.type === 'dew'));
+  m.sync();
+  const dew = guest.runLoot.find(q => mine(q) && q.type === 'dew');
+  assert.equal(dew.choiceArmed, true);
+  m.send([{ ...extra, id: extra.id + 2, pickup: dew.id }]);
+  m.sync();
+  assert.deepEqual(traits(guest.rogueRun.traits), { feathers: 1, dew: 1, embers: 0 });
+});
+
+test('the third feather gives a usable air jump without taking another wave on the way down', () => {
+  const h = setup(), g = h.game;
+  plant(g);
+  clearWave(g);
+  clearWave(g);
+  g.rogueRun.traits.feathers = 2;
+  const chosen = g.runLoot.find(q => q.choiceWave === 2 && q.type === 'feathers');
+  g.runLoot.push({ id: 1000, type: 'dew', x: chosen.x, y: chosen.y, ph: 0 });
+  collect(h, chosen);
+  assert.equal(g.rogueRun.traits.dew, 1, 'loose loot in the same jump is independent');
+  assert.equal(g.rogueRun.traits.feathers, 3);
+  assert.equal(g.P.grounded, false);
+  g.doJump(false);
+  g.updatePlayer(dt, { axis: 0, top: 48 });
+  assert.equal(g.P.airJumpUsed, true, 'the just-unlocked ability works immediately');
+  for (let i = 0; i < 240 && !g.P.grounded; i++) {
+    g.updateRunDirector(dt);
+    g.updatePlayer(dt, { axis: 0, top: 48 });
+  }
+  assert.equal(g.P.grounded, true);
+  assert.equal(g.runLoot.length, 3);
+  assert.equal(g.rogueRun.traits.feathers, 3);
+});
+
+test('an earlier wave closer to the jump wins over a different gift within reach', () => {
+  const h = setup(), g = h.game;
+  plant(g); clearWave(g);
+  const first = g.runLoot.find(q => q.type === 'feathers');
+  g.P.x += 54; clearWave(g);
+  const second = g.runLoot.find(q => q.choiceWave === 2 && q.type === 'dew');
+  g.P.x = first.x;
+  reach(h, first);
+  assert.ok(Math.hypot(second.x - g.P.x, second.y - g.P.y + 12) < 14, 'both are in reach');
+  assert.equal(g.rewardGuideObjective().target, first);
+  g.updateRunDirector(dt);
+  assert.equal(g.rogueRun.traits.feathers, 1);
+  assert.equal(g.rogueRun.traits.dew, 0);
+  assert.ok(g.runLoot.includes(second));
+});
+
 test('a downed teammate keeps an owned choice through revival and authority handoff', () => {
   const m = pair(true), { host, guest, ids, room, games } = m;
   const member = host.coop.members[ids[1]];

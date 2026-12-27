@@ -192,10 +192,11 @@ function cleanTraits(value){
 }
 function ownTraits(){return rogueRun.traits||(rogueRun.traits=emptyTraits());}
 function featherJump(){var n=ownTraits().feathers;return Math.sqrt(1+.10*n/(1+.045*n));}
+var TRAIT_EFFECT={feathers:'Jump higher',embers:'Stronger attacks',dew:'Stronger care'};
+var TRAIT_UNLOCK={feathers:'Double jump',embers:'Ember burn',dew:'Rain dodge'};
+function traitName(type,count){return (count===3?TRAIT_UNLOCK:TRAIT_EFFECT)[type];}
 function traitNotice(type,count){
-  var names={feathers:'Jump higher',embers:'Stronger attacks',dew:'Stronger care'};
-  if(count===3)names={feathers:'Double jump',embers:'Ember burn',dew:'Rain dodge'};
-  pickupNotice={type:type,count:count,text:names[type],life:2.2};
+  pickupNotice={type:type,count:count,text:traitName(type,count),life:2.2};
   socialTone('gift');
 }
 function dropRunItem(type,x,y,owner){
@@ -222,22 +223,62 @@ function walkFloor(cx,floor,range,wade){
 function jumpRoom(x,y,rise){return !window.MaxStageLayout.solid(stageLayout(),x,y-rise,x,y-rise)&&combatLineClear(x,y-12,x,y-rise-20);}
 // The parts of such a floor where a jump straight up is clear and lands back on it.
 function jumpSpots(cx,floor,range){
-  var path=walkFloor(cx,floor,range),xs=path.map(function(q){return q.x;}),lo=Math.min.apply(null,xs)+8,hi=Math.max.apply(null,xs)-8;
+  return clearJumpSpots(walkFloor(cx,floor,range));
+}
+function clearJumpSpots(path){
+  var xs=path.map(function(q){return q.x;}),lo=Math.min.apply(null,xs)+8,hi=Math.max.apply(null,xs)-8;
   return path.filter(function(q){return q.x>=lo&&q.x<=hi&&!ladderAt(q.x,q.y-38,12)&&jumpRoom(q.x,q.y,26);});
 }
 // Three jump-high spots along one such floor, or null where they do not fit.
 function giftSpots(cx,floor){
+  // Beneath a low one-way shelf the gardener stays on the soil. The ordinary
+  // walk probe would follow that shelf out over the drop instead.
+  var shelf=window.MaxStageLayout.at(stageLayout(),cx,floor,6);
+  if(shelf&&!shelf.solid&&shelf.y<floor-1)return null;
   // A phone shows about 60 px to each side; a fork that fits in there comes first.
   var spots=jumpSpots(cx,floor,104);return giftFork(cx,spots.filter(function(q){return Math.abs(q.x-cx)<=58;}),46)||giftFork(cx,spots,28);
 }
 function giftFork(cx,spots,gap){
   var fork=null;
+  // A short ladder can grab the jump even when its top is below the gift.
+  spots=spots.filter(function(q){return q.y<=bodyFloorY(q.x,q.y)+1&&!ladderAt(q.x,q.y,12,-1);});
   function near(x,lo,hi){return spots.reduce(function(best,q){return q.x>=lo&&q.x<=hi&&(!best||Math.abs(q.x-x)<Math.abs(best.x-x))?q:best;},null);}
   spots.forEach(function(c){
     var left=near(c.x-gap,c.x-60,c.x-28),right=near(c.x+gap,c.x+28,c.x+60);
     if(left&&right&&(!fork||Math.abs(c.x-cx)<Math.abs(fork[0].x-cx)))fork=[c,left,right];
   });
   return fork&&fork.map(function(q){return {x:q.x,y:q.y-38};});
+}
+// A plant can grow on a patch too small for a choice. A shelf just above it
+// can take a whole room to reach. Compare actual routes from the plant to
+// stretches of dry floor long enough to walk beneath all three gifts.
+function nearbyGiftSpots(home){
+  growGuideMap();
+  var L=stageLayout(),routes=guideRoutes(guideFloor(home,surfaceY(home)),home),best=null,cost=Infinity;
+  routes.forEach(function(entries,at){
+    if(entries.every(function(n){return n.cost>=cost;}))return;
+    var path=guideMap.floors[at].path,dry=[];
+    function consider(){
+      if(dry.length<37)return; // two 28 px gaps and 8 px clear of each edge
+      var fork=giftFork(home,clearJumpSpots(dry),28);if(!fork)return;
+      var far=Math.max.apply(null,fork.map(function(q){return guideCost(routes,at,q.x);}));
+      if(far<cost){cost=far;best=fork;}
+    }
+    path.forEach(function(q){
+      if(Math.abs(q.x-home)<=340&&q.y<=bodyFloorY(q.x,q.y)+1&&!playerWetAt(q.x,q.y))dry.push(q);
+      else if(dry.length){consider();dry=[];}
+    });
+    consider();
+  });
+  if(best)return best;
+  // The guide can still be learning the room on a new host.
+  var courts=(L.guardianSites||[]).map(function(site){return site.courtX;});
+  courts.push(levelOriginX(worldLevel()));
+  courts.sort(function(a,b){return Math.abs(a-home)-Math.abs(b-home);});
+  for(var j=0;j<courts.length;j++){
+    var x=courts[j],bank=giftSpots(x,surfaceY(x));if(bank)return bank;
+  }
+  return null;
 }
 function dropRaidReward(){
   if(coopGuest()||gardenWave<1||gardenWave>FINAL_WAVE)return;
@@ -251,21 +292,48 @@ function dropRaidReward(){
     // Walk beneath any gift without taking it, then jump to make the choice.
     // A cramped ledge or water sends the whole fork back to the plant.
     var x=roomX(a.p.x),home=roomX(p.x),soil=bodyFloorY(x,a.p.y),ledge=window.MaxStageLayout.landing(stageLayout(),x,a.p.y-1,x,soil);
-    var fork=giftSpots(x,ledge?ledge.y:soil)||giftSpots(home,surfaceY(home))||[0,-46,46].map(function(dx){return {x:roomX(home+dx),y:surfaceY(roomX(home+dx))-38};});
+    var floor=ledge?ledge.y:soil,fork=giftSpots(x,floor),approach=!fork;
+    if(!fork&&(x!==home||floor!==surfaceY(home)))fork=giftSpots(home,surfaceY(home));
+    if(!fork)fork=nearbyGiftSpots(home);
+    if(!fork)fork=[0,-46,46].map(function(dx){return {x:roomX(home+dx),y:surfaceY(roomX(home+dx))-38};});
     ['feathers','dew','embers'].forEach(function(type,index){
       var reward=dropRunItem(type,fork[index].x,fork[index].y,a.member&&a.member.id);
       if(!reward)return;
       reward.choiceGroup=group;reward.choiceWorld=world;reward.choiceWave=gardenWave;
       reward.choiceArmed=false;
+      if(approach)reward.approach=true;
       if(!rogueRun.fireflyWard){reward.wave=gardenWave;reward.home=home;}
     });
   });
 }
+// Feet can land on either side of a walkable step (up to 10 px).
+function underGift(actor,q){return Math.abs(actor.y-38-q.y)<=10;}
 function armRunChoices(member){
   if(coopGuest()||rogueRun.ended||seedDown(member))return;
   var actor=member?coopMemberAvatar(member):P,owner=member?member.id:'';
   if(!actor||!actor.grounded||actor.wet||member&&member.id!==coop.me&&actor.world!==worldLevel())return;
-  runLoot.forEach(function(q){if(q.choiceGroup&&q.choiceWorld===worldLevel()&&(q.owner||'')===owner)q.choiceArmed=true;});
+  runLoot.forEach(function(q){
+    if(!q.choiceGroup||q.choiceArmed||q.choiceWorld!==worldLevel()||(q.owner||'')!==owner)return;
+    // A jump onto the next ledge must not buy whichever gift is in the way.
+    if(q.approach&&(Math.abs(actor.x-q.x)>18||!underGift(actor,q)))return;
+    q.choiceArmed=true;
+  });
+}
+function personalChoice(q,owner){
+  return q.choiceGroup&&(q.owner||'')===owner&&q.choiceWorld===worldLevel()&&Number.isInteger(q.choiceWave)&&
+    q.choiceWave>0&&q.choiceWave<=gardenWave&&q.choiceGroup===q.choiceWorld+':'+q.choiceWave&&Object.hasOwn(TRAIT_EFFECT,q.type);
+}
+// Walk the paint order backwards: at the same spot the newest gift is on top.
+function nearestRunChoice(x,y,radius,collect){
+  var owner=coop?coop.me:'',best=null;
+  for(var i=runLoot.length-1;i>=0;i--){
+    var q=runLoot[i];if(!personalChoice(q,owner))continue;
+    if(collect&&q.claiming)return null; // Wait for the host's answer, even across snapshots.
+    if(q.claiming||collect&&!q.choiceArmed)continue;
+    var d=Math.hypot(q.x-x,q.y-y);
+    if(d<radius){best=q;radius=d;}
+  }
+  return best;
 }
 function offersFireflies(item){
   return item.wave&&item.wave===gardenWave&&!gardenRaidActive&&(!bossEvent||bossEvent.status==='ready')&&
@@ -278,8 +346,16 @@ function claimRunItem(item,member,jump){
   if(item.choiceGroup){
     var remote=member&&coop&&member.id!==coop.me;
     if(remote?jump!==true:P.rewardJump!==true)return false;
-    if(!item.choiceArmed||rogueRun.ended||seedDown(member)||(item.owner||'')!==owner||item.choiceWorld!==worldLevel()||!Number.isInteger(item.choiceWave)||item.choiceWave<1||item.choiceWave>gardenWave||item.choiceGroup!==item.choiceWorld+':'+item.choiceWave)return false;
-    runLoot=runLoot.filter(function(q){return q.choiceGroup!==item.choiceGroup||(q.owner||'')!==(item.owner||'');});
+    if(!item.choiceArmed||rogueRun.ended||seedDown(member)||!personalChoice(item,owner))return false;
+    // Keep earlier forks for this gardener's next takeoff. This also gates
+    // follow-up guest actions in the same packet and on the way back down.
+    runLoot=runLoot.filter(function(q){
+      if((q.owner||'')!==owner)return true;
+      if(q.choiceGroup===item.choiceGroup)return false;
+      if(q.choiceGroup)q.choiceArmed=false;
+      return true;
+    });
+    if(!remote)P.rewardJump=false;
   }else runLoot.splice(index,1);
   awardRunItem(item.type,member);
   if(!offersFireflies(item))return true;
@@ -471,12 +547,14 @@ function runPlayers(){
   return coop?coopMembers().map(function(m){return {member:m,p:coopMemberAvatar(m)};}):[{member:null,p:P}];
 }
 function updateRunLoot(){
-  if(coopGuest()){
+  timeGiftGuide();
+  var guest=coopGuest(),choice=P.rewardJump===true&&nearestRunChoice(P.x,P.y-12,guest?18:14,true);
+  if(guest){
     if(seedDown())return;
     for(var gi=runLoot.length-1;gi>=0;gi--){
       var own=runLoot[gi];
       if(own.owner&&own.owner!==coop.me)continue;
-      if(own.choiceGroup&&(!own.choiceArmed||P.rewardJump!==true))continue;
+      if(own.choiceGroup&&own!==choice)continue;
       var claim={pickup:own.id};if(own.choiceGroup)claim.jump=true;
       if(!own.claiming&&Math.hypot(P.x-own.x,P.y-12-own.y)<18&&coopAction('pickup-item',claim)){
         if(own.choiceGroup)runLoot.forEach(function(q){if(q.choiceGroup===own.choiceGroup&&q.owner===own.owner)q.claiming=true;});
@@ -489,7 +567,7 @@ function updateRunLoot(){
   var pending=runLoot.slice();
   for(var i=pending.length-1;i>=0;i--){
     var item=pending[i],nearest=null,dist=14;
-    if(runLoot.indexOf(item)<0)continue;
+    if(item.choiceGroup&&item!==choice||runLoot.indexOf(item)<0)continue;
     runPlayers().forEach(function(a){
       if(seedDown(a.member))return;
       if(item.owner&&(!a.member||item.owner!==a.member.id))return;
@@ -1735,10 +1813,20 @@ function drawGiftFall(q,t){
     else{rect(x-1,y-1,3,2,'#dfa462');rect(x,y-2,1,1,'#dfa462');rect(x,y-1,1,1,'#f1d587');}
   });
 }
+function visibleRunItem(q,index){
+  if(q.owner&&coop&&q.owner!==coop.me)return false;
+  if(!q.choiceGroup)return true;
+  if(q.claiming)return false;
+  // Identical sites share one glow and silhouette, including the bobbing frame.
+  for(var i=index+1;i<runLoot.length;i++){
+    var other=runLoot[i];
+    if(other.choiceGroup&&!other.claiming&&other.owner===q.owner&&other.x===q.x&&other.y===q.y)return false;
+  }
+  return true;
+}
 function drawRunLoot(t){
-  runLoot.forEach(function(q){
-    if(q.owner&&coop&&q.owner!==coop.me)return;
-    if(q.choiceGroup&&q.claiming)return;
+  runLoot.forEach(function(q,i){
+    if(!visibleRunItem(q,i))return;
     var x=Math.round(q.x-camX),y=Math.round(q.y-camY+Math.sin(t*2.5+q.ph));if(x<-12||x>IW+12)return;
     drawGiftFall(q,t);
     drawGlow(x,y-2,13,LOOT_GLOW[q.type],.45+.1*Math.sin(t*2.5+q.ph));drawRunItem(q.type,x,y);

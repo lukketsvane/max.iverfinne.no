@@ -735,6 +735,21 @@ Waves, gifts and lights:
 - `drawRunLoot()` draws gifts after the plants so none hangs behind a stalk. Your own
   gift more than 60 px up sheds small pieces down to the ground (`giftFall`); the three
   gifts of a wave and those of teammates do not.
+- A short tap or click on a personal wave gift shows the effect of the next stack,
+  then the direction or jump input in the existing guide. A live pest or spore still
+  takes priority. A passing crow or a departing raider lets the gift take the tap.
+  `giftFocus` stays local and follows the gift ID and group across snapshots.
+- The three-second cue starts at wave end and alternates with garden tasks.
+  A manual inspection lasts up to 5.5 seconds and yields to the next wave warning.
+  If the gardener and the plant both lack room, `nearbyGiftSpots` compares the
+  routes from the plant to dry stretches of floor on the guide map. For choices
+  moved away from the gardener, each gift needs a landing close to its base
+  before a jump can take it. A walkable step allows 10 px of vertical play.
+- `nearestRunChoice` breaks distance ties in reverse draw order. Only the top gift
+  at an identical site casts a shadow and glows. A jump can spend one wave choice.
+  A guest waits for the pending answer before proposing another. On acceptance
+  the host disarms that gardener's remaining groups until dry ground, including
+  through a double jump. Loose loot and other players' choices stay independent.
 - Once in a garden the fall of the last plant is not the end (`gardenFell`): its seed goes
   back into the pocket, its pests run off for good, roaming guardians leave, the
   broken-off wave starts over and the garden's clock starts afresh, so `lastChance()`
