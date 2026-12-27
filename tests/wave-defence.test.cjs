@@ -135,6 +135,76 @@ test('a real bite in the quiet between groups counts no extra birds and a bomb i
   assert.equal(label(g), undefined, 'the last bird has gone and a gift is about to appear');
 });
 
+test('a patrol can reach the plant before the next wave, with time to respond on either side', () => {
+  const h = load();
+  for (const side of [-1, 1]) {
+    const { g, p } = garden('', h); touch(h);
+    g.gardenRaidT = 14.5;
+    const k = g.makeKrek(side, false, 1);
+    Object.assign(k, { patrol: true, x: p.x + side * 29, y: g.P.y - 17, vx: 0, vy: 0 });
+    g.floatKrek = [k];
+    const first = g.levelGuideObjective();
+    assert.equal(first.id, 'patrol');
+    assert.equal(first.target, k);
+    let taps = 0, held = 0, wait = 0, next, last = 0;
+    const seen = new Set();
+    for (let i = 0; i < 450 && !g.gardenRaidActive && !p.dead; i++) {
+      const q = g.levelGuideObjective();
+      if (g.gardenRaidT <= 3) {
+        assert.equal(q.id, 'warning');
+        seen.add(q.text);
+      }
+      if (held && i >= held) { h.pointer('pointerup', 300, 300, 33); held = 0; }
+      if (next && i >= wait) {
+        if (held) { h.pointer('pointerup', 300, 300, 33); held = 0; }
+        if (next === 'TAP TO BOMB') {
+          h.pointer('pointerdown', 662, 231, 50); h.pointer('pointerup', 662, 231, 50); taps++;
+        } else {
+          h.pointer('pointerdown', 300, 300, 33);
+          h.pointer('pointermove', 300 + (next.includes('LEFT') ? -40 : 40), 300, 33);
+          held = i + 10;
+        }
+        next = null;
+      }
+      if (!next && i >= last && /^(TAP TO BOMB|DRAG (LEFT|RIGHT))/.test(q.help)) {
+        next = label(g); wait = i + 8; last = i + 15;
+      }
+      h.advance(dt * 1000); g.tSec += dt; g.runElapsed += dt; g.rogueRun.worldElapsed += dt;
+      g.updatePlayer(dt, g.readInput()); g.updateGarden(dt); g.updateGardenFun(dt);
+      g.updateRunHazards(dt); g.updateKrek(dt); g.updateBombs(dt);
+      if (i % 7 === 0) g.growGuideMap();
+    }
+    assert.ok(taps && !p.dead && p.health > .7);
+    assert.equal(g.floatKrek.includes(k), false);
+    assert.deepEqual([...seen], ['WAVE 2/3 IN 3', 'WAVE 2/3 IN 2', 'WAVE 2/3 IN 1']);
+    assert.equal(g.gardenWave, 2);
+  }
+});
+
+test('patrol cues leave watering alone, keep the last three beats and ignore passing scouts', () => {
+  const { g, h, p } = garden('swarm'); touch(h);
+  const k = bird(g, 6, { kind: 1, patrol: true, raid: false, target: p });
+  const caster = bird(g, 64, { kind: 9, patrol: true, raid: false, target: p, y: g.P.y - 26 });
+  g.floatKrek = [caster, k];
+  assert.equal(label(g), 'TAP TO BOMB');
+  assert.equal(g.levelGuideObjective().target, k);
+  k.flee = 1; assert.equal(label(g), 'DRAG RIGHT / CASTER');
+  caster.leaving = true; assert.equal(label(g), 'DRAG INTO BIRDS');
+  k.flee = 0; k.scout = true; assert.equal(label(g), 'DRAG INTO BIRDS');
+  k.scout = false; p.moisture = .3;
+  g.P.st = 'task'; g.task = { kind: 'water' }; assert.equal(label(g), 'WATERING');
+  g.task = null; g.P.st = 'free'; g.gardenRaidT = 2.8;
+  assert.equal(g.levelGuideObjective().text, 'SWARM 1/3 IN 3');
+  assert.equal(label(g), 'TAP TO BOMB / 3S');
+  g.gardenWave = 1; g.gardenRaidT = 1.5; assert.equal(label(g), 'TAP TO BOMB / WAVE 2S');
+  g.gardenWave = 0;
+  g.gardenRaidT = 10; p.moisture = 1; g.bombCool = .4;
+  assert.equal(label(g), 'SWARM 1/3 IN 10');
+  g.bombCool = 0; assert.equal(label(g), 'TAP TO BOMB');
+  assert.equal(g.gardenRaidActive, false);
+  assert.equal(g.gardenWave, 0);
+});
+
 test('follow a ranged attacker beyond the bite radius and plant one bomb under the hovering caster', () => {
   const { g, h, p, x } = garden('');
   const k = Object.assign(g.makeKrek(1, false, 9), {
@@ -164,6 +234,49 @@ test('follow a ranged attacker beyond the bite radius and plant one bomb under t
   assert.equal(g.levelGuideObjective().help, undefined, 'one planted bomb already reaches the caster');
   for (let i = 0; i < 62; i++) g.updateBombs(dt);
   assert.ok(k.hp < 2, 'the real blast hit the hovering target');
+});
+
+test('a shield beetle takes the hit from the open side, including the first Sligo throw', () => {
+  const h = load();
+  h.elements.get('c').getBoundingClientRect = () => ({ left: 0, top: 0, width: 584, height: 780 });
+  for (const [i, id] of ['mech', 'runner', 'herbalist', 'polge', 'bulwark', 'sligo'].entries()) {
+    const { g, x, p } = garden('', h, id), side = i % 2 ? -1 : 1;
+    p.x = x;
+    const k = Object.assign(g.makeKrek(side, false, 5), {
+      raid: true, x: x + side * 6, y: g.P.y - 16, vx: 0, vy: 0, target: p
+    });
+    touch(h); join(g, [k]);
+    assert.equal(g.levelGuideObjective().action, side === 1 ? 'right' : 'left', id);
+    if (id === 'sligo') {
+      stand(g, k.x + side * 4);
+      assert.equal(label(g), 'DRAG LEFT A BIT');
+    }
+    stand(g, k.x + side * 13);
+    assert.equal(label(g), id === 'mech' ? 'TAP TO BOMB' : 'TAP THE PEST', id);
+    const tap = [(k.x - g.camX) * 4, (k.y - g.camY) * 4];
+    h.pointer('pointerdown', ...tap); h.pointer('pointerup', ...tap);
+    for (let j = 0; j < 65 && k.hp === 2; j++) {
+      h.advance(1000 * dt); g.tSec += dt; g.updateCairnCombat(dt); g.updateBombs(dt);
+    }
+    assert.ok(k.hp < 2 && !k.guard, id);
+  }
+});
+
+test('no step through a shield into a warned strike, water, contact damage or a covered target', () => {
+  const { g, h, x } = garden(''); touch(h);
+  const k = bird(g, 6, { kind: 5, face: -1 });
+  join(g, [k]);
+  assert.equal(label(g), 'DRAG RIGHT A BIT');
+  g.runHazards = [{ type: 'root', x: x + 14, y: g.P.y, r: 5, tell: .4 }];
+  assert.equal(g.levelGuideObjective().action, undefined);
+  g.runHazards = [];
+  const step = g.guideMap.floors[g.guideMap.here].path.find(a => Math.abs(a.x - x - 12) < 2);
+  step.wet = true; assert.equal(g.levelGuideObjective().action, undefined);
+  step.wet = false; g.rogueRun.difficulty = 'hard';
+  assert.ok(g.campaignDamageMode()); assert.equal(g.levelGuideObjective().action, undefined);
+  g.rogueRun.difficulty = 'medium'; assert.equal(label(g), 'DRAG RIGHT A BIT');
+  g.bombs = [{ st: 'planted', x: x + 12, y: g.P.y - 2 }];
+  assert.equal(g.levelGuideObjective().help, undefined);
 });
 
 test('each primary attack reaches the caster when prompted, and a boxer just outside jab range takes a short step', () => {

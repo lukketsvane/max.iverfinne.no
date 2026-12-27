@@ -203,6 +203,13 @@ function waveRunTo(x){
   for(var i=at;i!==end;i+=step)if(f.path[i].wet)return null;
   return b.wet?null:f.path[to];
 }
+function wavePathBlocked(to,side){
+  return !to||runHazards.some(function(h){
+    if(h.tell<=0||h.absorbed)return false;
+    return runHazardTouches(h,to.x,to.y)||(h.x-P.x)*side>0&&(h.x-to.x)*side<0&&
+      !runHazardTouches(h,P.x,P.y)&&runHazardTouches(h,h.x,P.y);
+  });
+}
 function waveDirection(q,action,control,detail,short){
   var touch=control==='DRAG DOWN';
   var verb=action==='jump'?(touch?'SWIPE UP':'JUMP NOW'):(touch?'DRAG ':short?'STEP ':'RUN ')+action.toUpperCase();
@@ -245,11 +252,7 @@ function guideDive(q,birds,control,count){
   }
   for(var i=0;i<(keep?1:2);i++,side=-side){
     var to=waveRunTo(hit.x+side*22);
-    if(!to||runHazards.some(function(h){
-      if(h.tell<=0||h.absorbed)return false;
-      return runHazardTouches(h,to.x,to.y)||(h.x-P.x)*side>0&&(h.x-to.x)*side<0&&
-        !runHazardTouches(h,P.x,P.y)&&runHazardTouches(h,h.x,P.y);
-    }))continue;
+    if(wavePathBlocked(to,side))continue;
     if(!keep)guideMap.dive={id:hit.id,x:hit.x,y:hit.y,side:side};
     q.target={x:P.x,y:P.y-12};q.mark=23;
     var detail=waveStyle(gardenWave)==='divers'?count+(count===1?' BIRD':' BIRDS'):count+' TO GO';
@@ -264,6 +267,23 @@ function waveRanged(k){
   var p=nearestGardenPlot(k.x,k.kind===4?42:66);
   return p&&p.health>0&&Math.abs(surfaceY(p.x)-20-k.y)<22;
 }
+function nearPlant(k){
+  if(k.flee>0||k.leaving||k.stolen>0||k.divePhase)return false;
+  var p=nearestGardenPlot(k.x,30);
+  return p&&p.health>0&&Math.hypot(p.x-k.x,surfaceY(p.x)-10-k.y)<30;
+}
+// Patrols keep moving during the countdown. A scout looking for a player
+// or a thief carrying a seed is not attacking the plant.
+function guidePatrol(q,control){
+  var ranged;
+  for(var i=0;i<floatKrek.length;i++){
+    var k=floatKrek[i];
+    if(!k.patrol||k.raid||k.scout||k.hp<=0||k.healing||k.stolen>0)continue;
+    if(nearPlant(k))return guideDefence(q,k,control);
+    if(!ranged&&waveRanged(k))ranged=k;
+  }
+  if(ranged)return guideDefence(q,ranged,control,ranged.kind===10?'LEECH':'CASTER');
+}
 // The advancing count can include an entire group still to come. A pest
 // already eating the plant is more useful to see in that interval.
 function guideDefence(q,k,control,role){
@@ -272,6 +292,22 @@ function guideDefence(q,k,control,role){
   // A caster hovering 26px above the soil is within reach from below.
   function reaches(x,y){return enemyDistance(k,x,y)<BLAST_R+(isRat(k)?0:7);}
   var dx=k.x-P.x,mech=placesBombs(),id=ownClass().id;
+  if(mech&&bombs.some(function(b){return b.st==='planted'&&reaches(b.x,b.y);}))return q;
+  // A shield blocks three quarters of a frontal hit. Step past its edge
+  // on a clear floor, except where contact itself can start a strike.
+  if(k.kind===5&&k.face&&!sleeps(k)&&!campaignDamageMode()){
+    // Sligo's throw travels before impact. Leave a little more room
+    // behind the beetle so the first hit lands on the unguarded side.
+    var back=dx*k.face,space=id==='sligo'?7:1;
+    if(back>space&&id==='sligo')role='SHIELD';
+    if(back<=space&&Math.abs(dx)<50&&waveReady('run')&&sligoCanThrow()){
+      var side=-k.face,behind=waveRunTo(k.x+side*13);
+      if(!wavePathBlocked(behind,side)&&Math.abs(behind.y-12-k.y)<18){
+        waveDirection(q,side<0?'left':'right',control,'SHIELD',back+11>space);
+        return q;
+      }
+    }
+  }
   // Use a clear, visible shot instead of running past a hovering target.
   // Leave room to aim a throw and only count the boxer's first jab.
   var reach=!role||id==='polge'?18:id==='herbalist'?60:id==='sligo'?48:30;
@@ -282,11 +318,11 @@ function guideDefence(q,k,control,role){
     if(sleeps(k))return q;
     q.help=role?'STOP THE '+role:'DEFEND THE PLANT';
     var to=Math.abs(dx)>(role?6:12)&&Math.abs(dx)<=180&&waveReady('run')&&waveRunTo(k.x);
-    if(to&&Math.abs(to.y-12-k.y)<18)waveDirection(q,dx<0?'left':'right',control,role||'PLANT',role&&Math.abs(dx)<26);
+    if(!wavePathBlocked(to,Math.sign(dx))&&Math.abs(to.y-12-k.y)<18)waveDirection(q,dx<0?'left':'right',control,role||'PLANT',role&&Math.abs(dx)<26);
     return q;
   }
-  if(!waveReady('hit')||mech&&bombs.some(function(b){return b.st==='planted'&&reaches(b.x,b.y);}))return q;
-  q.help=control==='DRAG DOWN'?(mech?'TAP TO BOMB':'TAP THE PEST'):mech?'PLANT A BOMB':'ATTACK NOW';
+  if(!waveReady('hit'))return q;
+  q.verb=q.help=control==='DRAG DOWN'?(mech?'TAP TO BOMB':'TAP THE PEST'):mech?'PLANT A BOMB':'ATTACK NOW';
   q.ink='#f5d25a';return q;
 }
 // A thief can cross the screen in the time it takes to read one line.
@@ -359,11 +395,6 @@ function gardenObjective(){
     var nests=raid.filter(sleeps),up=raid.filter(function(k){return !sleeps(k);}),loose=raid.filter(function(k){return k.diver&&!k.divePhase&&k.diveCool>9;});
     // A gardener following a retreating pest can be several screens away by
     // the first bite. Point back to the nearest attacker at a living plant.
-    function nearPlant(k){
-      if(k.flee>0||k.leaving||k.stolen>0||k.divePhase)return false;
-      var p=nearestGardenPlot(k.x,30);
-      return p&&p.health>0&&Math.hypot(p.x-k.x,surfaceY(p.x)-10-k.y)<30;
-    }
     var danger=up.find(nearPlant);
     if(nests.length&&!danger){
       var wake=Math.ceil(Math.min.apply(null,nests.map(function(k){return k.roost;})));
@@ -386,10 +417,7 @@ function gardenObjective(){
       if(ranged)return guideDefence(q,ranged,control,ranged.kind===10?'LEECH':'CASTER');
     }
     guideFlock(q,up,control,left,danger);
-    if(!danger&&!q.action&&(!q.mark||Math.abs(q.target.x-P.x)>60)){
-      var pest=floatKrek.find(function(k){return !k.raid&&k.hp>0&&k.patrol&&nearPlant(k);});
-      if(pest)return guideDefence(q,pest,control);
-    }
+    if(!danger&&!q.action&&(!q.mark||Math.abs(q.target.x-P.x)>60))return guidePatrol(q,control)||q;
     return q;
   }
   var time=Math.ceil(gardenRaidT);
@@ -409,7 +437,22 @@ function gardenObjective(){
   }
   if(trial&&(gardenWave>=FINAL_WAVE||!plant||plant.growth<=.12||time>3))return trialObjective(trial,control);
   if(last)return shrineObjective(control);
-  if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:waveName(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
+  if(gardenWave<FINAL_WAVE&&plant.growth>.12){
+    var warning=time<=3?{id:'warning',text:waveName(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant}:null;
+    // Keep the clock running and a pour uninterrupted. A patrol can land
+    // two bites in the final three seconds, so leave room for both cues.
+    var patrol=!task&&guidePatrol({id:'patrol',text:'DEFEND THE PLANT',ink:'#df9565'},control);
+    if(patrol&&patrol.verb){
+      if(warning){
+        patrol.id=warning.id;patrol.text=warning.text;
+        var wave=WAVES[waveStyle(gardenWave+1)],clock=(wave?wave.name:'WAVE')+' '+time+'S';
+        var line=patrol.verb+' / '+clock;
+        patrol.help=line.length*6+16<=IW?line:patrol.verb+' / '+time+'S';
+      }
+      return patrol;
+    }
+    if(warning)return warning;
+  }
   if(!shrine&&gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
     var call=control==='DRAG DOWN'?'DRAG DOWN + HOLD':'HOLD '+control;
     return {id:'summon',text:near?call+' / BOSS':'BACK TO PLANT',help:waveLesson(control,time),ink:'#dfba73',target:plant};
@@ -674,9 +717,12 @@ function outlinedArrow(x,y,dir,ink){
   drawArrow(x,y-1,dir,edge);drawArrow(x,y+1,dir,edge);
   drawArrow(x,y,dir,ink);
 }
+function defenceMarker(q){
+  return q.mark&&(q.id==='raid'||q.id==='roost'||q.id==='patrol'||q.id==='warning');
+}
 function drawGuideTarget(q,top){
   var a=guideArrow(q,top);
-  if(a)((q.id==='raid'||q.id==='roost')&&q.mark?outlinedArrow:drawArrow)(a.x,a.y+Math.round(Math.sin(tSec*5)*1.5),a.dir,q.ink);
+  if(a)(defenceMarker(q)?outlinedArrow:drawArrow)(a.x,a.y+Math.round(Math.sin(tSec*5)*1.5),a.dir,q.ink);
   return a;
 }
 function drawRouteGuides(){
@@ -721,8 +767,8 @@ function drawLevelGuide(boonRows){
   // Keep an actionable defence cue beside the cards where it fits. A
   // narrow gap takes just the gesture, never another row over the fight.
   var text=q.help||q.text,above=cards&&cards.top<IH/2;
-  if(above&&q.verb&&cards.left<text.length*6+8)text=q.verb;
-  var beside=above&&q.help&&(q.id==='raid'||q.id==='roost')&&cards.left>=text.length*6+8;
+  if(above&&q.verb&&cards.left<text.length*6+8)text=q.id==='warning'?q.text:q.verb;
+  var beside=above&&q.help&&defenceMarker(q)&&cards.left>=text.length*6+8;
   if(!q.urgent&&(above&&!beside&&q.id!=='firefly'&&q.id!=='choice'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
   if(q.id==='choice'){
     drawGiftCue(q,top,routed);
