@@ -739,6 +739,9 @@ Waves, gifts and lights:
   then the direction or jump input in the existing guide. A live pest or spore still
   takes priority. A passing crow or a departing raider lets the gift take the tap.
   `giftFocus` stays local and follows the gift ID and group across snapshots.
+- With no distance argument, `nearestGardenPlot` searches the whole current
+  garden. Even a gardener on the far side of a wide room keeps the wave choice
+  and guide. Sowing, watering and other local actions supply their own reach.
 - The three-second cue starts at wave end and alternates with garden tasks.
   A manual inspection lasts up to 5.5 seconds and yields to the next wave warning.
   If the gardener and the plant both lack room, `nearbyGiftSpots` compares the

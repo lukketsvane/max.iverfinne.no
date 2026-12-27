@@ -27,6 +27,55 @@ function reach(g, gift) {
   });
 }
 
+function acrossGardenTwo() {
+  const { g, L } = enter(2, { seed: 1281637085 });
+  const home = g.P.x, x = home + 1026;
+  const shelf = L.platforms.find(p => p.x <= x && x < p.x + p.w && p.y === -111);
+  assert.ok(shelf);
+  g.runLoot = [];
+  g.gardenPlots = [plot({ id: 1, x: home, growth: 1, moisture: .9 })];
+  g.gardenRaidT = 15;
+  return { g, home, x, shelf };
+}
+
+test('walking out to the far platforms of garden 2 keeps the plant, wave choice and light trail in the guide', () => {
+  const { g, home, x, shelf } = acrossGardenTwo();
+  assert.ok(follow(g, { x, y: shelf.y }) < 35);
+  assert.ok(g.P.x - home > 999 && g.P.grounded);
+  assert.equal(g.levelGuideObjective().id, 'prepare', 'the plot is still alive across the garden');
+  const group = { n: 0, i: 0 };
+  assert.equal(g.waveKrek(g.WAVES.thieves, group, -1, false).x, home - 110, 'thieves visit the plant');
+  assert.equal(g.waveKrek(g.WAVES.divers, group, -1, false).x, g.P.x - 110, 'divers still visit the player');
+
+  Object.assign(g, { gardenWave: 1, gardenRaidActive: true, floatKrek: [], IW: 146, IH: 195 });
+  g.rogueRun.raidRemaining = 0;
+  g.updateGardenFun(DT);
+  g.updateRunDirector(DT);
+  const gifts = g.runLoot.filter(q => q.choiceGroup);
+  assert.equal(gifts.length, 3);
+  assert.ok(gifts.every(q => q.home === home && Math.abs(q.x - g.P.x) < 70));
+  assert.equal(g.levelGuideObjective().id, 'choice');
+  assert.ok(reach(g, gifts.find(q => q.type === 'embers')) < 5);
+  assert.equal(g.rogueRun.traits.embers, 1);
+  assert.equal(g.levelGuideObjective().id, 'firefly');
+  assert.equal(g.rogueRun.firefly.home, home);
+});
+
+test('a distant co-op gardener gets a personal choice even when only the host is near the plant', () => {
+  const { g, home, x, shelf } = acrossGardenTwo();
+  const guest = { id: 'guest', avatar: { x, y: shelf.y, world: 2, grounded: true, platform: shelf.id } };
+  g.coop = { me: 'host', host: true, members: { host: { id: 'host' }, guest } };
+  g.gardenPlots.push(plot({ id: 2, x: x - 30, dead: 1 }));
+  g.gardenWave = 1;
+  g.dropRaidReward();
+  g.dropRaidReward();
+  for (const [owner, at] of [['host', home], ['guest', x]]) {
+    const gifts = g.runLoot.filter(q => q.owner === owner);
+    assert.equal(gifts.length, 3, owner);
+    assert.ok(gifts.every(q => q.home === home && Math.abs(q.x - at) < 70));
+  }
+});
+
 test('a hop out of the short starting patch in Garden 9 leaves all three choices for the landing', () => {
   for (const classId of ['mech', 'runner', 'bulwark', 'herbalist', 'polge', 'sligo']) {
     const { h, g } = offer(9, 0, classId), dew = g.runLoot.find(q => q.type === 'dew');
