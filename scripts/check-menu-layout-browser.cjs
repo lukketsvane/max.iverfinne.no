@@ -9,7 +9,12 @@ const { chromium, webkit } = require('playwright');
 const root = path.resolve(__dirname, '../dist');
 const output = path.resolve(process.env.MENU_BROWSER_OUTPUT || 'menu-browser-review');
 const selectors = ['.max-menu-header', '.max-character-stage', '.max-character-intro', '.max-role-picker', '.max-difficulty-picker', '.max-skill-picker', '.max-play-actions', '.max-status'];
-const viewports = { phone: { width: 390, height: 844 }, narrow: { width: 320, height: 640 }, compact: { width: 568, height: 320 }, desktop: { width: 960, height: 760 } };
+const viewports = {
+  phone: { width: 390, height: 844 }, narrow: { width: 320, height: 640 },
+  short: { width: 320, height: 568 }, compact: { width: 568, height: 320 },
+  landscape: { width: 844, height: 390 }, windowed: { width: 720, height: 560 },
+  desktop: { width: 960, height: 760 },
+};
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   try {
@@ -39,7 +44,16 @@ async function measure(page) {
     });
     const back = box(document.querySelector('.max-back'));
     const clearOfBack = r => r.x + r.width <= back.x || r.x >= back.x + back.width || r.y + r.height <= back.y || r.y >= back.y + back.height;
+    // Playwright scrolls before a tap. Hit-test the untouched viewport too.
+    const unreachable = [...overlay.querySelectorAll('.max-menu-card button')].filter(button => {
+      const b = button.getBoundingClientRect();
+      return b.width < 44 || b.height < 44 || b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight ||
+        !button.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+    }).map(button => button.getAttribute('aria-label') || button.className);
     return {
+      play: !!overlay.querySelector('.max-play-actions button.primary'),
+      unreachable,
+      excessHeight: overlay.scrollHeight - overlay.clientHeight,
       backClear: nameInk.every(word => clearOfBack(word.bounds)) && clearOfBack(box(document.querySelector('.max-role-grid'))),
       scroll: overlay.scrollTop,
       sections: Object.fromEntries(selectors.map(selector => [selector, box(document.querySelector(selector))])),
@@ -71,6 +85,18 @@ async function nativeMenuReady(page) {
 function sameBounds(before, after, message) {
   for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(before[key] - after[key]) <= .5, `${message} ${key}: ${before[key]} → ${after[key]}`);
 }
+function checkPicker(layout, label) {
+  assert.ok(layout.play, label + ': setup must include the Play button');
+  assert.deepEqual(layout.unreachable, [], label + ': all buttons must be visible and tappable before scrolling');
+  assert.equal(layout.scroll, 0, label + ': selection must keep the top edge fixed');
+  assert.ok(layout.excessHeight <= 1, label + ': the full setup must fit including the skill description and status');
+}
+async function openPicker(page, base) {
+  await page.goto(base, { waitUntil: 'domcontentloaded' });
+  await page.locator('.max-home-button.primary').tap();
+  await nativeMenuReady(page);
+  return measure(page);
+}
 async function run() {
   const requested = process.env.MENU_BROWSER_ENGINE;
   assert.ok(requested === undefined || ['chromium', 'webkit'].includes(requested), 'Empty or unknown menu review engine');
@@ -85,11 +111,12 @@ async function run() {
       for (const [viewport, size] of Object.entries(viewports)) {
         const page = await browser.newPage({ viewport: size, hasTouch: true }), errors = [];
         page.on('pageerror', error => errors.push(error.message));
+        const standard = await openPicker(page, base);
+        assert.equal(await page.locator('[data-class-id]').count(), 5);
+        checkPicker(standard, `${engine}/${viewport}/five characters`);
         await page.addInitScript(() => localStorage.setItem('max-easter-eggs-v1', JSON.stringify({ local: ['sligo'], accounts: {} })));
-        await page.goto(base, { waitUntil: 'domcontentloaded' });
-        await page.locator('.max-home-button.primary').tap();
-        await nativeMenuReady(page);
-        const initial = await measure(page);
+        const initial = await openPicker(page, base);
+        checkPicker(initial, `${engine}/${viewport}/six characters`);
         assert.match(initial.alignment, /^(flex|flow)-start$/, 'setup is not recentered by content changes');
         assert.equal(initial.card.bounds.y, initial.paddingTop, 'setup starts at the top inset');
         assert.equal(initial.readout.height, 58);
@@ -101,6 +128,7 @@ async function run() {
           await page.locator(`[data-class-id="${classId}"]`).tap();
           await nativeMenuReady(page);
           const layout = await measure(page);
+          checkPicker(layout, `${engine}/${viewport}/${classId}`);
           fs.writeFileSync(path.join(output, 'last-layout.json'), JSON.stringify({ engine, viewport, classId, initial, layout }, null, 2));
           for (const selector of selectors) sameBounds(initial.sections[selector], layout.sections[selector], `${engine}/${viewport}/${classId} ${selector}`);
           sameBounds(initial.readout, layout.readout, `${classId} readout`);
@@ -113,7 +141,8 @@ async function run() {
           assert.equal(layout.descriptionFits, true, `${engine}/${viewport}/${classId}: the whole description is on screen, without scrolling`);
           assert.equal(layout.name.fullyVisible, true, `${engine}/${viewport}/${classId}: every actual native name canvas and painted pixel fits the title, intro and hero ${JSON.stringify(layout.name)}`);
           for (const icon of layout.icons) {
-            assert.ok(icon.width >= 44 && icon.height >= 44, 'each icon has a usable touch target');
+            assert.equal(icon.width, 48, 'keep the full skill touch target');
+            assert.equal(icon.height, 48);
             assert.ok(icon.x >= 0 && icon.x + icon.width <= layout.width + .5, 'touch targets stay on screen');
             assert.equal(icon.ink.width, 27); assert.equal(icon.ink.height, 27);
             assert.equal(icon.text, ''); assert.ok(icon.label.includes(': '));
@@ -129,6 +158,7 @@ async function run() {
             assert.equal(saved.classId, classId);
             assert.equal(saved.skills?.[slot] || 'base', id, `actual ${input} choice persists`);
             const selected = await measure(page);
+            checkPicker(selected, `${engine}/${viewport}/${classId}/${slot}/${id}/${input}`);
             fs.writeFileSync(path.join(output, 'last-layout.json'), JSON.stringify({ engine, viewport, classId, slot, id, input, initial, layout: selected }, null, 2));
             for (const selector of selectors) sameBounds(initial.sections[selector], selected.sections[selector], `${classId}/${slot}/${id} ${selector}`);
             sameBounds(initial.readout, selected.readout, `${classId}/${slot}/${id} readout`);
@@ -136,7 +166,7 @@ async function run() {
             assert.equal(selected.readoutFits, true);
             assert.equal(selected.name.fullyVisible, true, `${classId}/${slot}/${id}: skill selection cannot clip name artwork`);
           }
-          if (viewport === 'phone' && ['runner', 'sligo'].includes(classId)) {
+          if (['phone', 'short', 'compact', 'landscape'].includes(viewport) && ['runner', 'sligo'].includes(classId)) {
             await page.locator('.max-menu').evaluate(node => { node.scrollTop = 0; });
             await page.screenshot({ path: path.join(output, `${engine}-${viewport}-${classId}.png`) });
           }

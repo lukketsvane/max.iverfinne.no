@@ -575,9 +575,13 @@ The pre-run screen is top-anchored and preserves every section's placement
 across class/skill changes. Both secondary/special columns always retain space,
 including Sligo. Skill choices use existing native boon symbols with 48 px
 targets and a selected underline; a separate fixed readout holds name/effect.
-Long names fit their fixed title area. `check-menu-layout-browser.cjs` checks
-actual taps, keyboard selection, saved choices, all six classes, four viewports,
-native canvas ink containment and unchanged section bounds in Chromium/WebKit.
+Long names fit their fixed title area. In the ordinary Garden picker, phones
+keep the characters in one row. Short landscape screens put Play and its status
+under the hero. Invitations and other modes keep their own introductions.
+`check-menu-layout-browser.cjs` checks the five- and six-character layouts
+before any scrolling, then tests actual taps, keyboard selection, saved
+choices, native canvas ink containment and unchanged section bounds for
+all six classes in seven viewports in Chromium and WebKit.
 
 Ordinary Garden Hard/Insane now use the existing host-owned 100 HP vitality,
 down/revive and reserved-roster defeat rules, without turning Garden into a

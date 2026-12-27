@@ -160,7 +160,7 @@ Wake the guardian early or risk up to three waves for more power. The wave arrow
 
 Before Play, **03 / SKILLS** chooses secondary and special abilities. Choices are saved locally and confirmed in the shared-game handshake. Each character keeps its original primary and utility controls. The accepted loadout stays fixed for that membership, survives host handoff and never grants free boon ranks.
 
-The setup page keeps its sections at fixed positions for every character, including Sligo. Native skill icons have 48-pixel touch targets and a selected underline; the current name and effect appear in a separate fixed-height readout.
+The setup page keeps its sections at fixed positions for every character, including Sligo. On phones the Garden picker puts the characters in one row. Turn the phone sideways to put Play under the character preview, beside the skills. Each skill has a 48-pixel touch target and a selected underline. Its name and effect appear in a separate fixed-height readout.
 
 During play, the small skill/resource meter and Controls describe the equipped
 ability's actual cost and cooldown. Mycel's Culture has six small cells; an
