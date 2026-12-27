@@ -4,6 +4,71 @@
   "baselineCommit": "778ab6e98f54d3c025045c126bddd0b538b7a675",
   "plan": "docs/design/finished-game-master-plan.md",
   "releaseCommit": null,
+  "gardenGifts": {
+    "requested": "2026-12-27",
+    "status": "released",
+    "baselineCommit": "bfa53f07582ad6f963ac14f3b578fe2d2cbf6991",
+    "branch": "codex/garden-gifts",
+    "releaseCommit": "296e0f74f6e7ae7ae4062afc24565f4bc5e5f830",
+    "priorityReason": "A tap to inspect a reward could fire a bomb. A jump to reach a ledge could use a gift on the way. Stacked waves could lose several choices at once, and faraway players could lose their choice entirely. Repair those controls alongside MG loading and recovery.",
+    "scope": [
+      "Inspect a gift with a tap or click. Show the next effect and movement cue in the existing line. Keep attacks, movement and urgent warnings available.",
+      "Place three gifts on reachable dry ground. On a narrow perch compare descents with the trip back to the plant. For a relocated gift, wait for a landing on its side of a gap. Take the closest gift on a jump and resolve ties in draw order. Keep the other waves for later jumps.",
+      "Keep each guest's pending choice separate across snapshots and host changes. Draw one shadow and one glow at a shared spot.",
+      "Report missing art once on Play. Reuse decoded images on retry and isolate the result of a Sligo request from concurrent loads.",
+      "Search for living plants across the whole current garden when no local radius is specified. Keep the explicit limits for sowing, watering and combat."
+    ],
+    "changedFiles": [
+      "CLAUDE.md",
+      "README.md",
+      "ground-marks.inc.js",
+      "index.html",
+      "level-guide.inc.js",
+      "native-art.mjs",
+      "run-director.inc.js",
+      "tests/enemy-native-coverage.test.cjs",
+      "tests/game-harness.cjs",
+      "tests/gift-landing.test.cjs",
+      "tests/master-reward-choice.test.cjs",
+      "tests/native-art-readiness.test.cjs",
+      "tests/reward-guide.test.cjs"
+    ],
+    "verification": {
+      "focused": "106 gift, wave and guide tests passed together. A separate focused run passed 48 art and loading checks. Both sets are part of the full suite.",
+      "controls": "Across the entrances and guardian courts of 20 gardens, all six gardeners used the pointer handlers to inspect and choose one of three gifts from overlapping waves. All 1,404 attempts selected the intended trait with no unwanted bombs.",
+      "routes": "On seed 3735928559 all six gardeners reached each choice at 190 narrow sites, 3,420 selections. On seed 1281637085 an early pass exposed ten unreachable dew gifts under a low shelf in garden 7. On the release commit the route walker with Bulwark tried three choices at 16,807 dry positions across 20 gardens, including adjacent 1 px samples. All 50,421 choices matched with no buried or submerged options. Median time in the quiet walking simulation was 1.8 s and the longest trip was 15.2 s.",
+      "shared": "In isolated rooms, Chromium and WebKit alternated as host. With replies held back, resuming applied one claim. After host departure the new host took the next gift on another jump. With players 1,055 px apart in garden 2, the guest got one dew while the host kept all three choices. In garden 5 the guest landed, read Stronger care and took dew. After six or seven replies were withheld and the guest resumed, the host took a feather. Both clients agreed on one reward each and a single light chase.",
+      "art": "Six menu checks in Chromium and WebKit covered a missing leech atlas, invalid shared PNG and Back during a pending load. All 38 base packs recovered and the unaffected albino rat atlas loaded once per case. In the local phone review each browser matched 159 served files to the build and showed 45 role and pose pairs for seven enemies.",
+      "platforms": "The default 999 px search missed all eight distant samples in garden 2. The guide stopped pointing to the plant and no reward appeared. After repair, a Bulwark tapped, walked and jumped directly to each choice at 1,190 supported platform positions across 20 gardens, 3,570 successful selections. The generic route walker had proposed unnecessary jumps on overlapping steps in garden 7. Direct input followed the actual cue there and passed all 54 selections with six gardeners and stacked waves.",
+      "firstGarden": "Two isolated Easy runs from Play at 390×844 reached Garden 2 with all three feathers. The first two taps showed Jump higher and the third showed Double jump. Rattus in WebKit took 256.23 s with seed 492954702. Mech in Chromium took 216.11 s with seed 17425386 and kept one dew as well. Both used taps and keys through the waves, guardian and climb.",
+      "highLedges": "The route walker in a fresh archive started from 503 dry, above-ground perches with a plant at the garden entrance on seed 1281637085. Bulwark reached each of three gifts from each perch across 20 gardens. All 1,509 selections matched, with no submerged, buried or overlapping options. The median was 3.0 s and the longest took 20.5 s in the quiet simulation. Nine underground foundations were excluded.",
+      "longWalk": "On 120 narrow-bank scenarios across seven gardens and three seeds (1281637085, 1 and 3735928559), gardener and plant were separated by at least 999 px. The same 360 choices ran first on 0abbdc4, which routed the player back to the plant, then on 296e0f7 with a nearby landing. Median simulated walking and jumping time fell from 31.4 to 2.8 s, maximum from 38.8 to 15.2 s. Every route got shorter. All three options remained available before jumping and the trail kept the plant as its destination. The trials excluded enemies, round timers and user reaction time.",
+      "mobile": "Local Chromium and WebKit passed 16 phone and tablet cases from 320×568 through 1024×768 and six desktop cases. All 66 taps and clicks on the three gifts showed the right effect, left the traits unchanged and produced no bomb. Coverage includes all six gardeners, both orientations, boon cards, three stacked waves and the jump to claim a choice.",
+      "polge": "WebKit timed out at the 55 ms sentry warning check on the first local Pølge run. The unchanged WebKit review passed on its own. The complete Chromium and WebKit review then passed locally and on the branch in GitHub Actions.",
+      "node": "Local Node 22.24.0 passed 1,470/1,470 tests with none skipped or cancelled. npm run build produced 863 byte-identical files in the working tree and a clean Git archive. Offline source pins and native PNG checks passed.",
+      "timing": "In a local browser sample across 11 narrow locations, 14 measured drops per location after two warmups, the median time inside dropRaidReward was 4.6 ms in Chromium and 6 ms in WebKit. This is a lab measurement on the test machine.",
+      "production": {
+        "deployment": "dpl_6VfqFoADQomGxRsK7HYmUfzuK5JL",
+        "domain": "https://max.iverfinne.no/",
+        "target": "production",
+        "state": "READY",
+        "head": "296e0f74f6e7ae7ae4062afc24565f4bc5e5f830",
+        "indexSha256": "5a420c53dedbf496354452df0f88b5a3f6cfca7a249a4617cdd2ea4413659656",
+        "readback": "The public HTML and four scripts matched the tested build. WebKit at 390×844 and Chromium at 844×390 both reached the five ordinary character choices from Play with no script, console or HTTP errors. In the public portrait review each engine matched 159 files, loaded all 38 shared packs and exercised 45 role and pose pairs over 217 sprite draws for seven enemies. These checks used public reads only.",
+        "verifiedAt": "2026-12-27T03:10:07Z",
+        "pwa": "The standalone manifest and the three site icons returned HTTP 200 on the custom domain. All four files matched the tested build. The decoded icons measured 64, 192 and 512 px square."
+      },
+      "ci": {
+        "regressionRun": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52046104804",
+        "tideRun": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52046104773",
+        "commit": "https://github.com/lukketsvane/max.iverfinne.no/commit/296e0f74f6e7ae7ae4062afc24565f4bc5e5f830",
+        "outcome": "All 12 main workflows passed at the release commit. Game regression tests passed 1,470/1,470, with zero failures, skips or cancellations. The production build also passed."
+      },
+      "screen": "Three 390×844 runs starting at Play used the exact public HTML in a local session with the offline menu, a random garden and no access to internal game state. The player script followed the text and sprites rendered on the canvas. In Chromium, touch alone took Mech from seed to feather after a swarm and after thieves. A WebKit run used keys and touch. All three showed Stronger care, Stronger attacks, Jump higher and Swipe up, followed by the Jump higher pickup and the light chase. These are successful examples, not a player success rate."
+    },
+    "limits": "The tests use browser emulation and an isolated co-op transport. Physical iPhone play and a real account pair remain unverified. The PNG masters, Figma pins and levels are unchanged. Authenticated source review remains open.",
+    "nextStep": "Continue MG with the outstanding production source checks and crowded combat on physical phones. Compare the small targets and movement, attack and recovery poses at the same camera."
+  },
   "gardenSignals": {
     "requested": "2026-12-26",
     "status": "released",
@@ -265,7 +330,7 @@
         {
           "task": "Native thorn caster, dew leech and rammer bodies with actual role-state mapping",
           "status": "verifying",
-          "note": "Implementation present: original Figma 414:3 promoted from archive 425:2 to production 451:3/frame 1040:21976; unchanged SHA-1 dd8c215a6ed39ec1db6a4e197ab5eb1829c84e2e; native 32px cells/anchor 16,31, reviewed rows 6/1/4 and cast/drain/charge clips; full acceptance/release pending",
+          "note": "The original Figma 414:3 sheet was promoted from archive 425:2 to production 451:3/frame 1040:21976. SHA-1 dd8c215a6ed39ec1db6a4e197ab5eb1829c84e2e, native 32px cells, anchor (16,31) and rows 6/1/4 are unchanged. The production cast, drain, charge and recovery clips passed the browser checks under gardenGifts. Source and physical phone acceptance remain open.",
           "sourceEvidence": [
             "assets/enemies-v2/README.md",
             "assets/enemies-v2/figma-promotion.json",
@@ -277,10 +342,11 @@
         {
           "task": "Guardian and six trial altars use approved native district altar",
           "status": "verifying",
-          "note": "Both production render hooks implemented at native anchor; focused checks pass, complete integrated source/test/build/phone/release verification pending",
+          "note": "Both altar hooks render at the native anchor. The full regression build, CI and production checks passed under gardenGifts. Source and physical phone review remain open.",
           "evidence": [
             "Integration agent reports node --test tests/native-altar-rendering.test.cjs tests/level-guide.test.cjs passed 11/11 (4 altar + 7 guide); no dedicated persisted log",
-            "Separate Tiara checks: tests/tiara-head.test.cjs 10 plus tests/tiara-head-art.test.cjs 2 passed; not a new full integrated-suite result"
+            "Separate Tiara checks: tests/tiara-head.test.cjs 10 plus tests/tiara-head-art.test.cjs 2 passed; not a new full integrated-suite result",
+            "The full regression suite in gardenGifts includes tests/native-altar-rendering.test.cjs, tests/level-guide.test.cjs and the Tiara checks."
           ]
         },
         {
@@ -290,23 +356,28 @@
         },
         {
           "task": "Retryable complete-art admission and loading/failure coverage",
-          "status": "verifying",
-          "note": "Complete-art admission, explicit failed-pack retries, Back/selection cancellation and late reservation cleanup implemented; 61 focused checks pass"
+          "status": "complete",
+          "note": "The Play gate retries missing atlases, preserves decoded images and reports all failures once. Tests cover Back, stale selection, concurrent skins and late reservation cleanup. See gardenGifts for independent Chromium and WebKit recovery checks.",
+          "evidence": [
+            "tests/native-art-readiness.test.cjs",
+            "tests/enemy-native-coverage.test.cjs",
+            "docs/design/finished-game-art-inventory.md"
+          ]
         },
         {
           "task": "Exhaustive spawn/render coverage and same-camera phone inspection",
           "status": "verifying",
-          "note": "Actual PNG render coverage includes all spawn profiles, rats, guardians, Crown/helpers and death/anchors; CI phone screenshots added for all seven role sprites"
+          "note": "The suite covers production PNGs for all spawn profiles, rats, guardians, Crown, helpers, death and anchors. The same-camera browser review checked seven roles and 45 distinct poses and actions. Physical phone play remains open."
         },
         {
           "task": "Full test/build/native-source gate and exact-SHA release verification",
-          "status": "pending"
+          "status": "verifying",
+          "note": "See gardenGifts for the full tests, build, CI and exact production SHA. The runtime PNGs and source pins did not change. Authenticated native-source review is still open."
         }
       ],
       "unmeasured": [
-        "Final crowded-phone visual acceptance",
-        "All inventory replacements",
-        "Post-integration complete release gate"
+        "Crowded combat and small targets on physical phones",
+        "Acceptance of the full inventory against the authenticated native source"
       ]
     },
     {

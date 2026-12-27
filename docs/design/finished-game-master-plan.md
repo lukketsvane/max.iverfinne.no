@@ -101,7 +101,7 @@ gates. It is not a completed human playtest or a claim of parity with RoR2.
 | Combat pace | Fast role introductions, warned strikes, continuous clock, overstay guardians, bounded populations | Stage role profiles are deduplicated, losing composition weights; encounters need deliberate tactical phrases and measured recovery | `run-director.inc.js:combatProfiles/waveEnemyKind/nextRunEnemyKind` |
 | Levels | Twenty stage identities, shared seeded routes, places/districts, physical ascent; bound Figma Garden 1 and native Turtle Garden 4 | Sixteen stages still derive much traversal from shared components; author distinct route problems and local consequences | `stage-layout.js`, `stage-expeditions.js`, level/source data |
 | Discovery | Caches, puzzles, six trials, encounters, weather and secret modifiers | Several outcomes are automatic gifts or next-map modifiers; add genuine physical side spaces and meaningful commitments | `wonders.inc.js`, `run-director.inc.js`, `secrets.inc.js` |
-| Native graphics coverage | Approved character, bird, rat, guardian and original ordinary-role packs; missing thorn/leech/rammer mappings now implemented from the promoted original Figma sheet | Three role replacements and native altar hooks are under verification, not released; remaining production objects/projectiles still need native bodies and loading/failure coverage | `native-art.mjs:ENEMIES/idFor/load`; [audited inventory](finished-game-art-inventory.md) |
+| Native graphics coverage | The original thorn caster, dew leech and rammer now appear in play alongside the established character, bird, rat and guardian packs. Both altar hooks and recovery from missing art passed the release checks. | Compare the inventory against the authenticated originals and check small targets in crowded fights on physical phones. | `native-art.mjs:ENEMIES/idFor/load`; [audited inventory](finished-game-art-inventory.md) |
 | Phone clarity | Stable icon loadout; 48 Chromium/WebKit cases passed; tiny HUD and native cues | Live meter/help can describe the default skill after an alternate is selected; first-minute tests are not a fresh touch story | `index.html:drawSkillPip/help`, first-minute/browser fixtures |
 | Co-op continuity | Host-owned combat, room reservations, snapshots, admission and promotion logic | A transient polling failure can leave the room; a departing host can send terminal `end` before promotion | `coop-session.mjs`; isolated real-session reproductions |
 | Results/retention | Exact plant archive, actual-run bouquet, collection and optional accounts | Record the build, equipped loadout, difficulty and actual loss/win cause; explain why this attempt differed | `run-results.js`, `runStats`, records |
@@ -136,6 +136,13 @@ does not complete any graphics or finished-game milestone.
 Stormy Weather and asked for Theme to play first. Add the two unique recordings
 to the streamed playlist before resuming MG; this bounded audio update does not
 complete the M8 music/dynamics milestone.
+
+**December 27 playability adjustment.** Tapping a gift could fire a bomb.
+Jumping across a gap could take a gift before the player reached the bank,
+and one jump could spend several waves of choices. A gardener far from the
+plant could miss a reward entirely. The MG loading update also fixes these
+controls through the existing guide and input handlers. It preserves the
+font, sprite sizes and garden layouts.
 
 ### M0 — a trustworthy baseline
 
@@ -174,14 +181,13 @@ likely screenshot defect, not a new intentional style. Existing birds, rats,
 role packs and bosses remain native; do not substitute oversized boss sprites
 or recolour a rectangular placeholder and call it finished.
 
-**Implementation checkpoint, not a release:** the unchanged original Figma
-enemy sheet `414:3` has been promoted from archive `425:2` to production
-`451:3`/`1040:21976`. Three native 32px role atlases now bind reviewed original
-poses with anchor `(16,31)`; no rescaling or hitbox change. Guardian/trial altar
-hooks use the approved native district altar. The integration owner reports
-11 focused checks plus 12 Tiara checks passed. Retryable complete-art admission
-is being implemented/verified; full source/test/build, phone and release gates
-remain outstanding. The inventory records the exact source and remaining work.
+**December 27 checkpoint.** The original Figma enemy sheet `414:3` moved
+from archive `425:2` to production `451:3`/`1040:21976`. Three native 32px
+role atlases use the original poses and anchor `(16,31)`. Guardian and trial
+altars use the native district altar. Play now reports missing packs once
+and retries them without discarding decoded art. See the
+[execution ledger](finished-game-progress.json) under `gardenGifts` for
+release checks. Source review and acceptance on physical phones remain open.
 
 Work through the [production placeholder inventory](finished-game-art-inventory.md)
 until every confirmed crude body has an accepted native replacement: guardian

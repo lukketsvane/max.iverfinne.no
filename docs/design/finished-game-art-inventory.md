@@ -1,12 +1,11 @@
 # MAX — production placeholder-art inventory
 
-Initial audit 14 October 2026 against foundation `ce97f671` and current main
-`19e5acc7`; reconciled with the subsequently implemented native-role and altar
-fixes and staged Tiara integration in the isolated worktree. This is the scope
-of urgent milestone MG, not a claim that the replacements are shipped.
+The October 14 audit covered foundation `ce97f671` and main `19e5acc7`. The
+December 27 checks cover the shipped enemy roles, altars and Tiara. MG stays
+open for source review and inspection on physical phones.
 Source function names are stable evidence; line numbers move during integration.
 
-## Original enemy coverage gaps — implementation present, verifying
+## Native enemies in production
 
 At the audited baseline, `native-art.mjs:ENEMIES` mapped only ordinary kinds
 3–6. `idFor` returned no atlas ID for kinds 9–11, and `load` never requested
@@ -17,9 +16,9 @@ the cyan/teal dew leech was the likely screenshot defect.
 
 | Kind / role | Former crude body | Implemented native source/state treatment | Status |
 | --- | --- | --- | --- |
-| 9 / thorn caster | Olive `#8fa66e` rectangle with dark/ochre accents | `assets/enemies-v1/thorn-caster/atlas.json`: original row 6 branch creature, native cast and recovery | Implemented; full acceptance/release verifying |
-| 10 / dew leech | Cyan/teal `#6fa6a1` rectangle, dark `#285b57` and pale `#b8e0d1` accents | `assets/enemies-v1/dew-leech/atlas.json`: original row 1 slug with native draining poses | Implemented; full acceptance/release verifying |
-| 11 / rammer | Brown `#9a745d` rectangle with dark/tan accents | `assets/enemies-v1/rammer/atlas.json`: original row 4 horned ram with native charge/recovery | Implemented; full acceptance/release verifying |
+| 9 / thorn caster | Olive `#8fa66e` rectangle with dark/ochre accents | `assets/enemies-v1/thorn-caster/atlas.json`: original row 6 branch creature, native cast and recovery | Runtime verified. Source and phone review open |
+| 10 / dew leech | Cyan/teal `#6fa6a1` rectangle, dark `#285b57` and pale `#b8e0d1` accents | `assets/enemies-v1/dew-leech/atlas.json`: original row 1 slug with native draining poses | Runtime verified. Source and phone review open |
+| 11 / rammer | Brown `#9a745d` rectangle with dark/tan accents | `assets/enemies-v1/rammer/atlas.json`: original row 4 horned ram with native charge/recovery | Runtime verified. Source and phone review open |
 
 The original `assets/enemies-v2/sprites.png` master is now in production:
 Figma source `414:3` moved from archive frame `425:2` into enemy section
@@ -53,8 +52,8 @@ pins are unchanged. Source review and inspection on physical phones remain open.
 
 | Production body | Exact rendering evidence | Replacement/source position | Status |
 | --- | --- | --- | --- |
-| Required guardian shrine | `run-director.inc.js:drawBossEvent`, former 19×24 rectangle stack | Existing native district altar, Figma `385:3`, 32px cell, anchor `(16,31)`; planting/Tend/wayfinding cues retained | Hook implemented; focused checks pass; integrated/phone/release verifying |
-| All six optional trial shrines | `run-director.inc.js:drawRunExploration`, former 18×16 stack | Same approved district altar; reward/cost/guard/progress cues retained | Hook implemented; focused checks pass; integrated/phone/release verifying |
+| Required guardian shrine | `run-director.inc.js:drawBossEvent`, former 19×24 rectangle stack | Existing native district altar, Figma `385:3`, 32px cell, anchor `(16,31)`; planting/Tend/wayfinding cues retained | Runtime verified. Source and phone review open |
+| All six optional trial shrines | `run-director.inc.js:drawRunExploration`, former 18×16 stack | Same approved district altar; reward/cost/guard/progress cues retained | Runtime verified. Source and phone review open |
 | Guardian objectives | `run-director.inc.js:drawGuardianNodes`, formerly a common 9×9 square core | Flame, spool, star fruit, singing and hushed mushroom, toothed seed and carried dew. Draw above plants and guardians. Crown seals stay separate. | Runtime implemented |
 | Mycel spore | `polge.inc.js:drawClassShots`, formerly a 5×4 teal rectangle | Mint dart with a trail along its actual flight. The needle keeps its separate trail. | Runtime implemented |
 | Hostile spore | `run-director.inc.js:drawRunHazards`, formerly 4×4 plus 2×2 | `strikes.inc.js:drawStrike` draws the hostile spore and its burst. | Present on baseline |
@@ -74,8 +73,7 @@ pixel motifs. These are not blanket replacement targets:
   albino/plague rat packs. Kind 7's campaign/roaming bosses have native packs,
   including the separately integrated Tiara. Crown guards use their native
   ground/air chimera sheets. Trial, circuit, expedition and event guards reuse
-  these admitted role mappings; their former shared kind 9–11 gap now has the
-  implementation above under verification.
+  the same production mappings for kinds 9–11.
 - Existing shaped bombs, beveled 6×6 Erasmus Berg Stone/grit, Sligo's native flesh,
   and `WONDER_ART`'s intentional native motifs are not crude placeholder bodies.
 - HP/resource/progress bars, pips, reticles, warning brackets/lanes, impact
@@ -85,29 +83,36 @@ pixel motifs. These are not blanket replacement targets:
 - Optional archival/expansion assets absent from the production manifest are
   not approved alternatives merely because a local filename or sheet exists.
 
-## Loading/failure audit and closure evidence
+## Loading and recovery
 
-The baseline `createNativeArt.load` cached one `Promise.allSettled`; a failed
-request could leave procedural fallback bodies until reload. That policy is
-being replaced with serialized, bounded loads, retention of decoded atlases,
-retry of missing assets and complete-art admission. Implementation is present/
-under verification, not a completed release gate. The two altar hooks still
-retain their existing unavailable-image fallback, so ready/loading/failed paths
-must be tested as part of complete admission rather than counted as solved by
-the native hooks alone. Cover biome birds and fallbacks in `drawRoleEnemy`,
-`drawRat`, `drawCrownBody` and `drawKrek` as well.
+The October baseline cached a failed load until reload. At `296e0f7` each
+atlas or required image has a 15-second deadline per attempt. Pressing Play
+during warmup reuses the pending load and retries any missing atlases once.
+Successful decodes survive a retry. The on-demand Sligo request adds its
+result to a private copy so concurrent skin requests get independent reports.
+The Play screen combines failed atlases, birds and district images in one
+message. A list longer than three becomes a count.
 
-`tests/native-altar-rendering.test.cjs` observes the actual private rendering
-functions: native 1:1 anchors, cues/rewards, unchanged gameplay and the existing
-loading fallback. The integration owner reports 11 focused checks plus 12
-Tiara checks passed: `node --test tests/native-altar-rendering.test.cjs
-tests/level-guide.test.cjs` is 4 altar + 7 guide checks; the separate Tiara
-files are `tests/tiara-head.test.cjs` (10) and `tests/tiara-head-art.test.cjs`
-(2). There is no dedicated persisted log for the final 11-case run yet. These
-are focused results, not a single completed integrated suite.
-The full combined source/test/build/browser/release gates
-remain pending; the foundation's earlier 916/916 result does not cover these
-later implementations.
+The altar hooks still have a fallback while the district sheet is missing.
+`tests/native-altar-rendering.test.cjs` covers the fallback and both native
+hooks. Play waits for the sheet before entering the garden, as checked by
+`tests/enemy-native-coverage.test.cjs`.
+
+The December 27 checks used the local game menu with isolated player data.
+In both Chromium and WebKit, blocking the dew leech atlas kept Play on
+selection. A broken shared PNG identified the thorn caster, dew leech and
+rammer together. Returning to the menu during a slow load cancelled entry.
+After recovery all 38 common packs were ready. The unrelated albino rat
+atlas was requested once in each case.
+
+The portrait enemy review in both browsers covered seven roles at the same
+camera and 45 distinct role and animation pairs. It included a cast, drain,
+charge and recovery. The draw calls used integer source and destination
+rectangles at native 16px and 32px sizes with smoothing off. The regression
+suite also checked the bird and rat variants, guardians, Crown, death cells
+and both altar hooks. See `gardenGifts` in the
+[ledger](finished-game-progress.json) for the test, build and deployment
+receipts. Browser emulation leaves physical phone review open.
 
 Closing each row requires an approved source/atlas/provenance entry, actual
 native draw coverage for its supported states and same-camera phone evidence.
