@@ -262,6 +262,32 @@ test('a shield beetle takes the hit from the open side, including the first Slig
   }
 });
 
+test('a short step puts Pølge back in jab range without crossing the beetle again', () => {
+  for (const side of [-1, 1]) {
+    const { g, h, x, p } = garden('', load(), 'polge');
+    h.elements.get('c').getBoundingClientRect = () => ({ left: 0, top: 0, width: 584, height: 780 });
+    const k = Object.assign(g.makeKrek(side, false, 5), {
+      raid: true, x, y: g.P.y - 11, vx: 0, vy: 0, face: side, target: p, hp: 2, maxHp: 2
+    });
+    p.x = x;
+    touch(h); join(g, [k]); stand(g, x - side * 19);
+    assert.equal(label(g), side > 0 ? 'DRAG RIGHT A BIT' : 'DRAG LEFT A BIT');
+    h.pointer('pointerdown', 300, 320, 33);
+    h.pointer('pointermove', 300 + side * 36, 320, 33);
+    // A brief drag, then let momentum settle before the tap.
+    for (let i = 0; i < 22; i++) {
+      if (i === 5) h.pointer('pointerup', 300 + side * 36, 320, 33);
+      h.advance(1000 * dt); g.tSec += dt;
+      g.updatePlayer(dt, g.readInput());
+    }
+    assert.ok((k.x - g.P.x) * k.face > 0);
+    assert.equal(label(g), 'TAP THE PEST');
+    const tap = [(k.x - g.camX) * 4, (k.y - g.camY) * 4];
+    h.pointer('pointerdown', ...tap); h.pointer('pointerup', ...tap);
+    assert.ok(k.hp < 1.6 && !k.guard);
+  }
+});
+
 test('no step through a shield into a warned strike, water, contact damage or a covered target', () => {
   const { g, h, x } = garden(''); touch(h);
   const k = bird(g, 6, { kind: 5, face: -1 });

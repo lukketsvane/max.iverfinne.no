@@ -318,7 +318,11 @@ function guideDefence(q,k,control,role){
     if(sleeps(k))return q;
     q.help=role?'STOP THE '+role:'DEFEND THE PLANT';
     var to=Math.abs(dx)>(role?6:12)&&Math.abs(dx)<=180&&waveReady('run')&&waveRunTo(k.x);
-    if(!wavePathBlocked(to,Math.sign(dx))&&Math.abs(to.y-12-k.y)<18)waveDirection(q,dx<0?'left':'right',control,role||'PLANT',role&&Math.abs(dx)<26);
+    if(!wavePathBlocked(to,Math.sign(dx))&&Math.abs(to.y-12-k.y)<18){
+      // A full stride to get back into jab range can cross the shield again.
+      var short=(role||id==='polge')&&Math.abs(dx)<26;
+      waveDirection(q,dx<0?'left':'right',control,role||'PLANT',short);
+    }
     return q;
   }
   if(!waveReady('hit'))return q;
