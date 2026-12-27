@@ -203,10 +203,10 @@ function waveRunTo(x){
   for(var i=at;i!==end;i+=step)if(f.path[i].wet)return null;
   return b.wet?null:f.path[to];
 }
-function waveDirection(q,action,control,detail){
+function waveDirection(q,action,control,detail,short){
   var touch=control==='DRAG DOWN';
-  var verb=action==='jump'?(touch?'SWIPE UP':'JUMP NOW'):(touch?'DRAG ':'RUN ')+action.toUpperCase();
-  var line=verb+' / '+detail;
+  var verb=action==='jump'?(touch?'SWIPE UP':'JUMP NOW'):(touch?'DRAG ':short?'STEP ':'RUN ')+action.toUpperCase();
+  var line=short?verb+(touch?' A BIT':''):verb+' / '+detail;
   q.action=action;q.verb=verb;q.help=line.length*6+16<=IW?line:verb;
   q.ink='#f5d25a';
 }
@@ -257,20 +257,35 @@ function guideDive(q,birds,control,count){
   }
   return false;
 }
+// A caster can stop well outside bite distance. A thorn caster holds at
+// 58px, a spore caster at 34px and a leech can drain on its way in.
+function waveRanged(k){
+  if(k.flee>0||k.leaving||k.divePhase||!(k.kind===4||k.kind===9||k.kind===10&&k.draining))return false;
+  var p=nearestGardenPlot(k.x,k.kind===4?42:66);
+  return p&&p.health>0&&Math.abs(surfaceY(p.x)-20-k.y)<22;
+}
 // The advancing count can include an entire group still to come. A pest
 // already eating the plant is more useful to see in that interval.
-function guideDefence(q,k,control){
+function guideDefence(q,k,control,role){
   markPest(q,k);
-  var dx=k.x-P.x,mech=placesBombs(),inReach=mech?Math.hypot(dx,k.y-P.y+2)<BLAST_R:
-    Math.abs(dx)<16&&Math.abs(k.y-P.y+12)<13;
+  // Use the unboosted blast and the same body allowance as the impact.
+  // A caster hovering 26px above the soil is within reach from below.
+  function reaches(x,y){return enemyDistance(k,x,y)<BLAST_R+(isRat(k)?0:7);}
+  var dx=k.x-P.x,mech=placesBombs(),id=ownClass().id;
+  // Use a clear, visible shot instead of running past a hovering target.
+  // Leave room to aim a throw and only count the boxer's first jab.
+  var reach=!role||id==='polge'?18:id==='herbalist'?60:id==='sligo'?48:30;
+  var inReach=mech?Math.abs(dx)<BLAST_R&&reaches(P.x,P.y-2):
+    (role||Math.abs(dx)<16)&&enemyDistance(k,P.x,P.y-12)<=reach&&combatLineClear(P.x,P.y-12,k.x,k.y)&&
+    (control!=='DRAG DOWN'||k.x-camX>=7&&k.x-camX<=IW-7);
   if(!inReach){
     if(sleeps(k))return q;
-    q.help='DEFEND THE PLANT';
-    var to=Math.abs(dx)>12&&Math.abs(dx)<=180&&waveReady('run')&&waveRunTo(k.x);
-    if(to&&Math.abs(to.y-12-k.y)<18)waveDirection(q,dx<0?'left':'right',control,'PLANT');
+    q.help=role?'STOP THE '+role:'DEFEND THE PLANT';
+    var to=Math.abs(dx)>(role?6:12)&&Math.abs(dx)<=180&&waveReady('run')&&waveRunTo(k.x);
+    if(to&&Math.abs(to.y-12-k.y)<18)waveDirection(q,dx<0?'left':'right',control,role||'PLANT',role&&Math.abs(dx)<26);
     return q;
   }
-  if(!waveReady('hit')||mech&&bombs.some(function(b){return b.st==='planted'&&Math.hypot(b.x-k.x,b.y-k.y)<BLAST_R;}))return q;
+  if(!waveReady('hit')||mech&&bombs.some(function(b){return b.st==='planted'&&reaches(b.x,b.y);}))return q;
   q.help=control==='DRAG DOWN'?(mech?'TAP TO BOMB':'TAP THE PEST'):mech?'PLANT A BOMB':'ATTACK NOW';
   q.ink='#f5d25a';return q;
 }
@@ -366,6 +381,10 @@ function gardenObjective(){
     }
     if(!left||guideDive(q,up,control,left))return q;
     if(danger&&!danger.swarm)return guideDefence(q,danger,control);
+    if(!danger&&!waveStyle(gardenWave)){
+      var ranged=up.find(waveRanged);
+      if(ranged)return guideDefence(q,ranged,control,ranged.kind===10?'LEECH':'CASTER');
+    }
     guideFlock(q,up,control,left,danger);
     if(!danger&&!q.action&&(!q.mark||Math.abs(q.target.x-P.x)>60)){
       var pest=floatKrek.find(function(k){return !k.raid&&k.hp>0&&k.patrol&&nearPlant(k);});

@@ -135,6 +135,65 @@ test('a real bite in the quiet between groups counts no extra birds and a bomb i
   assert.equal(label(g), undefined, 'the last bird has gone and a gift is about to appear');
 });
 
+test('follow a ranged attacker beyond the bite radius and plant one bomb under the hovering caster', () => {
+  const { g, h, p, x } = garden('');
+  const k = Object.assign(g.makeKrek(1, false, 9), {
+    raid: true, x: p.x + 58, y: g.surfaceY(p.x) - 26, vx: 0, vy: 0, hp: 2, maxHp: 2
+  });
+  touch(h); join(g, [k]);
+  assert.equal(label(g), 'DRAG RIGHT / CASTER');
+  const path = g.guideMap.floors[g.guideMap.here].path;
+  const gap = path.find(a => Math.abs(a.x - x - 16) < 2);
+  gap.wet = true;
+  assert.equal(g.levelGuideObjective().action, undefined);
+  gap.wet = false;
+  const biter = bird(g, 8);
+  g.floatKrek.push(biter);
+  assert.equal(g.levelGuideObjective().target, biter);
+  g.floatKrek.pop();
+  k.kind = 4; k.x = p.x + 34;
+  assert.equal(label(g), 'DRAG RIGHT / CASTER');
+  k.kind = 10; k.draining = true;
+  assert.equal(label(g), 'DRAG RIGHT / LEECH');
+  k.kind = 9; k.x = p.x + 58; k.draining = false;
+  stand(g, k.x);
+  assert.equal(label(g), 'TAP TO BOMB');
+  h.pointer('pointerdown', 650, 230); h.pointer('pointerup', 650, 230);
+  assert.equal(g.bombs.length, 1);
+  g.bombCool = 0;
+  assert.equal(g.levelGuideObjective().help, undefined, 'one planted bomb already reaches the caster');
+  for (let i = 0; i < 62; i++) g.updateBombs(dt);
+  assert.ok(k.hp < 2, 'the real blast hit the hovering target');
+});
+
+test('each primary attack reaches the caster when prompted, and a boxer just outside jab range takes a short step', () => {
+  const h = load();
+  h.elements.get('c').getBoundingClientRect = () => ({ left: 0, top: 0, width: 584, height: 780 });
+  for (const [id, dx] of [['herbalist', 50], ['sligo', 40], ['runner', 24], ['bulwark', 24], ['polge', 9]]) {
+    const { g, x, p } = garden('', h, id);
+    p.x = x - 16;
+    const k = Object.assign(g.makeKrek(1, false, 9), {
+      raid: true, x: x + 43, y: g.P.y - 26, vx: 0, vy: 0, hp: 2, maxHp: 2
+    });
+    touch(h); join(g, [k]); stand(g, k.x - dx);
+    if (id === 'polge') {
+      stand(g, k.x - 20);
+      assert.equal(label(g), 'DRAG RIGHT A BIT');
+      h.key('keydown', 'ArrowRight'); h.key('keyup', 'ArrowRight');
+      assert.equal(label(g), 'STEP RIGHT');
+      touch(h); stand(g, k.x - dx);
+    }
+    assert.equal(label(g), 'TAP THE PEST', id);
+    const sx = (k.x - g.camX) * 4, sy = (k.y - g.camY) * 4;
+    h.pointer('pointerdown', sx, sy); h.pointer('pointerup', sx, sy);
+    for (let i = 0; i < 45 && k.hp === 2; i++) {
+      h.advance(1000 * dt); g.tSec += dt;
+      g.updateCairnCombat(dt); g.updateBombs(dt);
+    }
+    assert.ok(k.hp < 2, id);
+  }
+});
+
 test('a tap hint waits for the local attack, including kit timers and the two throws already in flight', () => {
   const h = load();
   for (const id of ['mech', 'runner', 'bulwark', 'herbalist', 'polge', 'sligo']) {
