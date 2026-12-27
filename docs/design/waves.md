@@ -31,6 +31,17 @@ Every garden has three waves. One is the mixed wave it always was, except that a
 - The arrow waits where the next group will come from, beside the plant or the friend it is meant for (`waveFrom`). To the nests it leads over the floors.
 - `waveWarning` and `listenRun` read shared state on every device, so friends hear and see all of it.
 
+## Defending a plant
+
+When the guide has room, it previews the move with four to six seconds left. The last three ticks keep the wave name and countdown. A short action can then take the place of the count. If space beside the boon cards is tight, only the gesture or the arrow remains.
+
+- Run towards the marked bird to break a swarm. The guide checks the connected dry floor and the bird's height before suggesting a direction.
+- Jump for the next incoming thief. The cue uses the closing speed and leaves Up alone under a low ceiling or at a ladder.
+- Step out of a dive when the gust reaches your position. The arrow sits over your own head. It checks for a dry way out, favours space for the next steps and keeps its direction through overlapping warnings. A friend outside the gust sees the ordinary wave objective.
+- A pest at the plant can be more urgent than the next group still on its way. Move close before attacking. Max's bomb cue waits for a target within blast reach and clears when a planted bomb covers it. A nearby sleeper can prompt an attack while the nest has time left to sleep.
+
+The guide only reads combat state. It adds no targeting, damage, movement, pause or network message. The phone test in `tests/wave-defence.test.cjs` follows the displayed words with delayed pointer gestures for all six gardeners.
+
 ## Shared state
 
 Whether a diver hit a friend is for that friend's own device to say: their place reaches the host too late. It sends the number of the last strike that touched it with its place (`struck`), and the bird lies on the floor until that number comes, .4 seconds at most (`divePhase` 3).

@@ -711,6 +711,10 @@ Waves, gifts and lights:
   nothing is sent; a test looks for a seed that has the wanted kind instead of a switch. What a
   gardener scares or catches flies off (`scarePest`, which pays once); a hit fells it. A diver
   dives once, and all sleepers start asleep: both rules keep a wave from outlasting an ordinary one.
+- `level-guide.inc.js` keeps the shared wave count in `text` and can show a local action
+  in `help`. The arrow follows one threat. A dive cue belongs to a live gust touching this
+  gardener. Its direction lives only in `guideMap` and lasts at most that warning. The
+  first-garden touch runs and host/guest cases are in `tests/wave-defence.test.cjs`.
 - `fireflyTrail()` lays the chase over ledges and ladders (`docs/design/light-trails.md`)
   and is computed from seed, garden, wave and plant, never sent. It never ends
   where rock hangs less than 90 px above, or nobody is thrown up there. The next

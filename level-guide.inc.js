@@ -153,6 +153,144 @@ function waveNext(){
   var s=WAVES[waveStyle(gardenWave)];
   return s&&s.verb&&rogueRun.raidRemaining?{x:waveFrom(gardenWave,waveGroup(s,rogueRun.raidTotal-rogueRun.raidRemaining).n),y:P.y}:null;
 }
+// A brief rehearsal before the last three beats. The ordinary count and
+// the warning still belong to the shared wave clock.
+function waveLesson(control,time){
+  if(time<4||time>6)return '';
+  switch(waveStyle(gardenWave+1)){
+    case 'swarm':return control==='DRAG DOWN'?'DRAG INTO BIRDS':'RUN INTO BIRDS';
+    case 'thieves':return 'JUMP AT THIEVES';
+    case 'roost':return 'HIT THE SLEEPERS';
+    case 'divers':return 'STEP ASIDE';
+  }
+  return '';
+}
+// Read the same locks as movement and jumping without creating a kit or
+// consuming a held action. A step or jump wakes a resting gardener.
+function waveReady(action){
+  if(!P.grounded||P.wet||P.st==='ladder'||P.st==='burrow'||P.st==='float'||
+    P.dodgeT>0||P.tun>0||P.pounce||seedDown()||warp||climb)return false;
+  if(placesBombs()){
+    var e=(mechMember()||rogueRun).engineer;
+    if(P.mechWindup>0||e&&e.overloadWorld===worldLevel()&&e.overloadWindup>0)return false;
+    if(action==='hit'&&(P.mechFanT>0||e&&e.fanWorld===worldLevel()&&e.fanT>0||ownBombs().length>=2))return false;
+  }
+  var id=ownClass().id,policy=id==='runner'?rattusPolicy():id==='bulwark'?cairnPolicy():mycelPolicy();
+  if(action==='jump')return !policy.blockJump;
+  if(action==='hit'){
+    if(bombCool>0||charge||policy.blockPrimary||!sligoCanThrow())return false;
+    return id!=='polge'||!classFighters.some(function(f){return f.owner===skillOwner()&&f.world===worldLevel()&&f.flurry>0;});
+  }
+  return !policy.lockSteer||policy.releaseOnMove;
+}
+// Only suggest a run where a thumb can follow through on dry, connected
+// ground. The floor map already accounts for ledges, steps and solid walls.
+function waveRunTo(x){
+  if(guideMap.layout!==stageLayout())return null;
+  var f=guideMap.floors[guideMap.here];if(!f)return null;
+  var at=guideSpot(f,P.x),to=guideSpot(f,x),step=x<P.x?-1:1;
+  var end=guideSpot(f,P.x+step*Math.max(26,Math.abs(x-P.x)));
+  var a=f.path[at],b=f.path[end];
+  if(Math.abs(a.x-P.x)>3||Math.abs(a.y-P.y)>6||Math.abs(b.x-P.x)<24||Math.abs(f.path[to].x-x)>3)return null;
+  for(var i=at;i!==end;i+=step)if(f.path[i].wet)return null;
+  return b.wet?null:f.path[to];
+}
+function waveDirection(q,action,control,detail){
+  var touch=control==='DRAG DOWN';
+  var verb=action==='jump'?(touch?'SWIPE UP':'JUMP NOW'):(touch?'DRAG ':'RUN ')+action.toUpperCase();
+  var line=verb+' / '+detail;
+  q.action=action;q.verb=verb;q.help=line.length*6+16<=IW?line:verb;
+  q.ink='#f5d25a';
+}
+function markPest(q,k){
+  q.target=k;q.mark=coveredTarget(k)?29:k.elite?19:15;
+}
+// Follow the actual warning under this gardener. A dive at a friend, or
+// one already stepped clear of, is no reason to move. Check both sides.
+function guideDive(q,birds,control,count){
+  var hit=runHazards.find(function(h){
+    return h.type==='gust'&&h.tell>0&&!h.absorbed&&runHazardTouches(h,P.x,P.y)&&birds.some(function(k){
+      return k.diveHazard===h.id&&(k.divePhase===1||k.divePhase===2);
+    });
+  });
+  if(!hit){guideMap.dive=null;return false;}
+  if(!waveReady('run'))return false;
+  // Keep a gardener already escaping on their side of the strike. At
+  // rest, turn back towards the plant between groups instead of leading
+  // a fast runner further away with every dive.
+  var home=nearestGardenPlot(P.x),away=P.x-hit.x;
+  var side=Math.abs(away)>2?Math.sign(away):Math.abs(P.vx)>10?Math.sign(P.vx):0;
+  // A fresh snapshot can replace both objects while the same gust is
+  // falling. Don't reverse a cue mid-step when an older warning expires.
+  var last=guideMap.dive,keep=last&&last.id===hit.id&&last.x===hit.x&&last.y===hit.y;
+  if(keep){
+    side=last.side;
+    if(away*side<-3)return false;
+  }else if(!side){
+    side=home&&Math.abs(home.x-P.x)>16?Math.sign(home.x-P.x):P.face||1;
+    // At the start of a group, leave room for two more steps before
+    // the next fall. A gardener can be right beside a ledge here.
+    if(!waveRunTo(hit.x+side*100)&&waveRunTo(hit.x-side*100))side=-side;
+  }
+  for(var i=0;i<(keep?1:2);i++,side=-side){
+    var to=waveRunTo(hit.x+side*22);
+    if(!to||runHazards.some(function(h){
+      if(h.tell<=0||h.absorbed)return false;
+      return runHazardTouches(h,to.x,to.y)||(h.x-P.x)*side>0&&(h.x-to.x)*side<0&&
+        !runHazardTouches(h,P.x,P.y)&&runHazardTouches(h,h.x,P.y);
+    }))continue;
+    if(!keep)guideMap.dive={id:hit.id,x:hit.x,y:hit.y,side:side};
+    q.target={x:P.x,y:P.y-12};q.mark=23;
+    var detail=waveStyle(gardenWave)==='divers'?count+(count===1?' BIRD':' BIRDS'):count+' TO GO';
+    waveDirection(q,side<0?'left':'right',control,detail);return true;
+  }
+  return false;
+}
+// The advancing count can include an entire group still to come. A pest
+// already eating the plant is more useful to see in that interval.
+function guideDefence(q,k,control){
+  markPest(q,k);
+  var dx=k.x-P.x,mech=placesBombs(),inReach=mech?Math.hypot(dx,k.y-P.y+2)<BLAST_R:
+    Math.abs(dx)<16&&Math.abs(k.y-P.y+12)<13;
+  if(!inReach){
+    if(sleeps(k))return q;
+    q.help='DEFEND THE PLANT';
+    var to=Math.abs(dx)>12&&Math.abs(dx)<=180&&waveReady('run')&&waveRunTo(k.x);
+    if(to&&Math.abs(to.y-12-k.y)<18)waveDirection(q,dx<0?'left':'right',control,'PLANT');
+    return q;
+  }
+  if(!waveReady('hit')||mech&&bombs.some(function(b){return b.st==='planted'&&Math.hypot(b.x-k.x,b.y-k.y)<BLAST_R;}))return q;
+  q.help=control==='DRAG DOWN'?(mech?'TAP TO BOMB':'TAP THE PEST'):mech?'PLANT A BOMB':'ATTACK NOW';
+  q.ink='#f5d25a';return q;
+}
+// A thief can cross the screen in the time it takes to read one line.
+// Follow the next incoming seed, not the back of one that has gone past.
+function guideFlock(q,birds,control,count,danger){
+  var kind=waveStyle(gardenWave);
+  if(kind!=='swarm'&&kind!=='thieves')return;
+  var thieves=kind==='thieves';
+  function incoming(k){
+    if(k.leaving||k.flee>0||k.divePhase)return false;
+    if(!thieves)return k.swarm&&!k.startle;
+    return k.stolen&&k.hop&&(P.x-k.x)*k.escape>0&&Math.abs(P.x-k.stoleAt)<260;
+  }
+  var target=danger&&incoming(danger)?danger:birds.find(incoming);
+  if(!target){
+    if(thieves)q.target=waveNext();
+    return;
+  }
+  markPest(q,target);
+  if(!waveReady(thieves?'jump':'run'))return;
+  var dx=target.x-P.x,dy=P.y-target.y;
+  if(thieves){
+    var closing=(target.vx-P.vx)*target.escape;
+    if(Math.abs(dx)<=closing*.8&&dy>28&&dy<=50&&
+      !ladderAt(P.x,P.y,null,-1)&&jumpRoom(P.x,P.y,16))waveDirection(q,'jump',control,count+' LEFT');
+  }else if(Math.abs(dx)<=(target===danger?180:52)&&Math.abs(dx)>2){
+    var floor=waveRunTo(target.x);
+    if(floor&&Math.abs(floor.y-12-target.y)<21)waveDirection(q,dx<0?'left':'right',control,count+(count===1?' BIRD':' BIRDS'));
+  }
+}
 // A player can stand directly over a small target. In that case the arrow
 // belongs above their head, including over a teammate on the same ledge.
 function coveredTarget(target){
@@ -195,21 +333,34 @@ function gardenObjective(){
     var nests=raid.filter(sleeps),up=raid.filter(function(k){return !sleeps(k);}),loose=raid.filter(function(k){return k.diver&&!k.divePhase&&k.diveCool>9;});
     // A gardener following a retreating pest can be several screens away by
     // the first bite. Point back to the nearest attacker at a living plant.
-    var danger=up.find(function(k){
-      if(k.flee>0||k.leaving||k.stolen>0)return false;
+    function nearPlant(k){
+      if(k.flee>0||k.leaving||k.stolen>0||k.divePhase)return false;
       var p=nearestGardenPlot(k.x,30);
       return p&&p.health>0&&Math.hypot(p.x-k.x,surfaceY(p.x)-10-k.y)<30;
-    });
+    }
+    var danger=up.find(nearPlant);
     if(nests.length&&!danger){
       var wake=Math.ceil(Math.min.apply(null,nests.map(function(k){return k.roost;})));
       // One of each nest is enough to find the nearest.
-      return {id:'roost',text:up.length?'HIT '+nests.length+' ASLEEP':wake>3&&wake%4<2?'HIT THEM ASLEEP':'THEY WAKE IN '+wake,ink:wake>3?'#a7c68c':'#ffae71',target:nearestLight(nests.filter(function(k){return !nests.some(function(q){return q.x<k.x&&Math.hypot(k.x-q.x,k.perch-q.perch)<13;});}))};
+      var nest=nearestLight(nests.filter(function(k){return !nests.some(function(q){return q.x<k.x&&Math.hypot(k.x-q.x,k.perch-q.perch)<13;});}));
+      var roost={id:'roost',text:up.length?'HIT '+nests.length+' ASLEEP':wake>3&&wake%4<2?'HIT THEM ASLEEP':'THEY WAKE IN '+wake,ink:wake>3?'#a7c68c':'#ffae71',target:nest};
+      return wake>3&&Math.abs(nest.x-P.x)<22&&Math.abs(nest.y-P.y)<21?guideDefence(roost,nest,control):roost;
     }
-    // A diver that hit somebody does not fall again. It eats now.
-    if(loose.length&&(!danger||loose.includes(danger)))return {id:'raid',text:loose.length>1?'HIT '+loose.length+' BIRDS':'HIT THE BIRD',ink:'#ffae71',target:danger||loose[0]};
     // The last bird may have fled after this frame's raid update.
     var left=(rogueRun.raidRemaining||0)+raid.length;
-    return {id:'raid',text:left?waveName(gardenWave,left):'',ink:'#df9565',target:danger||up[0]||waveNext()};
+    var q={id:'raid',text:left?waveName(gardenWave,left):'',ink:'#df9565',target:danger||up[0]||waveNext()};
+    // A diver that hit somebody does not fall again. It eats now.
+    if(loose.length&&(!danger||loose.includes(danger))){
+      q.text=loose.length>1?'HIT '+loose.length+' BIRDS':'HIT THE BIRD';q.ink='#ffae71';q.target=danger||loose[0];
+    }
+    if(!left||guideDive(q,up,control,left))return q;
+    if(danger&&!danger.swarm)return guideDefence(q,danger,control);
+    guideFlock(q,up,control,left,danger);
+    if(!danger&&!q.action&&(!q.mark||Math.abs(q.target.x-P.x)>60)){
+      var pest=floatKrek.find(function(k){return !k.raid&&k.hp>0&&k.patrol&&nearPlant(k);});
+      if(pest)return guideDefence(q,pest,control);
+    }
+    return q;
   }
   var time=Math.ceil(gardenRaidT);
   var trial=runEncounters.find(function(e){return e.active&&!e.done&&!e.locked;});
@@ -231,10 +382,10 @@ function gardenObjective(){
   if(gardenWave<FINAL_WAVE&&time<=3&&plant.growth>.12)return {id:'warning',text:waveName(gardenWave+1)+' IN '+time,ink:'#df9565',target:plant};
   if(!shrine&&gardenWave&&(plant.growth>.12||gardenWave>=FINAL_WAVE)){
     var call=control==='DRAG DOWN'?'DRAG DOWN + HOLD':'HOLD '+control;
-    return {id:'summon',text:near?call+' / BOSS':'BACK TO PLANT',ink:'#dfba73',target:plant};
+    return {id:'summon',text:near?call+' / BOSS':'BACK TO PLANT',help:waveLesson(control,time),ink:'#dfba73',target:plant};
   }
   if(plant.moisture<.5||plant.growth<=.12)return waterObjective(plant,control);
-  return {id:'prepare',text:waveName(gardenWave+1)+' IN '+time,ink:'#a7c68c',target:plant};
+  return {id:'prepare',text:waveName(gardenWave+1)+' IN '+time,help:waveLesson(control,time),ink:'#a7c68c',target:plant};
 }
 // Use the same one line as the name. Every cue follows the shared fight,
 // including a join in mid-attack; no private countdown can reopen a guard.
@@ -335,7 +486,7 @@ function addGuideFloor(x,y){
   var i=guideFloor(x,y),cost=0,on={};if(i>=0)return i;
   var path=walkFloor(Math.round(x),y,GUIDE_RANGE,true).sort(function(a,b){return a.x-b.x;});
   // Wading is half as fast as walking.
-  path.forEach(function(q){if(q.on)on[q.on]=true;q.cost=cost+=playerWetAt(q.x,q.y)?4:2;q.soil=Math.abs(q.y-surfaceY(q.x))<=4&&!waterAt(q.x)&&!window.MaxStageLayout.inRock(guideMap.layout,q.x,surfaceY(q.x)-3)&&!window.MaxStageLayout.landing(guideMap.layout,q.x,q.y-18,q.x,q.y-5);});
+  path.forEach(function(q){if(q.on)on[q.on]=true;q.wet=playerWetAt(q.x,q.y);q.cost=cost+=q.wet?4:2;q.soil=Math.abs(q.y-surfaceY(q.x))<=4&&!waterAt(q.x)&&!window.MaxStageLayout.inRock(guideMap.layout,q.x,surfaceY(q.x)-3)&&!window.MaxStageLayout.landing(guideMap.layout,q.x,q.y-18,q.x,q.y-5);});
   return path.length?guideMap.floors.push({path:path,on:on,ways:[]})-1:-1;
 }
 function addGuideWay(q,x,y,ladder){
@@ -473,7 +624,7 @@ function guideArrow(q,top){
   function clear(){var at=Math.max(7,Math.min(IW-8,sx));return above&&at>cards.left-7&&at<cards.right+7?cards.bottom+((q.urgent||q.id==='firefly')&&cards.left<q.text.length*6+8?17:4):0;}
   function seen(){sx=Math.round(x-camX);sy=Math.round(y-camY);return sx>=7&&sx<=IW-7&&sy>=Math.max(top,clear())&&sy<=low;}
   if(seen()&&(!step||q.id!=='plant'&&q.id!=='soil'&&q.id!=='summon'&&q.id!=='choice')){
-    if(q.mark)return {x:sx-2,y:Math.max(top+15,clear(),sy-q.mark),dir:'down'};
+    if(q.mark)return {x:sx-2,y:Math.max(top+15,clear(),sy-q.mark),dir:q.action==='jump'?'up':q.action||'down'};
     // Soil looks much like stone. The shrine marks itself only up close; seen from further away it could be any altar.
     return q.id==='soil'||q.id==='summon'&&(Math.abs(P.x-x)>=44||Math.abs(P.y-y)>=32)?{x:sx-2,y:Math.max(top+15,sy-(q.id==='soil'?14:29)),dir:'down'}:null;
   }
@@ -487,8 +638,15 @@ function guideArrow(q,top){
   if(!seen())dir=sx<7?'left':sx>IW-7?'right':sy<top?'up':'down';
   return {x:Math.max(5,Math.min(IW-10,sx-2)),y:Math.max(top+15+(worldBanner>0&&secretWord()?13:0),clear(),Math.min(low-8,sy-14)),dir:dir};
 }
+function outlinedArrow(x,y,dir,ink){
+  var edge='#091015';
+  drawArrow(x-1,y,dir,edge);drawArrow(x+1,y,dir,edge);
+  drawArrow(x,y-1,dir,edge);drawArrow(x,y+1,dir,edge);
+  drawArrow(x,y,dir,ink);
+}
 function drawGuideTarget(q,top){
-  var a=guideArrow(q,top);if(a)drawArrow(a.x,a.y+Math.round(Math.sin(tSec*5)*1.5),a.dir,q.ink);
+  var a=guideArrow(q,top);
+  if(a)((q.id==='raid'||q.id==='roost')&&q.mark?outlinedArrow:drawArrow)(a.x,a.y+Math.round(Math.sin(tSec*5)*1.5),a.dir,q.ink);
   return a;
 }
 function drawRouteGuides(){
@@ -516,11 +674,7 @@ function drawGiftCue(q,top,routed){
   if(sx<8||sx>=IW-8||sy<top+14||sy>=IH-18)return;
   // A one-pixel edge keeps the arrow and stacks legible over leaves and snow.
   var x=sx-2,y=sy+7,edge='#091015';
-  if(!routed){
-    drawArrow(x-1,y,q.dir,edge);drawArrow(x+1,y,q.dir,edge);
-    drawArrow(x,y-1,q.dir,edge);drawArrow(x,y+1,q.dir,edge);
-    drawArrow(x,y,q.dir,q.ink);
-  }
+  if(!routed)outlinedArrow(x,y,q.dir,q.ink);
   for(var i=0;i<3;i++){
     x=sx-4+i*3;y=sy-13;
     ctx.fillStyle=edge;ctx.fillRect(x,y-1,2,1);ctx.fillRect(x,y+2,2,1);
@@ -534,13 +688,16 @@ function drawLevelGuide(boonRows){
   growGuideMap();
   var top=guideTop(boonRows),cards=boonCards();
   var routed=drawGuideTarget(q,top);
-  // Cards that hang over the top of the picture leave room only for a chase, the gifts and the last seconds of a garden.
-  if(!q.urgent&&(cards&&cards.top<IH/2&&q.id!=='firefly'&&q.id!=='choice'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
+  // Keep an actionable defence cue beside the cards where it fits. A
+  // narrow gap takes just the gesture, never another row over the fight.
+  var text=q.help||q.text,above=cards&&cards.top<IH/2;
+  if(above&&q.verb&&cards.left<text.length*6+8)text=q.verb;
+  var beside=above&&q.help&&(q.id==='raid'||q.id==='roost')&&cards.left>=text.length*6+8;
+  if(!q.urgent&&(above&&!beside&&q.id!=='firefly'&&q.id!=='choice'||kitTouch&&kitTouch.kit||seedDown()||seedReviveNearby())||climb&&climb.exit||P.st==='float')return;
   if(q.id==='choice'){
     drawGiftCue(q,top,routed);
     if(!q.inspect)return;
   }
-  var text=q.text;
   if(!text||q.id==='fight'&&text==='GUARDIAN')return;
   if(q.id==='exit')text=exitStalk()&&stalkInReach(exitStalk())?gardenControl()+' TO CLIMB':'REACH THE STALK';
   if(q.id==='summon'&&gardenWave<FINAL_WAVE&&Math.floor(gardenRaidT)%6<2)text=waveName(gardenWave+1)+' IN '+Math.ceil(gardenRaidT);
