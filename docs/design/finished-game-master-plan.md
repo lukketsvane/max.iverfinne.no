@@ -144,6 +144,13 @@ plant could miss a reward entirely. The MG loading update also fixes these
 controls through the existing guide and input handlers. It preserves the
 font, sprite sizes and garden layouts.
 
+**December 27 phone setup.** Checking the defence update on a short screen
+revealed that Play and the four skill buttons were below the visible area.
+The ordinary Garden picker now keeps the roster in one row on phones. On a
+short landscape screen, Play sits below the selected hero. The browser
+review checks every button before any tap can scroll it into view. See
+`gardenSetup` in the ledger. Physical device acceptance remains open.
+
 ### M0 — a trustworthy baseline
 
 Repair the stale source-publication fixture. Keep the original Hollow Tree

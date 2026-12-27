@@ -4,6 +4,52 @@
   "baselineCommit": "778ab6e98f54d3c025045c126bddd0b538b7a675",
   "plan": "docs/design/finished-game-master-plan.md",
   "releaseCommit": null,
+  "gardenSetup": {
+    "requested": "2026-12-27",
+    "status": "released",
+    "branch": "codex/play-landscape",
+    "baselineCommit": "501081c7428863934afabf19cb56bf19c454188e",
+    "releaseCommit": "1da09a516d41204a27c0fb9cba7774eb51ee82b2",
+    "priorityReason": "During the phone check for gardenDefence, Play began at y=497 on an 844×390 screen. Play and the four skill buttons were outside the initial view even though the earlier test could scroll to select a skill.",
+    "scope": [
+      "Keep the ordinary Garden roster in one row on phones and shorter desktop windows. In short landscape views put Play and its messages below the hero, alongside the skills. Retain the full skill descriptions and 48px touch targets.",
+      "Preserve the introduction for invitations and other modes. No changes to admission, combat, saved choices, input, artwork or server messages."
+    ],
+    "changedFiles": [
+      "CLAUDE.md",
+      "README.md",
+      "game-menu.css",
+      "scripts/check-menu-layout-browser.cjs"
+    ],
+    "verification": {
+      "browser": "Before selecting a character, the test verified that every button measured at least 44×44px, fit inside the viewport and could be tapped at its centre. Chromium and WebKit checked five and six characters at each of seven viewport sizes. The six-character run covered 84 character and screen combinations and 616 touch and keyboard skill selections. The icons kept 48×48 targets and the readout remained 58px tall.",
+      "rotation": "Across both engines, all 28 local sessions started Garden 1 on Hard with the selected hero and special after two screen rotations. The checks covered seven phone sizes with simulated safe insets. Three staged status messages in each of 84 views fit without moving Play.",
+      "invitations": "The layout stayed identical in 40 local comparisons of Garden, High Tide, Last Seed and Night Relay invitations with a simulated expired room.",
+      "node": "Node 22.24.0 passed 1,488 tests with no failures, skips or cancellations. Two clean builds produced 863 matching files. Only game-menu.css differed from the previous release.",
+      "ci": {
+        "outcome": "Both main workflows passed. GitHub verified 84 menu layouts, all 1,488 tests and the production build.",
+        "menuRun": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52140864072",
+        "regressionRun": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52140864057",
+        "job": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52140864057/job/161229257564",
+        "commit": "https://github.com/lukketsvane/max.iverfinne.no/commit/1da09a516d41204a27c0fb9cba7774eb51ee82b2"
+      },
+      "production": {
+        "deployment": "dpl_C3PT9jyBDcucDPKX4D1mpneBPfu3",
+        "domain": "https://max.iverfinne.no/",
+        "target": "production",
+        "state": "READY",
+        "head": "1da09a516d41204a27c0fb9cba7774eb51ee82b2",
+        "verifiedAt": "2026-12-27T17:25:44Z",
+        "indexSha256": "1b45ec2506289b525fe9acdeb356806d80e9013afb22fa394cb001d95d01c54f",
+        "menuSha256": "e9b27323ad33324c158aafee3f4e9e9071bec14e027f3b058e2988ca3ce3f80a",
+        "nativeArtSha256": "721e5f8c21caac30185ccff07a6e7268a14fe6def2cdc0593da9cf081f591839",
+        "readback": "The HTML, four runtime scripts, menu stylesheet, web manifest and three icons matched the build. Both browser engines also checked 159 files, 38 packs and 45 poses apiece.",
+        "controls": "In the ordinary five-character picker, all 15 controls were fully visible and reachable without scrolling. Previously 10 fit at 320×568, 568×320 and 844×390, 14 at 1280×720 and all 15 at 390×844. The checks stopped at the picker before sign-in or room entry."
+      }
+    },
+    "limits": "Tests used browser emulation. The checks do not establish usability with a physical phone, an actual online party or a first-time player. Shorter windows can still scroll. Layouts without support for CSS nesting retain the earlier scrolling design.",
+    "nextStep": "Continue MG with authenticated source review and hands-on play on phones. Leave full touch access to all equipped abilities open under M2."
+  },
   "gardenDefence": {
     "requested": "2026-12-27",
     "status": "released",
@@ -443,7 +489,7 @@
       "name": "Whole kit on iPhone",
       "status": "pending",
       "inputContract": "Rattus latch/Driving uses holds; Erasmus Berg Brace uses tap/toggle up to 3 seconds, not a held action",
-      "note": "The first-wave cues in gardenDefence use the existing controls. Whole-kit touch acceptance and first-time player comprehension remain open."
+      "note": "See gardenDefence for the first-wave guide and gardenSetup for pre-run selection in both orientations. Whole-kit touch acceptance and first-time player comprehension remain open."
     },
     {
       "id": "M3",
