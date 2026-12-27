@@ -40,6 +40,8 @@ When the guide has room, it previews the move with four to six seconds left. The
 - Step out of a dive when the gust reaches your position. The arrow sits over your own head. It checks for a dry way out, favours space for the next steps and keeps its direction through overlapping warnings. A friend outside the gust sees the ordinary wave objective.
 - A pest at the plant can be more urgent than the next group still on its way. Move close before attacking. Max's bomb cue waits for a target within blast reach and clears when a planted bomb covers it. A nearby sleeper can prompt an attack while the nest has time left to sleep.
 
+The attack cue waits for a free throw slot or a ready primary attack, including Cairn and Mycel's own recovery timers. The arrow clears the full native cell of the thorn caster, dew leech and rammer, even at the lowest point of its motion.
+
 The guide only reads combat state. It adds no targeting, damage, movement, pause or network message. The phone test in `tests/wave-defence.test.cjs` follows the displayed words with delayed pointer gestures for all six gardeners.
 
 ## Shared state

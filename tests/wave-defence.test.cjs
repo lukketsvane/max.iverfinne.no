@@ -135,6 +135,52 @@ test('a real bite in the quiet between groups counts no extra birds and a bomb i
   assert.equal(label(g), undefined, 'the last bird has gone and a gift is about to appear');
 });
 
+test('a tap hint waits for the local attack, including kit timers and the two throws already in flight', () => {
+  const h = load();
+  for (const id of ['mech', 'runner', 'bulwark', 'herbalist', 'polge', 'sligo']) {
+    const { g, p } = garden('swarm', h, id);
+    const k = bird(g, 6, { kind: 1, y: g.P.y - 12, patrol: true, raid: false, attackTarget: p });
+    touch(h); join(g, [], 4); g.floatKrek.push(k);
+    const ready = id === 'mech' ? 'TAP TO BOMB' : 'TAP THE PEST';
+    assert.equal(label(g), ready, id);
+    g.bombCool = .5;
+    assert.equal(label(g), 'SCARE 4 BIRDS', id);
+    g.bombCool = 0;
+    if (id === 'sligo' || id === 'mech') {
+      g.bombs = [{ st: 'fly' }, { st: 'fly' }];
+      assert.equal(label(g), 'SCARE 4 BIRDS', id);
+      g.bombs.pop();
+    }
+    if (id === 'bulwark' || id === 'herbalist') {
+      const kit = id === 'bulwark' ? 'cairn' : 'mycel';
+      g.rogueRun[kit] = { primaryCool: .4 };
+      assert.equal(label(g), 'SCARE 4 BIRDS', id);
+      g.rogueRun[kit].primaryCool = 0;
+      g.P.st = 'task'; assert.equal(label(g), 'SCARE 4 BIRDS', id);
+      g.P.st = 'free';
+    }
+    assert.equal(label(g), ready, id);
+  }
+});
+
+test('the arrow clears the full native cell of a thorn caster, dew leech or rammer, even at the bottom of its bob', () => {
+  const { g, p, x } = garden('swarm');
+  join(g, [], 4);
+  for (const dx of [6, 22]) for (const kind of [9, 10, 11]) {
+    p.x = x + dx;
+    const k = bird(g, dx, { raid: false, patrol: true, kind, target: p, windup: .3, attackTarget: p });
+    g.floatKrek = [k];
+    const q = g.levelGuideObjective();
+    assert.equal(q.target, k);
+    const cellTop = Math.round(k.y - g.camY) + 5 - 31;
+    const pixels = [];
+    g.ctx.fillRect = (x, y, w, h) => { if (w === 1 && h === 1) pixels.push(y); };
+    g.tSec = Math.PI / 10;
+    g.beginGuideLabels(); g.drawLevelGuide(0);
+    assert.ok(pixels.length && Math.max(...pixels) < cellTop, 'kind ' + kind + ' at ' + dx);
+  }
+});
+
 test('a sleeping nest keeps its wake countdown and a nearby gardener can see when to attack', () => {
   const { g, h } = garden('roost'), k = bird(g, 7, { roost: 8, perch: g.P.y - 5, y: g.P.y - 5 });
   touch(h); join(g, [k]); assert.equal(label(g), 'TAP TO BOMB');

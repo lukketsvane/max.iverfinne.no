@@ -173,12 +173,20 @@ function waveReady(action){
   if(placesBombs()){
     var e=(mechMember()||rogueRun).engineer;
     if(P.mechWindup>0||e&&e.overloadWorld===worldLevel()&&e.overloadWindup>0)return false;
-    if(action==='hit'&&(P.mechFanT>0||e&&e.fanWorld===worldLevel()&&e.fanT>0||ownBombs().length>=2))return false;
+    if(action==='hit'&&(P.mechFanT>0||e&&e.fanWorld===worldLevel()&&e.fanT>0))return false;
   }
   var id=ownClass().id,policy=id==='runner'?rattusPolicy():id==='bulwark'?cairnPolicy():mycelPolicy();
   if(action==='jump')return !policy.blockJump;
   if(action==='hit'){
-    if(bombCool>0||charge||policy.blockPrimary||!sligoCanThrow())return false;
+    if(bombCool>0||charge||policy.blockPrimary)return false;
+    if(!nativeAttackClass())return sligoCanThrow()&&ownBombs().length<2;
+    // A host snapshot can still have a kit timer after the local bar clears.
+    if(id==='bulwark'){
+      var c=cairnPeek()||{};
+      return cairnCanAct(false)&&!cairnRemaining(c,'primaryCool')&&
+        (c.combo!==2||!cairnRemaining(c,'comboT')||cairnDryGround(P,cairnMember()));
+    }
+    if(id==='herbalist')return mycelCanAct(mycelMember(),'primary')&&!mycelRemaining(mycelPeek()||{},'primaryCool');
     return id!=='polge'||!classFighters.some(function(f){return f.owner===skillOwner()&&f.world===worldLevel()&&f.flurry>0;});
   }
   return !policy.lockSteer||policy.releaseOnMove;
@@ -203,7 +211,10 @@ function waveDirection(q,action,control,detail){
   q.ink='#f5d25a';
 }
 function markPest(q,k){
-  q.target=k;q.mark=coveredTarget(k)?29:k.elite?19:15;
+  // Native 32px roles start 26px above the target (foot +5, anchor 31).
+  // Leave space for the five arrow rows, their outline and the bob.
+  var tall=k.kind===9||k.kind===10||k.kind===11;
+  q.target=k;q.mark=tall?34:coveredTarget(k)?29:k.elite?19:18;
 }
 // Follow the actual warning under this gardener. A dive at a friend, or
 // one already stepped clear of, is no reason to move. Check both sides.
