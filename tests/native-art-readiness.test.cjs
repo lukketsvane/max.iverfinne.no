@@ -109,6 +109,28 @@ for (const [directory, sheet, failAt, enemy] of [
   });
 }
 
+test('concurrent skin requests do not append a player to the shared readiness report', async () => {
+  for (const fail of [true, false]) {
+    await withArt(async ({ art, requests }) => {
+      const base = art.warmup(), a = art.ready('sligo'), b = art.ready('sligo');
+      const results = await Promise.allSettled([a, b]);
+      const packs = await base;
+      assert.ok(!packs.loaded.includes('sligo'));
+      assert.deepEqual(packs.failed, []);
+      for (const result of results) {
+        if (fail) {
+          assert.equal(result.status, 'rejected');
+          assert.deepEqual(result.reason.failedArt, ['sligo']);
+        } else {
+          assert.equal(result.status, 'fulfilled');
+          assert.equal(result.value.loaded.filter(id => id === 'sligo').length, 1);
+        }
+      }
+      assert.equal(requests.filter(path => path.endsWith('/sligo/atlas.json')).length, 1);
+    }, { request: async path => fail && path.endsWith('/sligo/atlas.json') ? { ok: false, status: 503 } : null });
+  }
+});
+
 test('failed selected Sligo decode is bounded to explicit retry rather than a request every rendered frame', async () => {
   let fail = true;
   await withArt(async ({ art, requests }) => {

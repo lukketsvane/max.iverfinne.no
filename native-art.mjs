@@ -192,9 +192,15 @@ export function createNativeArt() {
     if (pending && status.failed.length) status = await load();
     if (ON_DEMAND.includes(skin)) {
       await loadSkin(skin, true);
+      // The base load is shared with warmup and other pending Play attempts.
+      status = { loaded: status.loaded.slice(), failed: status.failed.slice() };
       (atlases[skin] ? status.loaded : status.failed).push(skin);
     }
-    if (status.failed.length) throw new Error(`Could not load garden art (${status.failed.join(', ')}). Try Play again.`);
+    if (status.failed.length) {
+      const error = new Error(`Could not load garden art (${status.failed.join(', ')}). Try Play again.`);
+      error.failedArt = status.failed;
+      throw error;
+    }
     return status;
   }
   function loadSkin(id, retry = false) {

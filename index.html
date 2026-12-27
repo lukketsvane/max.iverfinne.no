@@ -6912,8 +6912,14 @@ async function prepareNativeArt(skin){
   var images=Object.keys(PEST_BIRDS).map(function(id){return [PEST_BIRDS[id].im,id];}).concat([[districtProps,'district props'],[districtLandmarks,'district landmarks']]);
   if(window.MaxMasterRoom)images.push([masterMapImage(),'MASTER map']);
   var results=await Promise.allSettled([window.MaxNativeArt.ready(skin)].concat(images.map(function(pair){return prepareNativeImage(pair[0],pair[1]);})));
-  var failures=results.map(function(result,i){return result.status==='rejected'?(i?images[i-1][1]:result.reason.message||'enemy atlases'):null;}).filter(Boolean);
-  if(failures.length)throw new Error('Could not load garden art ('+failures.join(', ')+'). Try Play again.');
+  // Report a failed sheet alongside missing birds/props without wrapping
+  // the atlas loader's entire retry message inside a second one.
+  var packs=results[0],failures=packs.status==='rejected'?(packs.reason&&packs.reason.failedArt||['sprites']).slice():[];
+  images.forEach(function(pair,i){if(results[i+1].status==='rejected')failures.push(pair[1]);});
+  if(failures.length){
+    var missing=failures.length>3?failures.length+' missing':failures.join(', ').replace(/-/g,' ');
+    throw new Error('Could not load garden art ('+missing+'). Try Play again.');
+  }
 }
 function attachGameMenu(){
   if(!window.MaxGameMenu)return;

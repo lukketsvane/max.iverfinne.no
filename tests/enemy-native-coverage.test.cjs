@@ -372,6 +372,29 @@ async function bridgeImages(h, g) {
   }));
 }
 
+test('the Play screen combines missing atlases and birds in a single short retry message', async () => {
+  await withArt({ fail: 'assets/enemies-v1/dew-leech/atlas.json' }, async ({ art, repair, requests }) => {
+    const { h, g } = await gameWithArt(art), entries = await bridgeImages(h, g);
+    const decoders = entries.map(({ image }) => image.decode);
+    const fail = async () => { throw new Error('missing PNG'); };
+    entries[0].image.decode = fail;
+    await assert.rejects(g.prepareNativeArt('original'), {
+      message: 'Could not load garden art (dew leech, crow). Try Play again.'
+    });
+    entries.slice(0, 4).forEach(({ image }) => {
+      Object.assign(image, { complete: false, naturalWidth: 0, decode: fail });
+    });
+    await assert.rejects(g.prepareNativeArt('original'), {
+      message: 'Could not load garden art (5 missing). Try Play again.'
+    });
+    const count = requests.length;
+    repair();
+    entries.forEach(({ image }, i) => { image.decode = decoders[i]; });
+    await g.prepareNativeArt('original');
+    assert.deepEqual(requests.slice(count), ['assets/enemies-v1/dew-leech/atlas.json']);
+  });
+});
+
 test('actual production art bridge waits for pending bird decode and concurrent Play preparation never resets or duplicates it', async () => {
   await withArt({}, async ({ art }) => {
     await art.ready(); const { h, g } = await gameWithArt(art), entries = await bridgeImages(h, g), { image } = entries[0];
