@@ -4,6 +4,64 @@
   "baselineCommit": "778ab6e98f54d3c025045c126bddd0b538b7a675",
   "plan": "docs/design/finished-game-master-plan.md",
   "releaseCommit": null,
+  "gardenDefence": {
+    "requested": "2026-12-27",
+    "status": "released",
+    "baselineCommit": "a6bc261597d378954738af3e9e8fccd8aa64d9d2",
+    "branch": "codex/first-defence",
+    "releaseCommit": "c8d6ea39bf90fb1bd6fecc51737d2f4ebba4dc55",
+    "priorityReason": "During MG phone-size inspection, a small pest could disappear beneath the gardeners. A count alone gave no way to tell which bird to intercept. The first version of the arrow also covered part of each of the three tall native enemy roles.",
+    "scope": [
+      "Use the existing pixel label and one outlined arrow. Preview the next wave with four to six seconds left. Keep the last three beats visible when dealing with an early patrol.",
+      "Point to an approaching swarm, an incoming thief carrying a seed or a pest at a plant. During a dive, show a safe direction only to the gardener still in the warning.",
+      "In a mixed wave, look for casters and draining leeches beyond bite distance. Check dry ground, attack reach, a clear shot, recovery and existing bombs before prompting a move.",
+      "Warn about patrols heading for a plant between waves. Leave watering and gift selection alone. On Easy and Medium show the way past a shield beetle when there is room and a clear path. Pølge can take a short step back into jab range without crossing the shield again.",
+      "Preserve the native sprites, anchors, camera, levels, player inputs, damage, enemy behaviour, wave timing and co-op messages."
+    ],
+    "changedFiles": [
+      "CLAUDE.md",
+      "README.md",
+      "docs/design/waves.md",
+      "level-guide.inc.js",
+      "tests/wave-defence.test.cjs"
+    ],
+    "verification": {
+      "focused": "18 defence tests cover the pixel words, arrow pixels, countdown, card space, jumps, wet ground, gaps, attack locks, actual hits, shield flanks, the boxer’s return step, patrols, live warnings and different host and guest cues. The delayed touch test follows the displayed words for six gardeners through a swarm, thieves and divers.",
+      "native": "At the same camera, the first overlay covered 294 opaque sprite pixels across 18 of 156 frames. After allowing for the 32px roles and arrow motion, the same 156 cases had zero overlap. The final Chromium and WebKit run checked 37 scenes for each of six gardeners at 320×568, 390×844 and 844×390. In all 1,332 staged frames, the tracked enemy drew at native size with smoothing off. The 11 arrow pixels and outline were present, and no arrow pixel covered the tracked sprite. This included 504 frames with a thorn caster, dew leech or rammer.",
+      "controls": "Chromium and WebKit switched from touch to keyboard and back for all six gardeners at each of the three viewport sizes. After letting each attack recover, the five situations followed the last input in all 540 observations. Each viewport started with a fresh Sligo so previous throws could not exhaust its mass. In 60 separate attacks with taps or keys, pests at five offsets on either side or directly under the gardener were interrupted or removed.",
+      "casters": "In an isolated mixed wave, a thorn caster held its position beyond the original 30px search. After checking caster range, tailoring approach distance to the primary and prompting a short step, 36 of 36 delayed touch trials cleared the enemy with a living plant, up from 31. Each gardener faced a thorn caster, spore caster and draining leech from both directions.",
+      "campaign": "On Easy, two local runs with key controls and gift taps reached the second garden from Play. In Chromium, Max collected three feathers, inspected a gift after each wave and beat Sprout Sentinel in seed 17425386. The run took 227 seconds. In WebKit, Rattus took 251 seconds on seed 492954702 and collected three feathers. Both first plants were still alive and at full health before the climb ended.",
+      "patrol": "Max faced six patrol types from each side with their normal health on Medium. Before the cue, all twelve pests were still present at the cutoff and two plants had fallen. The final run kept all twelve plants alive. Ten patrols were gone by the next wave and two rammers remained. In the 324 phone frames with a patrol and three, two or one second left, the move and clock fit on one line.",
+      "shield": "On Medium, six gardeners each faced one shield beetle from both sides at two approach distances and two distances from the plant. With a 0.23 second response, the beetle fell within 20 seconds and the plant survived in 48 of 48 trials, up from 29. At 0.43 seconds, Pølge kept passing the beetle when returning to jab range. The short step raised that set from 42 of 48 to 48 of 48. The trials measured one beetle at a time.",
+      "boxer": "In Chromium and WebKit at 390×844, Pølge followed the displayed cues with scripted pointer gestures on a fixed 30 Hz clock. In both directions, the earlier long step cost the plant. The short step let Pølge finish in 11.8 seconds with 70% plant health and three choices. The recorded pair had identical positions and health for 181 frames.",
+      "guideCost": "In eight staged scenes with each of six gardeners, Chromium and WebKit ran 25 blocks of 250 calls to the objective and arrow placement functions after warmup. The median increase across matched scene medians was 3.2 microseconds in Chromium and 4 in WebKit. Across all 96 cases, the largest new scene median was 52 microseconds. Before and after each case the inspected gameplay state was identical. These local timings exclude drawing, input and network latency.",
+      "enlargement": "A separate run cycled Auto, 4x, 6x, 8x and 10x for every gardener in Chromium and WebKit. Each setting covered 13 situations at 320×568, 568×320, 390×844, 844×390 and 1280×720. In 3,900 staged frames the tracked sprite stayed clear of the arrow and its outline. Each cue fit on one line inside the canvas, including all 900 with a countdown. The game limited the applied scale in 1,716 frames to preserve the minimum canvas size.",
+      "trials": "A single grown plant faced 48 swarms, 48 groups of seed thieves and 192 groups of divers in isolation. The tests used all six gardeners, all four difficulties, response times of 0.25 and 0.45 seconds and dives in gardens 2 to 5. All 288 groups were cleared and the plant survived in every trial. Mixed attacks and patrols were checked separately.",
+      "screen": "Two Chromium runs began at Play with the local review menu. The test chose its next touch by reading the rendered pixels. At 390×844 on Easy, Max bombed a patrol during the countdown, met the swarm, inspected all three gifts and took the feather. The second wave ended with three more choices and the original plant alive after five moves and five bombs. At 320×568 on Medium, Max reached the first three gifts after the thieves. At 844×390 in landscape, Max reached the first three choices after a swarm on Medium.",
+      "shared": "Local co-op used a test relay and the game session code in Chromium and WebKit with both host orders. Four caster encounters put Mycel and Max at the same spot, 56 pixels from the target. Mycel could shoot and Max needed to approach. In eight dive tests only the threatened players got a movement instruction. Both players received three choices in all twelve tests. The same cases passed with 60 and 140 ms of added delay in each direction when players held the direction until the cue cleared.",
+      "node": "Node 22.24.0 passed 1,488 of 1,488 tests locally with zero failures, cancellations or skips. The working tree and a clean Git archive each built 863 byte-identical files. Only index.html changed from the previous release. Offline checks for native PNGs and pinned source receipts passed.",
+      "production": {
+        "deployment": "dpl_9thBaFWpWsHrPhyaPcQvR6a8dx5E",
+        "domain": "https://max.iverfinne.no/",
+        "target": "production",
+        "state": "READY",
+        "head": "c8d6ea39bf90fb1bd6fecc51737d2f4ebba4dc55",
+        "indexSha256": "1b45ec2506289b525fe9acdeb356806d80e9013afb22fa394cb001d95d01c54f",
+        "nativeArtSha256": "721e5f8c21caac30185ccff07a6e7268a14fe6def2cdc0593da9cf081f591839",
+        "readback": "The HTML and four runtime scripts matched the local build byte for byte. WebKit at 390×844 and Chromium at 844×390 opened the five-character picker with no page errors or failed responses. In landscape, a swipe was needed to reach Play. Each browser also verified 159 files, 38 packs and 45 poses covering 217 cells across seven enemy roles. The checks stopped before login or matchmaking.",
+        "pwa": "The manifest and 64, 192 and 512 pixel icons matched the build. The manifest specifies standalone display and / for its start URL and scope.",
+        "verifiedAt": "2026-12-27T16:12:22Z"
+      },
+      "ci": {
+        "regressionRun": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52131949445",
+        "job": "https://github.com/lukketsvane/max.iverfinne.no/actions/runs/52131949445/job/161200647540",
+        "commit": "https://github.com/lukketsvane/max.iverfinne.no/commit/c8d6ea39bf90fb1bd6fecc51737d2f4ebba4dc55",
+        "outcome": "Both main workflows passed. The regression job passed all 1,488 tests and built the production bundle."
+      }
+    },
+    "limits": "The checks used emulated phones, scripted inputs and a local relay. During heavy CPU load, five of eight short, fixed-duration dodge attempts fell short. Holding the direction until the cue cleared passed all eight. With the other tests stopped the same short inputs passed all eight. Mixed attacks still cost plants in some Medium runs. Physical phones, first-time players and a live pair of signed-in accounts remain unverified. The native artwork and pins stayed fixed. The Figma connection could not read the source and the local Dev Mode server was unavailable.",
+    "nextStep": "Keep MG open for crowded combat on physical phones and acceptance against the authenticated source. Keep whole-kit iPhone acceptance open under M2."
+  },
   "gardenGifts": {
     "requested": "2026-12-27",
     "status": "released",
@@ -367,12 +425,12 @@
         {
           "task": "Exhaustive spawn/render coverage and same-camera phone inspection",
           "status": "verifying",
-          "note": "The suite covers production PNGs for all spawn profiles, rats, guardians, Crown, helpers, death and anchors. The same-camera browser review checked seven roles and 45 distinct poses and actions. Physical phone play remains open."
+          "note": "The suite covers production PNGs for all spawn profiles, rats, guardians, Crown, helpers, death and anchors. See gardenGifts for the seven-role review and gardenDefence for 1,332 crowded frames across two browser engines. Physical phone play remains open."
         },
         {
           "task": "Full test/build/native-source gate and exact-SHA release verification",
           "status": "verifying",
-          "note": "See gardenGifts for the full tests, build, CI and exact production SHA. The runtime PNGs and source pins did not change. Authenticated native-source review is still open."
+          "note": "See gardenGifts and gardenDefence for full tests, builds, CI, custom-domain checks and exact production commits. The runtime PNGs and source pins did not change. Authenticated native-source review remains open."
         }
       ],
       "unmeasured": [
@@ -384,7 +442,8 @@
       "id": "M2",
       "name": "Whole kit on iPhone",
       "status": "pending",
-      "inputContract": "Rattus latch/Driving uses holds; Erasmus Berg Brace uses tap/toggle up to 3 seconds, not a held action"
+      "inputContract": "Rattus latch/Driving uses holds; Erasmus Berg Brace uses tap/toggle up to 3 seconds, not a held action",
+      "note": "The first-wave cues in gardenDefence use the existing controls. Whole-kit touch acceptance and first-time player comprehension remain open."
     },
     {
       "id": "M3",

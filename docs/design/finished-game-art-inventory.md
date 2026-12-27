@@ -114,6 +114,21 @@ and both altar hooks. See `gardenGifts` in the
 [ledger](finished-game-progress.json) for the test, build and deployment
 receipts. Browser emulation leaves physical phone review open.
 
+## Keeping the target visible
+
+On December 27 the first defence arrow overlapped the enemy in 18 of 156
+staged frames. The revised arrow cleared the sprite in all 156. Allowing
+34 pixels above the target leaves space for a 32px enemy, the existing foot
+offset, the moving arrow and its outline. Small pests under a gardener get
+extra clearance too. The native cells and draw anchors stayed fixed.
+
+Chromium and WebKit covered six gardeners, 37 scenes and three screen sizes
+(320×568, 390×844 and 844×390). In all 1,332 frames the arrow cleared the
+tracked sprite, including 504 frames with a thorn caster, dew leech or
+rammer. The checks compared opaque pixels and verified native-size drawing
+with smoothing off. See `gardenDefence` in the [ledger](finished-game-progress.json)
+for the scope and limits of the browser checks.
+
 Closing each row requires an approved source/atlas/provenance entry, actual
 native draw coverage for its supported states and same-camera phone evidence.
 Renderers remain read-only; timings, damage, host attribution, hitboxes and

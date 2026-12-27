@@ -189,6 +189,15 @@ and retries them without discarding decoded art. See the
 [execution ledger](finished-game-progress.json) under `gardenGifts` for
 release checks. Source review and acceptance on physical phones remain open.
 
+**December 27 garden defence.** Small attackers could disappear under the
+gardeners, and an early arrow covered part of the tall enemies. The marker
+now clears the native sprites. The existing guide gives each gardener a
+move for the next bird or a pest at the plant, including casters that stop
+outside bite range. It can also warn of an early patrol without hiding
+the countdown or interrupting watering. See `gardenDefence` in the ledger and the
+[wave rules](waves.md#defending-a-plant). MG remains open for authenticated
+source review and play on physical phones.
+
 Work through the [production placeholder inventory](finished-game-art-inventory.md)
 until every confirmed crude body has an accepted native replacement: guardian
 and trial altars, small guardian objective nodes, Mycel/hostile spores, root
