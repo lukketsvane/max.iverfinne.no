@@ -744,10 +744,12 @@ Waves, gifts and lights:
   and guide. Sowing, watering and other local actions supply their own reach.
 - The three-second cue starts at wave end and alternates with garden tasks.
   A manual inspection lasts up to 5.5 seconds and yields to the next wave warning.
-  If the gardener and the plant both lack room, `nearbyGiftSpots` compares the
-  routes from the plant to dry stretches of floor on the guide map. For choices
-  moved away from the gardener, each gift needs a landing close to its base
-  before a jump can take it. A walkable step allows 10 px of vertical play.
+  On a narrow bank far from a plant, `nearbyGiftSpots` checks routes from the
+  gardener to nearby dry ground first. From a raised perch, look for a single
+  landing that holds all three gifts. The plant remains the fallback and the
+  destination of the light trail. For a relocated choice, land close to its
+  base on the same walkable floor before jumping to take it. This allows
+  10 px of vertical play on stairs while guarding against jumps across gaps.
 - `nearestRunChoice` breaks distance ties in reverse draw order. Only the top gift
   at an identical site casts a shadow and glows. A jump can spend one wave choice.
   A guest waits for the pending answer before proposing another. On acceptance

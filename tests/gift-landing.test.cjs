@@ -6,13 +6,13 @@ const { plot } = require('./game-harness.cjs');
 const { enter } = require('./light-trail-walker.cjs');
 const { follow, DT } = require('./guide-walker.cjs');
 
-function offer(world, offset, classId = 'bulwark', seed = 1281637085) {
+function offer(world, offset, classId = 'bulwark', seed = 1281637085, plantOffset = offset) {
   const { h, g, L, S } = enter(world, { seed, classId });
-  const x = g.levelOriginX(world) + offset, y = g.surfaceY(x);
+  const origin = g.levelOriginX(world), x = origin + offset, y = g.surfaceY(x);
   Object.assign(g.P, { x, y, grounded: true, wet: false, st: 'free', vx: 0, vy: 0, platform: null });
   Object.assign(g, { IW: 146, IH: 195, camX: x - 73, camY: y - 134, tSec: 11,
     runLoot: [], runEncounters: [], floatKrek: [], gardenRaidT: 18, gardenWave: 1,
-    gardenPlots: [plot({ x, id: 1, moisture: .9 })] });
+    gardenPlots: [plot({ x: origin + plantOffset, id: 1, moisture: .9 })] });
   g.growGuideMap();
   g.dropRaidReward();
   g.updateRunDirector(DT);
@@ -73,6 +73,49 @@ test('a distant co-op gardener gets a personal choice even when only the host is
     const gifts = g.runLoot.filter(q => q.owner === owner);
     assert.equal(gifts.length, 3, owner);
     assert.ok(gifts.every(q => q.home === home && Math.abs(q.x - at) < 70));
+  }
+});
+
+test('a narrow bank across the garden offers nearby gifts and keeps the lights tied to the plant', () => {
+  for (const type of ['feathers', 'dew', 'embers']) {
+    const { g } = offer(5, 868, 'bulwark', 1281637085, -168);
+    const home = g.gardenPlots[0].x;
+    assert.equal(g.P.x - home, 1036);
+    assert.ok(g.runLoot.every(q => q.approach && Math.abs(q.x - g.P.x) < 100));
+    assert.ok(reach(g, g.runLoot.find(q => q.type === type)) < 6);
+    assert.equal(g.rogueRun.traits[type], 1);
+    assert.equal(g.rogueRun.firefly.home, home);
+  }
+});
+
+function ledgeOffer(world, id) {
+  const { g, L } = enter(world, { seed: 1281637085 });
+  const room = L.platforms.find(p => p.id === id);
+  g.gardenPlots = [plot({ id: 1, x: g.P.x, moisture: .9 })];
+  Object.assign(g.P, { x: room.x + room.w / 2, y: room.y, platform: room.id });
+  Object.assign(g, { gardenRaidT: 15, gardenWave: 1, runLoot: [] });
+  g.growGuideMap();
+  g.dropRaidReward();
+  return { g, room };
+}
+
+test('crossing a gap beside an expedition room keeps the gift on the far lip for a later jump', () => {
+  const { g, room } = ledgeOffer(1, 'exp:1:room1');
+  const dew = g.runLoot.find(q => q.type === 'dew'), ember = g.runLoot.find(q => q.type === 'embers');
+  assert.ok(ember.x < room.x && room.x - ember.x < 18, 'the nearest choice is across the gap');
+  assert.ok(reach(g, dew) < 6);
+  assert.equal(g.rogueRun.traits.embers, 0);
+  assert.equal(g.rogueRun.traits.dew, 1);
+});
+
+test('the dry landing below a narrow perch in Garden 6 beats a long climb or a walk back across the room', () => {
+  for (const id of ['6:p4', 'exp:6:nook0']) for (const type of ['feathers', 'dew', 'embers']) {
+    const { g, room } = ledgeOffer(6, id);
+    const gift = g.runLoot.find(q => q.type === type);
+    assert.ok(gift.approach && gift.y + 38 > room.y, id);
+    assert.ok(reach(g, gift) < 6, id + ' ' + type);
+    assert.equal(g.rogueRun.traits[type], 1);
+    assert.equal(g.rogueRun.firefly.home, g.gardenPlots[0].x);
   }
 });
 

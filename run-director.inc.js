@@ -229,6 +229,7 @@ function clearJumpSpots(path){
   var xs=path.map(function(q){return q.x;}),lo=Math.min.apply(null,xs)+8,hi=Math.max.apply(null,xs)-8;
   return path.filter(function(q){return q.x>=lo&&q.x<=hi&&!ladderAt(q.x,q.y-38,12)&&jumpRoom(q.x,q.y,26);});
 }
+var GIFT_RANGE=104;
 // Three jump-high spots along one such floor, or null where they do not fit.
 function giftSpots(cx,floor){
   // Beneath a low one-way shelf the gardener stays on the soil. The ordinary
@@ -236,7 +237,7 @@ function giftSpots(cx,floor){
   var shelf=window.MaxStageLayout.at(stageLayout(),cx,floor,6);
   if(shelf&&!shelf.solid&&shelf.y<floor-1)return null;
   // A phone shows about 60 px to each side; a fork that fits in there comes first.
-  var spots=jumpSpots(cx,floor,104);return giftFork(cx,spots.filter(function(q){return Math.abs(q.x-cx)<=58;}),46)||giftFork(cx,spots,28);
+  var spots=jumpSpots(cx,floor,GIFT_RANGE);return giftFork(cx,spots.filter(function(q){return Math.abs(q.x-cx)<=58;}),46)||giftFork(cx,spots,28);
 }
 function giftFork(cx,spots,gap){
   var fork=null;
@@ -249,36 +250,69 @@ function giftFork(cx,spots,gap){
   });
   return fork&&fork.map(function(q){return {x:q.x,y:q.y-38};});
 }
-// A plant can grow on a patch too small for a choice. A shelf just above it
-// can take a whole room to reach. Compare actual routes from the plant to
-// stretches of dry floor long enough to walk beneath all three gifts.
-function nearbyGiftSpots(home){
+// From a perch the guide can see several overlapping sets of stairs as one
+// floor. Accept a single ledge, or a common way down to three walkable spots.
+function sharedGiftLanding(fork,routes,at){
+  var L=guideMap.layout,S=window.MaxStageLayout,bank=S.at(L,fork[0].x,fork[0].y+38,1);
+  if(bank&&fork.every(function(q){return S.at(L,q.x,q.y+38,1)===bank;}))return true;
+  if(!fork.every(function(q){return Math.abs(q.y-fork[0].y)<=10;}))return false;
+  return routes[at].some(function(n){
+    if(n.first&&n.first.y<n.first.fy)return false;
+    // Allow one 2 px sample of rounding at the foot of the step.
+    return fork.every(function(q){
+      return n.cost+guideWalk(guideMap.floors[at],n.x,q.x)<=guideCost(routes,at,q.x)+2;
+    });
+  });
+}
+// A shelf just above the gardener can take a whole room to reach. Compare
+// routes to dry floors long enough to walk beneath all three gifts.
+function nearbyGiftSpots(cx,floor,home){
   growGuideMap();
-  var L=stageLayout(),routes=guideRoutes(guideFloor(home,surfaceY(home)),home),best=null,cost=Infinity;
+  var routes=guideRoutes(guideFloor(cx,floor),cx),best=null,cost=Infinity;
+  var raised=Math.abs(floor-surfaceY(cx))>1,L=stageLayout(),S=window.MaxStageLayout;
+  if(raised&&home!=null){
+    best=giftSpots(home,surfaceY(home));
+    if(best)cost=Math.max.apply(null,best.map(function(q){return guideCost(routes,guideFloor(q.x,q.y+38),q.x);}));
+  }
   routes.forEach(function(entries,at){
     if(entries.every(function(n){return n.cost>=cost;}))return;
     var path=guideMap.floors[at].path,dry=[];
     function consider(){
       if(dry.length<37)return; // two 28 px gaps and 8 px clear of each edge
-      var fork=giftFork(home,clearJumpSpots(dry),28);if(!fork)return;
+      var spots=clearJumpSpots(dry);
+      // On the way down, an overhang can catch the feet above the gift's base.
+      if(raised)spots=spots.filter(function(q){return !S.landing(L,q.x,q.y-26,q.x,q.y-12);});
+      // Routes enter each floor in order of cost. Centre a raised choice
+      // where the gardener can get down, even if that is beside the perch.
+      var fork=giftFork(raised?entries[0].x:cx,spots,28);
+      if(!fork||raised&&!sharedGiftLanding(fork,routes,at))return;
       var far=Math.max.apply(null,fork.map(function(q){return guideCost(routes,at,q.x);}));
       if(far<cost){cost=far;best=fork;}
     }
     path.forEach(function(q){
-      if(Math.abs(q.x-home)<=340&&q.y<=bodyFloorY(q.x,q.y)+1&&!playerWetAt(q.x,q.y))dry.push(q);
+      if(Math.abs(q.x-cx)<=340&&q.y<=bodyFloorY(q.x,q.y)+1&&!playerWetAt(q.x,q.y))dry.push(q);
       else if(dry.length){consider();dry=[];}
     });
     consider();
   });
-  if(best)return best;
+  return best;
+}
+function movedGiftSpots(cx,floor,home){
+  // If the plant is outside the local search, try a nearby landing before
+  // sending the gardener back across the room. The lights still lead home.
+  var y=surfaceY(home),fork=null;
+  if(Math.abs(home-cx)>GIFT_RANGE&&!playerWetAt(cx,floor))fork=nearbyGiftSpots(cx,floor,home);
+  if(!fork&&(cx!==home||floor!==y))fork=giftSpots(home,y);
+  if(!fork)fork=nearbyGiftSpots(home,y);
+  if(fork)return fork;
   // The guide can still be learning the room on a new host.
-  var courts=(L.guardianSites||[]).map(function(site){return site.courtX;});
+  var courts=(stageLayout().guardianSites||[]).map(function(site){return site.courtX;});
   courts.push(levelOriginX(worldLevel()));
   courts.sort(function(a,b){return Math.abs(a-home)-Math.abs(b-home);});
   for(var j=0;j<courts.length;j++){
     var x=courts[j],bank=giftSpots(x,surfaceY(x));if(bank)return bank;
   }
-  return null;
+  return [0,-46,46].map(function(dx){return {x:roomX(home+dx),y:surfaceY(roomX(home+dx))-38};});
 }
 function dropRaidReward(){
   if(coopGuest()||gardenWave<1||gardenWave>FINAL_WAVE)return;
@@ -290,12 +324,9 @@ function dropRaidReward(){
     if(holder.rewardWaves&bit)return;
     holder.rewardWaves=(holder.rewardWaves||0)|bit;
     // Walk beneath any gift without taking it, then jump to make the choice.
-    // A cramped ledge or water sends the whole fork back to the plant.
     var x=roomX(a.p.x),home=roomX(p.x),soil=bodyFloorY(x,a.p.y),ledge=window.MaxStageLayout.landing(stageLayout(),x,a.p.y-1,x,soil);
     var floor=ledge?ledge.y:soil,fork=giftSpots(x,floor),approach=!fork;
-    if(!fork&&(x!==home||floor!==surfaceY(home)))fork=giftSpots(home,surfaceY(home));
-    if(!fork)fork=nearbyGiftSpots(home);
-    if(!fork)fork=[0,-46,46].map(function(dx){return {x:roomX(home+dx),y:surfaceY(roomX(home+dx))-38};});
+    if(!fork)fork=movedGiftSpots(x,floor,home);
     ['feathers','dew','embers'].forEach(function(type,index){
       var reward=dropRunItem(type,fork[index].x,fork[index].y,a.member&&a.member.id);
       if(!reward)return;
@@ -308,6 +339,14 @@ function dropRaidReward(){
 }
 // Feet can land on either side of a walkable step (up to 10 px).
 function underGift(actor,q){return Math.abs(actor.y-38-q.y)<=10;}
+function onGiftBank(actor,q){
+  if(Math.abs(actor.x-q.x)>18||!underGift(actor,q))return false;
+  // The opposite lip of a gap can be in reach before takeoff. Stairs and
+  // slopes on the same walkable floor still count as one landing.
+  if(guideMap.layout!==stageLayout())return true;
+  var bank=guideFloor(q.x,q.y+38),at=guideFloor(actor.x,actor.y);
+  return bank<0||at<0||bank===at;
+}
 function armRunChoices(member){
   if(coopGuest()||rogueRun.ended||seedDown(member))return;
   var actor=member?coopMemberAvatar(member):P,owner=member?member.id:'';
@@ -315,7 +354,7 @@ function armRunChoices(member){
   runLoot.forEach(function(q){
     if(!q.choiceGroup||q.choiceArmed||q.choiceWorld!==worldLevel()||(q.owner||'')!==owner)return;
     // A jump onto the next ledge must not buy whichever gift is in the way.
-    if(q.approach&&(Math.abs(actor.x-q.x)>18||!underGift(actor,q)))return;
+    if(q.approach&&!onGiftBank(actor,q))return;
     q.choiceArmed=true;
   });
 }
